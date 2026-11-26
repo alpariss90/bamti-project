@@ -1,0 +1,15 @@
+<%# Bon d'enlèvement d'une réservation (stock réel) : numéro + état. Rien sans bon (ancien système). %>
+<% if (typeof bon !== 'undefined' && bon) { %>
+  <%
+    const resteBon = Math.max(bon.quantite_due - bon.quantite_enlevee, 0);
+    const codeBon = `${String(bon.code).slice(0, 5)} ${String(bon.code).slice(5)}`;
+    let etatBon;
+    if (bon.statut === 'annule') etatBon = '<span class="text-secondary">annulé</span>';
+    else if (resteBon === 0) etatBon = '<span class="text-success">retiré</span>';
+    else if (bon.quantite_enlevee > 0) etatBon = `<span class="text-warning">reste ${resteBon}</span>`;
+    else etatBon = `<span class="text-primary">à retirer : ${resteBon}</span>`;
+  %>
+  <div class="small mt-1 text-nowrap" title="Bon d'enlèvement : à retirer à l'écran « Retrait »">
+    <i class="bi bi-upc-scan"></i> Bon <span class="font-monospace fw-semibold"><%= codeBon %></span> · <%- etatBon %>
+  </div>
+<% } %>

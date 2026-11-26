@@ -8,6 +8,9 @@ module.exports = {
   // Qui peut recevoir une remise, selon le profil de l'expéditeur
   DESTINATAIRES: {
     caissier:     ['gestionnaire', 'admin'],
-    gestionnaire: ['gestionnaire', 'admin']
+    gestionnaire: ['gestionnaire', 'admin'],
+    // Revendeur (Étape 1 bis) : il clôture depuis l'application à l'usine et remet son argent encaissé
+    // au gestionnaire ou à l'admin, comme un caissier. Rien encaissé → journée clôturée sans remise.
+    revendeur:    ['gestionnaire', 'admin']
   }
 };

@@ -9,6 +9,7 @@
 // - profils  : restreint en plus l'affichage à certains profils (ex. la page des ventes du caissier).
 // - compteur : nom du compteur affiché en pastille (calculé dans utils/menu.js).
 // - href     : chaîne, ou fonction (ctx) => chaîne pour une adresse calculée.
+// - si       : fonction () => booléen ; le lien n'apparaît que si elle renvoie vrai (ex. stock réel activé).
 // Un groupe sans lien autorisé disparaît, une section vide aussi.
 
 const ADMIN = ['admin', 'gestionnaire'];
@@ -48,16 +49,25 @@ module.exports = [
 
   { section: 'Revendeurs' },
   { groupe: 'Revendeurs', icone: 'ri-user-star-line', liens: [
+    // Pastille : demandes à valider (admin, gestionnaire) et chargements à faire (magasinier, gestionnaire)
+    { lien: 'Revendeurs du jour', href: '/journees-revendeur/index', perm: 'journees_revendeur', compteur: 'revendeursJour' },
     { lien: 'Liste des revendeurs', href: '/revendeurs/index', perm: 'revendeurs' },
     { lien: 'Recette du jour', href: '/revendeurs/recette/jour', perm: 'revendeurs' },
     { lien: 'Recette par période', href: '/revendeurs/recette/periode', perm: 'revendeurs' },
-    { lien: 'Synchroniser les données', href: '/revendeurs/sync', perm: 'revendeurs' },
+    { lien: 'Suivi des revendeurs', href: '/revendeurs/sync', perm: 'revendeurs' },
+    { lien: 'Dettes revendeurs', href: '/revendeurs/dettes', perm: 'revendeurs' },
+    { lien: 'À vérifier', href: '/revendeurs/verifier', perm: 'revendeurs.verifier', compteur: 'aVerifier' },
   ] },
 
   { section: 'Stocks' },
   { groupe: 'Sachets', icone: 'ri-drop-line', liens: [
     { lien: 'Production', href: '/stock-sachet/index', perm: 'stock_sachet' },
     { lien: 'Statistiques', href: '/stock-sachet/statistiques', perm: 'stock_sachet' },
+    // Stock réel : visible seulement après la bascule (config/stock.js, bonsActifs)
+    { lien: 'Retrait de sachets', href: '/retrait/index', perm: 'stock.scanner', si: () => require('./stock').bonsActifs },
+    { lien: 'Bons non soldés', href: '/bons/index', perm: 'stock.bons', si: () => require('./stock').bonsActifs },
+    { lien: 'Pertes et casse', href: '/pertes/index', perm: 'stock.perte', si: () => require('./stock').bonsActifs },
+    { lien: 'Inventaire', href: '/inventaires/index', perm: 'stock.inventaire', si: () => require('./stock').bonsActifs },
   ] },
   { groupe: 'Matières', icone: 'ri-flask-line', liens: [
     { lien: 'Gestion', href: '/mvt_matieres/index', perm: 'mvt_matieres' },
@@ -95,6 +105,7 @@ module.exports = [
   { section: 'Administration' },
   { groupe: 'Paramètres', icone: 'ri-settings-3-line', liens: [
     { lien: 'Clients', href: '/personnes/index', perm: 'personnes' },
+    { lien: 'Membres de la famille', href: '/membres/index', perm: 'membres' },
     { lien: 'Engins', href: '/engin/index', perm: 'engin' },
     { lien: 'Types de dépense', href: '/type_depense/index', perm: 'type_depense' },
   ] },

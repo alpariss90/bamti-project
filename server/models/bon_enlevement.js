@@ -13,7 +13,7 @@ module.exports = (sequelize, DataTypes) => {
       unique: true
     },
     origine_type: {
-      type: DataTypes.ENUM('vente', 'commande', 'reservation', 'ticket', 'carte_famille', 'carte_prepaye'),
+      type: DataTypes.ENUM('vente', 'commande', 'reservation', 'ticket', 'carte_famille', 'carte_prepaye', 'revendeur'),
       allowNull: false
     },
     // Référence libre vers la table d'origine (pas de contrainte FK)
@@ -45,7 +45,7 @@ module.exports = (sequelize, DataTypes) => {
       defaultValue: 0
     },
     statut: {
-      type: DataTypes.ENUM('ouvert', 'partiel', 'solde', 'annule'),
+      type: DataTypes.ENUM('ouvert', 'partiel', 'solde', 'annule', 'cloture'),
       allowNull: false,
       defaultValue: 'ouvert'
     },

@@ -1,5 +1,6 @@
 const db = require('../models');
 const Client = db.Client;
+const { numerosActifs } = require('../services/cartes');
 
 // Affichage de la page clients + liste
 exports.list = async (req, res) => {
@@ -10,8 +11,11 @@ exports.list = async (req, res) => {
         deletedBy: null
       }
     });
+    // Numéro de la carte active de chaque client (colonne « Carte »)
+    const numerosCartes = await numerosActifs('client');
     res.render('personnes/index', {
       clients,
+      numerosCartes,
       message: req.flash('message')[0] || null,
       pageTitle: 'Gestion des Clients'
     });

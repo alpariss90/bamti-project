@@ -1,0 +1,155 @@
+<%- include('../partials/header') %>
+<%# Bons non soldés : sachets payés pas encore retirés (controllers/bonController.js) %>
+<%
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
+  const dateFR = d => String(d).slice(0, 10).split('-').reverse().join('/');
+  const COULEUR = { rouge: 'text-danger fw-bold', orange: 'text-warning fw-bold', normal: '' };
+  const lienOnglet = o => '/bons/index?' + new URLSearchParams({ ...filtres, onglet: o }).toString();
+  const lienRetrait = typeof peut === 'function' && peut('stock.scanner');
+%>
+
+<div class="container-fluid no-margin-top">
+
+  <div class="card shadow-sm mt-0">
+    <div class="card-header text-white d-flex flex-wrap justify-content-between align-items-center gap-2" style="background: #1e3a5f;">
+      <h4 class="mb-0"><i class="bi bi-hourglass-split me-1"></i> Bons non soldés</h4>
+      <div class="rounded-3 text-center py-1 px-3 bg-white">
+        <div class="text-muted small mb-0">Sachets payés pas encore retirés</div>
+        <div class="fw-bold fs-5 text-warning" id="totalEngage"><%= fmt(totalEngage) %> sachets</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <p class="text-muted small mb-3">
+        Clients qui ont payé et doivent encore venir chercher des sachets. Ces bons restent valables.
+        Ancienneté : <span class="text-warning fw-bold">orange à partir de <%= SEUILS.orange %> jours</span>,
+        <span class="text-danger fw-bold">rouge à partir de <%= SEUILS.rouge %> jours</span> (client à appeler).
+      </p>
+      <form action="/bons/index" method="GET" class="row g-2 align-items-end">
+        <input type="hidden" name="onglet" value="<%= onglet %>">
+        <div class="col-md-4">
+          <label for="q" class="form-label">Recherche</label>
+          <input type="text" class="form-control" id="q" name="q" value="<%= filtres.q %>" placeholder="Nom, téléphone ou numéro de bon">
+        </div>
+        <div class="col-md-3">
+          <label for="origine" class="form-label">Origine</label>
+          <select class="form-select" id="origine" name="origine">
+            <option value="">Toutes</option>
+            <% Object.entries(LIBELLES_ORIGINE).forEach(([valeur, libelle]) => { %>
+              <option value="<%= valeur %>" <%= filtres.origine === valeur ? 'selected' : '' %>><%= libelle %></option>
+            <% }) %>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label for="age" class="form-label">Ancienneté</label>
+          <select class="form-select" id="age" name="age">
+            <option value="">Toutes</option>
+            <option value="7" <%= filtres.age === '7' ? 'selected' : '' %>>7 jours et plus</option>
+            <option value="30" <%= filtres.age === '30' ? 'selected' : '' %>>30 jours et plus</option>
+          </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+          <button type="submit" class="btn btn-primary"><i class="bi bi-funnel"></i> Filtrer</button>
+          <% if (filtreActif) { %><a href="/bons/index?onglet=<%= onglet %>" class="btn btn-outline-secondary">Tout afficher</a><% } %>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <% if (message) { %>
+    <div class="alert alert-<%= message.type %> mt-3 mb-0" role="alert"><%= message.text %></div>
+  <% } %>
+
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 mb-2">
+    <ul class="nav nav-tabs">
+      <li class="nav-item"><a class="nav-link <%= onglet === 'bons' ? 'active' : '' %>" href="<%= lienOnglet('bons') %>">Par bon (<%= bons.length %>)</a></li>
+      <li class="nav-item"><a class="nav-link <%= onglet === 'clients' ? 'active' : '' %>" href="<%= lienOnglet('clients') %>">Par client (<%= clients.length %>)</a></li>
+    </ul>
+    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="imprimerListe()"><i class="bi bi-printer"></i> Imprimer la liste</button>
+  </div>
+
+  <div id="zoneListe">
+    <% if (!bons.length) { %>
+      <div class="alert alert-success"><%= filtreActif ? 'Aucun bon ne correspond à ces filtres.' : 'Aucun bon en attente : tous les sachets payés ont été retirés.' %></div>
+    <% } else if (onglet === 'bons') { %>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover table-bordered align-middle" id="tableBons">
+          <thead class="table-secondary">
+            <tr>
+              <th>N° bon</th><th>Date</th><th>Ancienneté</th><th>Origine</th><th>Client / bénéficiaire</th><th>Téléphone</th>
+              <th class="text-end">Dû</th><th class="text-end">Retiré</th><th class="text-end">Reste</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% bons.forEach(b => { %>
+              <tr>
+                <td class="font-monospace text-nowrap">
+                  <% if (lienRetrait) { %><a href="/retrait/index?code=<%= b.code %>" title="Ouvrir à l'écran Retrait"><%= formaterCode(b.code) %></a><% } else { %><%= formaterCode(b.code) %><% } %>
+                </td>
+                <td><%= dateFR(b.date_bon) %></td>
+                <td class="<%= COULEUR[b.niveau] %> anciennete-<%= b.niveau %>"><%= b.anciennete %> jour(s)</td>
+                <td><%= b.origine %></td>
+                <td><%= b.nom %></td>
+                <td class="text-nowrap"><%= b.telephone || '-' %></td>
+                <td class="text-end"><%= fmt(b.quantite_due) %></td>
+                <td class="text-end"><%= fmt(b.quantite_enlevee) %></td>
+                <td class="text-end fw-bold"><%= fmt(b.reste) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+          <tfoot class="table-light fw-bold">
+            <tr><td colspan="8" class="text-end">Total à retirer<%= filtreActif ? ' (filtré)' : '' %></td><td class="text-end" id="totalReste"><%= fmt(totalReste) %></td></tr>
+          </tfoot>
+        </table>
+      </div>
+    <% } else { %>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover table-bordered align-middle" id="tableClients">
+          <thead class="table-secondary">
+            <tr><th>Client / bénéficiaire</th><th>Téléphone</th><th class="text-end">Bons</th><th class="text-end">Sachets à retirer</th><th>Plus vieux bon</th></tr>
+          </thead>
+          <tbody>
+            <% clients.forEach(c => { %>
+              <tr>
+                <td>
+                  <a href="/bons/index?<%= new URLSearchParams({ onglet: 'bons', q: c.nom }).toString() %>" title="Voir ses bons"><%= c.nom %></a>
+                </td>
+                <td class="text-nowrap"><%= c.telephone || '-' %></td>
+                <td class="text-end"><%= fmt(c.nb_bons) %></td>
+                <td class="text-end fw-bold"><%= fmt(c.reste) %></td>
+                <td class="<%= COULEUR[c.niveau] %> anciennete-<%= c.niveau %>"><%= c.anciennete %> jour(s)</td>
+              </tr>
+            <% }) %>
+          </tbody>
+          <tfoot class="table-light fw-bold">
+            <tr><td colspan="3" class="text-end">Total à retirer<%= filtreActif ? ' (filtré)' : '' %></td><td class="text-end" id="totalReste"><%= fmt(totalReste) %></td><td></td></tr>
+          </tfoot>
+        </table>
+      </div>
+    <% } %>
+  </div>
+</div>
+
+<script>
+  // Impression de la liste affichée (onglet et filtres en cours)
+  function imprimerListe() {
+    const zone = document.getElementById('zoneListe');
+    const w = window.open('', '_blank');
+    w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Bons non soldés - BAMTI</title>
+      <style>
+        body{font-family:'Segoe UI',Arial,sans-serif;margin:24px;color:#333}
+        h2{text-align:center;color:#1e3a5f;margin:0 0 4px} p{text-align:center;margin:0 0 16px;font-size:12px;color:#666}
+        table{width:100%;border-collapse:collapse;font-size:12px}
+        th,td{border:1px solid #ccc;padding:5px 7px;text-align:left} th{background:#f1f3f5}
+        .text-end{text-align:right} a{color:inherit;text-decoration:none}
+        .text-danger{color:#b02a37;font-weight:700} .text-warning{color:#b26a00;font-weight:700}
+      </style></head><body>
+      <h2>Entreprise BAMTI — Bons non soldés</h2>
+      <p>Sachets payés pas encore retirés — imprimé le ${new Date().toLocaleString('fr-FR')}</p>
+      ${zone.innerHTML}
+      <script>window.onload = function () { window.focus(); window.print(); };<\/script>
+      </body></html>`);
+    w.document.close();
+  }
+</script>
+
+<%- include('../partials/footer') %>

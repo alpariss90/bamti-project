@@ -14,10 +14,13 @@ const {
   ClientTmp, VenteTmp, PaiementTmp,
   Client, Vente, Paiement,
   ClientClientTmp,
+  JourneeRevendeur,
   sequelize
 } = db;
 const { Op, QueryTypes } = require('sequelize');
 const { aujourdhui } = require('../services/rapport/periode'); // date du jour à Niamey ('AAAA-MM-JJ')
+const { validerVentesRevendeur } = require('../services/validationRevendeur');
+const { peut } = require('../middleware/autorise');
 
 // Écart toléré sur les montants (arrondis des FLOAT)
 const TOLERANCE = 0.01;
@@ -64,25 +67,43 @@ async function chargerEnAttente(revendeurs) {
   });
 }
 
-// Affiche la page (formulaire + tableau des éléments en attente)
-async function afficherPage(res, { result = null, error = null } = {}) {
+// Page « Suivi des revendeurs » (Étape 1 bis, F9) : les journées (chiffres, remise, retour) ; et, pour l'admin,
+// le rattrapage des ANCIENNES données (ventes envoyées avant la journée du revendeur : aucune journée à leur date).
+// Depuis la journée du revendeur, les ventes sont validées automatiquement à la clôture.
+async function afficherPage(req, res, { result = null, error = null } = {}) {
+  const suivi = require('./suiviRevendeurController');
+  const { du, au } = suivi.periode(req, 6);
+  const idRevendeur = Number(req.query.revendeur) || null;
   const revendeurs = await chargerRevendeurs();
-  const enAttente = await chargerEnAttente(revendeurs);
-  res.render('revendeurs/sync_donnees', {
-    revendeurs,
-    enAttente,
-    today: aujourdhui(),
+  const [lignes, listeRevendeurs, enAttente] = await Promise.all([
+    suivi.lignesSuivi({ du, au, idRevendeur }),
+    suivi.revendeursActifs(),
+    chargerEnAttente(revendeurs),
+  ]);
+  // Anciennes données : en attente ET sans journée revendeur à cette date
+  const journees = await JourneeRevendeur.findAll({ attributes: ['id_user', 'date_journee'], raw: true });
+  const avecJournee = new Set(journees.map(j => `${j.id_user}|${String(j.date_journee).slice(0, 10)}`));
+  const userParRevendeur = new Map(revendeurs.map(r => [r.id, r.id_user]));
+  const anciennes = enAttente.filter(l => !avecJournee.has(`${userParRevendeur.get(l.id_revendeur)}|${l.jour}`));
+
+  res.render('revendeurs/suivi', {
+    filtre: { du, au, revendeur: idRevendeur },
+    lignes,
+    listeRevendeurs,
+    anciennes,
+    peutRattraper: peut(req, 'revendeurs.rattrapage'),
     result,
-    error,
+    // « erreur » et non « error » : partials/header.ejs utilise déjà « error » pour une liste de messages
+    erreur: error,
     message: null,
-    pageTitle: 'Synchroniser les données'
+    pageTitle: 'Suivi des revendeurs'
   });
 }
 
 // GET /revendeurs/sync
 exports.showForm = async (req, res) => {
   try {
-    await afficherPage(res);
+    await afficherPage(req, res);
   } catch (err) {
     console.error('[SyncForm]', err);
     req.flash('message', { text: 'Erreur serveur.', type: 'danger' });
@@ -95,7 +116,7 @@ exports.syncData = async (req, res) => {
   const { id_revendeur, date_sync } = req.body;
 
   if (!id_revendeur || !date_sync) {
-    return afficherPage(res, { error: 'Veuillez sélectionner un revendeur et une date.' });
+    return afficherPage(req, res, { error: 'Veuillez sélectionner un revendeur et une date.' });
   }
 
   const t = await sequelize.transaction();
@@ -106,165 +127,33 @@ exports.syncData = async (req, res) => {
     });
     if (!rev) {
       await t.rollback();
-      return afficherPage(res, { error: 'Revendeur introuvable.' });
+      return afficherPage(req, res, { error: 'Revendeur introuvable.' });
     }
 
-    // Ventes non validées de ce revendeur à cette date
-    const ventesTmp = await VenteTmp.findAll({
-      where: {
-        user: rev.id_user,
-        date_vente: date_sync,
-        is_sync: false
-      },
-      transaction: t
-    });
-
-    // Paiements non validés de ce revendeur, datés de ce jour ou avant
-    const paiementsTmp = await PaiementTmp.findAll({
-      where: {
-        is_sync: false,
-        date: { [Op.lte]: date_sync }
-      },
-      include: [{
-        model: VenteTmp,
-        as: 'vente',
-        where: { user: rev.id_user },
-        attributes: ['id', 'id_vente_officielle']
-      }],
-      order: [['date', 'ASC'], ['id', 'ASC']],
-      transaction: t
-    });
-
-    if (!ventesTmp.length && !paiementsTmp.length) {
+    // Une date qui a une journée revendeur : ses ventes sont validées à la clôture, jamais à la main
+    // (une validation manuelle après la clôture changerait l'argent d'une journée déjà remise)
+    const journee = await JourneeRevendeur.findOne({ where: { id_user: rev.id_user, date_journee: date_sync }, transaction: t });
+    if (journee) {
       await t.rollback();
-      return afficherPage(res, {
+      return afficherPage(req, res, { error: 'Cette date a une journée revendeur : ses ventes sont validées automatiquement à la clôture, pas à la main.' });
+    }
+
+    // Validation (règles communes avec la clôture de la journée du revendeur : services/validationRevendeur.js)
+    const r = await validerVentesRevendeur({ id_user: rev.id_user, date: date_sync, transaction: t });
+    if (r.rien) {
+      await t.rollback();
+      return afficherPage(req, res, {
         result: { clients: 0, ventes: 0, paiements: 0, message: 'Aucune donnée à synchroniser pour cette date.' }
       });
     }
-
-    // ── 1. Résolution des clients ──────────────────────────────────────────────
-    // Construit la map: id_client_tmp → id_client (dans la table client)
-    const clientTmpIds = [...new Set(ventesTmp.map(v => v.id_client))];
-    const clientIdMap = {}; // id_client_tmp → id_client réel
-    let clientsSynced = 0;
-
-    for (const tmpId of clientTmpIds) {
-      if (tmpId <= 10000) {
-        // Client existant: l'id dans clients_tmp est le même que dans clients
-        clientIdMap[tmpId] = tmpId;
-        continue;
-      }
-
-      // Vérifie si le lien existe déjà (sync partielle précédente)
-      const existingLink = await ClientClientTmp.findOne({
-        where: { id_client_tmp: tmpId },
-        transaction: t
-      });
-
-      if (existingLink) {
-        clientIdMap[tmpId] = existingLink.id_client;
-        continue;
-      }
-
-      // Nouveau client à insérer dans clients
-      const clientTmp = await ClientTmp.findByPk(tmpId, { transaction: t });
-      if (!clientTmp) continue;
-
-      const newClient = await Client.create({
-        nom: clientTmp.nom,
-        prenom: clientTmp.prenom,
-        telephone: clientTmp.telephone || null,
-        adresse: clientTmp.adresse || null
-      }, { transaction: t });
-
-      await ClientClientTmp.create({
-        id_client_tmp: tmpId,
-        id_client: newClient.id
-      }, { transaction: t });
-
-      await ClientTmp.update(
-        { is_sync: true },
-        { where: { id: tmpId }, transaction: t }
-      );
-
-      clientIdMap[tmpId] = newClient.id;
-      clientsSynced++;
-    }
-
-    // ── 2. Insertion des ventes ────────────────────────────────────────────────
-    const venteOfficielleParTmp = {}; // id_vente_tmp → id_vente réel (ventes validées maintenant)
-    let ventesSynced = 0;
-
-    for (const vt of ventesTmp) {
-      const realClientId = clientIdMap[vt.id_client];
-      if (!realClientId) continue;
-
-      const newVente = await Vente.create({
-        uuid: vt.uuid || null,
-        type_vente: vt.type_vente,
-        quantite: vt.quantite,
-        observation: vt.observation || null,
-        type_paiement: vt.type_paiement,
-        montant: vt.montant,
-        prix_unitaire: vt.prix_unitaire,
-        date_vente: vt.date_vente,
-        id_client: realClientId,
-        user: vt.user
-      }, { transaction: t });
-
-      venteOfficielleParTmp[vt.id] = newVente.id;
-      ventesSynced++;
-
-      await VenteTmp.update(
-        { is_sync: true, id_vente_officielle: newVente.id },
-        { where: { id: vt.id }, transaction: t }
-      );
-    }
-
-    // ── 3. Insertion des paiements ─────────────────────────────────────────────
-    // Le revendeur encaisse lui-même ses ventes : id_user = revendeur.
-    let paiementsSynced = 0;
-    let paiementsEnAttente = 0; // vente pas encore validée (autre date) : on attend
-    const ventesTouchees = new Set();
-
-    for (const pt of paiementsTmp) {
-      const realVenteId = venteOfficielleParTmp[pt.id_vente] || pt.vente.id_vente_officielle;
-      if (!realVenteId) {
-        paiementsEnAttente++;
-        continue;
-      }
-
-      await Paiement.create({
-        uuid: pt.uuid || null,
-        montant: pt.montant,
-        date: pt.date,
-        id_vente: realVenteId,
-        id_user: rev.id_user,
-        observation: pt.observation || null
-      }, { transaction: t });
-
-      paiementsSynced++;
-      ventesTouchees.add(realVenteId);
-
-      await PaiementTmp.update(
-        { is_sync: true },
-        { where: { id: pt.id }, transaction: t }
-      );
-    }
-
-    // Vente soldée → type_paiement 'total' (comme à la caisse)
-    for (const idVente of ventesTouchees) {
-      const vente = await Vente.findByPk(idVente, { transaction: t });
-      if (!vente || vente.type_paiement === 'total') continue;
-      const totalPaye = (await Paiement.sum('montant', { where: { id_vente: idVente }, transaction: t })) || 0;
-      if (totalPaye >= Number(vente.montant) - TOLERANCE) {
-        await vente.update({ type_paiement: 'total' }, { transaction: t });
-      }
-    }
+    const clientsSynced = r.clients;
+    const ventesSynced = r.ventes;
+    const paiementsSynced = r.paiements;
+    const paiementsEnAttente = r.paiementsEnAttente;
 
     await t.commit();
 
-    return afficherPage(res, {
+    return afficherPage(req, res, {
       result: {
         clients: clientsSynced,
         ventes: ventesSynced,
@@ -278,6 +167,6 @@ exports.syncData = async (req, res) => {
   } catch (err) {
     await t.rollback();
     console.error('[SyncData]', err);
-    return afficherPage(res, { error: `Erreur lors de la synchronisation : ${err.message}` });
+    return afficherPage(req, res, { error: `Erreur lors de la synchronisation : ${err.message}` });
   }
 };

@@ -1,0 +1,85 @@
+<%- include('../partials/header') %>
+<%# À vérifier (admin) : anomalies de retour et clôtures de secours (Étape 1 bis, F9) — controllers/suiviRevendeurController.js %>
+<%
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
+  const dateFR = d => String(d).slice(0, 10).split('-').reverse().join('/');
+  const dateHeure = d => d ? new Date(d).toLocaleString('fr-FR', { timeZone: 'Africa/Niamey', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  const REMISE = { en_attente: 'En attente', recue: 'Reçue', refusee: 'Refusée', annulee: 'Annulée' };
+  const formulaire = action => `<form action="${action}" method="POST" class="d-flex gap-1">
+      <input type="text" name="commentaire" class="form-control form-control-sm" placeholder="Ce que vous avez constaté" required maxlength="500">
+      <button class="btn btn-sm btn-success text-nowrap" type="submit">Marquer vérifiée</button></form>`;
+%>
+
+<div class="container-fluid no-margin-top">
+  <% if (message) { %><div class="alert alert-<%= message.type %> mt-0" role="alert"><%= message.text %></div><% } %>
+
+  <div class="card shadow-sm mt-0">
+    <div class="card-header text-white" style="background:#1e3a5f;"><h4 class="mb-0"><i class="bi bi-search me-1"></i> À vérifier — revendeurs</h4></div>
+    <div class="card-body">
+
+      <h5>Anomalies de retour <span class="badge bg-warning text-dark"><%= anomalies.length %></span></h5>
+      <p class="small text-muted">Le revendeur a ramené plus que prévu (erreur de comptage, vente non saisie…). Ce n'est pas un crédit.</p>
+      <% if (anomalies.length) { %>
+        <table class="table table-sm table-bordered align-middle" id="tableAnomalies">
+          <thead class="table-light"><tr><th>Date</th><th>Revendeur</th><th class="text-end">Doit ramener</th><th class="text-end">Ramené</th><th class="text-end">De trop</th><th>Retour par</th><th>Commentaire</th><th style="width:32%">Vérification</th></tr></thead>
+          <tbody>
+            <% anomalies.forEach(a => { %>
+              <tr>
+                <td><%= dateFR(a.journee.date_journee) %></td>
+                <td><%= a.journee.revendeur ? a.journee.revendeur.nom : '?' %></td>
+                <td class="text-end"><%= fmt(Math.max(a.charge - a.vendu, 0)) %></td>
+                <td class="text-end"><%= fmt(a.ramene) %> + <%= fmt(a.bonus_ramene) %></td>
+                <td class="text-end fw-bold text-warning">+<%= fmt(a.surplus) %></td>
+                <td><%= noms[a.id_user] || '-' %></td>
+                <td><%= a.commentaire || '' %></td>
+                <td><%- formulaire(`/revendeurs/verifier/anomalie/${a.id}`) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      <% } else { %><p class="text-muted">Aucune anomalie à vérifier.</p><% } %>
+
+      <h5 class="mt-4">Clôtures de secours <span class="badge bg-danger"><%= secours.length %></span></h5>
+      <p class="small text-muted">Journées clôturées par un gestionnaire à la place du revendeur (aucun téléphone).</p>
+      <% if (secours.length) { %>
+        <table class="table table-sm table-bordered align-middle" id="tableSecours">
+          <thead class="table-light"><tr><th>Date</th><th>Revendeur</th><th>Clôturée par</th><th>Quand</th><th>Motif</th><th>Argent</th><th style="width:32%">Vérification</th></tr></thead>
+          <tbody>
+            <% secours.forEach(j => { const r = remises[j.id]; %>
+              <tr>
+                <td><%= dateFR(j.date_journee) %></td>
+                <td><%= j.revendeur ? j.revendeur.nom : '?' %></td>
+                <td><%= noms[j.id_user_cloture] || '-' %></td>
+                <td class="text-nowrap"><%= dateHeure(j.date_cloture) %></td>
+                <td><%= j.commentaire_cloture || '' %></td>
+                <td><%= r ? `${fmt(r.montant)} F → ${r.destinataire} (${REMISE[r.statut] || r.statut})` : 'Rien à remettre' %></td>
+                <td><%- formulaire(`/revendeurs/verifier/secours/${j.id}`) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      <% } else { %><p class="text-muted">Aucune clôture de secours à vérifier.</p><% } %>
+
+      <% if (anomaliesVues.length || secoursVus.length) { %>
+        <details class="mt-4">
+          <summary class="fw-semibold">Historique des vérifications (20 dernières de chaque sorte)</summary>
+          <table class="table table-sm mt-2" id="historiqueVerifications">
+            <thead class="table-light"><tr><th>Sorte</th><th>Date</th><th>Revendeur</th><th>Vérifiée par</th><th>Le</th><th>Commentaire</th></tr></thead>
+            <tbody>
+              <% anomaliesVues.forEach(a => { %>
+                <tr><td>Anomalie (+<%= fmt(a.surplus) %>)</td><td><%= dateFR(a.journee.date_journee) %></td><td><%= a.journee.revendeur ? a.journee.revendeur.nom : '?' %></td>
+                  <td><%= noms[a.anomalie_verifiee_par] || '-' %></td><td><%= dateHeure(a.anomalie_verifiee_le) %></td><td><%= a.anomalie_commentaire %></td></tr>
+              <% }) %>
+              <% secoursVus.forEach(j => { %>
+                <tr><td>Clôture de secours</td><td><%= dateFR(j.date_journee) %></td><td><%= j.revendeur ? j.revendeur.nom : '?' %></td>
+                  <td><%= noms[j.secours_verifie_par] || '-' %></td><td><%= dateHeure(j.secours_verifie_le) %></td><td><%= j.secours_commentaire %></td></tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </details>
+      <% } %>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/footer') %>

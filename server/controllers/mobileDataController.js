@@ -3,7 +3,8 @@
  * Toutes les routes sont protégées par authJwt (profil revendeur).
  */
 const db = require('../models');
-const { Client, Vente, Paiement, Revendeur, ClientTmp, VenteTmp, PaiementTmp, ClientClientTmp, sequelize } = db;
+const { Client, Vente, Paiement, Revendeur, ClientTmp, VenteTmp, PaiementTmp, ClientClientTmp, JourneeRevendeur, sequelize } = db;
+const journeeRevendeur = require('../services/journeeRevendeur');
 const { Op } = require('sequelize');
 const { aujourdhui } = require('../services/rapport/periode'); // date du jour à Niamey ('AAAA-MM-JJ')
 
@@ -519,6 +520,10 @@ exports.sync = async (req, res) => {
         }
         if (!clientTmp) throw new Error('client introuvable');
 
+        // Journée du revendeur : pas de vente sans chargement fait, ni sur une journée clôturée,
+        // ni au-delà du reste à vendre (services/journeeRevendeur.js)
+        await journeeRevendeur.verifierVente({ id_revendeur: id_user, date: v.date_vente, quantite }, t);
+
         await VenteTmp.create({
           uuid:          v.uuid,
           type_vente:    v.type_vente === 'livrer' ? 'livrer' : 'usine',
@@ -554,6 +559,11 @@ exports.sync = async (req, res) => {
         const venteTmp = await VenteTmp.findOne({ where: { uuid: p.vente_uuid }, transaction: t });
         if (!venteTmp || venteTmp.user !== id_user) throw new Error('vente introuvable');
 
+        // Après la clôture de sa journée, plus aucun encaissement pour ce jour
+        const datePaiement = p.date || aujourdhui();
+        const journee = await JourneeRevendeur.findOne({ where: { id_user, date_journee: datePaiement }, transaction: t });
+        if (journee && journee.statut !== 'ouverte') throw new Error('journée clôturée : plus aucun versement accepté pour ce jour');
+
         const dejaPaye = (await PaiementTmp.sum('montant', { where: { id_vente: venteTmp.id }, transaction: t })) || 0;
         const reste = arrondi(Number(venteTmp.montant) - dejaPaye);
         if (montant > reste + TOLERANCE) throw new Error(`dépasse le reste à payer (${reste} F)`);
@@ -562,7 +572,7 @@ exports.sync = async (req, res) => {
           uuid:        p.uuid,
           id_vente:    venteTmp.id,
           montant,
-          date:        p.date || aujourdhui(),
+          date:        datePaiement,
           observation: p.observation || null
         }, { transaction: t });
         resultats.paiements++;

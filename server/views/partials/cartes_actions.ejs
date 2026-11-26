@@ -1,0 +1,96 @@
+<%#
+  Impression et remplacement des cartes à code-barres, communs à /personnes/index (type 'client')
+  et /membres/index (type 'famille'). À inclure APRÈS le footer (jQuery + DataTables déjà chargés),
+  avec la variable typeCarte ('client' ou 'famille').
+  La liste doit être le tableau #dtable, avec une case .choix-carte (value = id) par ligne et #toutCocher en tête.
+%>
+
+<!-- Envoi vers /cartes/imprimer : le document s'ouvre dans un nouvel onglet -->
+<form id="formCartes" action="/cartes/imprimer" method="POST" target="_blank" class="d-none">
+  <input type="hidden" name="type" value="<%= typeCarte %>">
+</form>
+
+<!-- Remplacement d'une carte perdue ou abîmée -->
+<div class="modal fade" id="modalRemplacement" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <form class="modal-content" action="/cartes/remplacer" method="POST">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-arrow-repeat"></i> Remplacer la carte</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" name="type" value="<%= typeCarte %>">
+        <input type="hidden" name="id" id="remplacementId">
+        <p class="mb-2">
+          La carte n° <strong class="font-monospace" id="remplacementNumero"></strong> de
+          <strong id="remplacementNom"></strong> sera <strong>désactivée</strong> : elle ne fonctionnera plus.
+          Une nouvelle carte, avec un nouveau numéro, la remplace et reprend son solde.
+        </p>
+        <label for="remplacementMotif" class="form-label">Motif</label>
+        <input type="text" class="form-control" name="motif" id="remplacementMotif" required maxlength="255"
+               placeholder="Carte perdue, abîmée, volée…">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+        <button type="submit" class="btn btn-danger">Désactiver et créer la nouvelle carte</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  // Ouvre le document d'impression pour ces ids (cartes créées si besoin)
+  function imprimerCartes(ids) {
+    const form = document.getElementById('formCartes');
+    form.querySelectorAll('input[name="ids"]').forEach(e => e.remove());
+    ids.forEach(id => {
+      const champ = document.createElement('input');
+      champ.type = 'hidden';
+      champ.name = 'ids';
+      champ.value = id;
+      form.appendChild(champ);
+    });
+    form.submit();
+  }
+
+  function ouvrirRemplacement(id, nom, numero) {
+    document.getElementById('remplacementId').value = id;
+    document.getElementById('remplacementNom').textContent = nom;
+    document.getElementById('remplacementNumero').textContent = numero;
+    document.getElementById('remplacementMotif').value = '';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalRemplacement')).show();
+  }
+
+  (function () {
+    const bouton = document.getElementById('btnImprimerCartes');
+    if (!bouton || !document.getElementById('dtable')) return;
+
+    // Toutes les pages du tableau (DataTables retire du DOM les lignes des autres pages)
+    const dt = $('#dtable').DataTable({ retrieve: true });
+    const cases = () => $(dt.rows().nodes()).find('input.choix-carte');
+    const casesFiltrees = () => $(dt.rows({ search: 'applied' }).nodes()).find('input.choix-carte');
+    const compteur = document.getElementById('nbCartesChoisies');
+
+    function majCompteur() {
+      const n = cases().filter(':checked').length;
+      compteur.textContent = `${n} ${n > 1 ? 'personnes sélectionnées' : 'personne sélectionnée'}`;
+    }
+
+    $(document).on('change', 'input.choix-carte', majCompteur);
+    $('#toutCocher').on('change', function () {
+      casesFiltrees().prop('checked', this.checked);
+      majCompteur();
+    });
+
+    bouton.addEventListener('click', () => {
+      const ids = cases().filter(':checked').map((_, e) => e.value).get();
+      if (!ids.length) {
+        alert('Cochez au moins une personne dans la liste.');
+        return;
+      }
+      imprimerCartes(ids);
+    });
+
+    majCompteur();
+  })();
+</script>

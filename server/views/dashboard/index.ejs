@@ -702,7 +702,12 @@
                         <i class="fas fa-trophy fa-lg me-3"></i>
                         <div>
                             <h6 class="alert-heading mb-1" style="font-size: 0.9rem;">Record Mensuel</h6>
-                            <p class="mb-0" style="font-size: 0.85rem;">Meilleur mois de vente:  <%= bestMois.annee %> --  <%= bestMois.mois %> -- <%= bestMois.total.toLocaleString('fr-FR')  %>  </p>
+                            <%# Aucun meilleur mois tant qu'il n'y a aucune vente (base neuve) : ne pas planter %>
+                            <% if (bestMois) { %>
+                            <p class="mb-0" style="font-size: 0.85rem;">Meilleur mois de vente:  <%= bestMois.annee %> --  <%= bestMois.mois %> -- <%= Number(bestMois.total).toLocaleString('fr-FR')  %>  </p>
+                            <% } else { %>
+                            <p class="mb-0" style="font-size: 0.85rem;">Aucune vente enregistrée pour l’instant.</p>
+                            <% } %>
                         </div>
                     </div>
                 </div>

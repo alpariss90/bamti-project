@@ -3,8 +3,10 @@ const MENU = require('../config/menu');
 const { aLaPermission } = require('../middleware/autorise');
 const { aujourdhui } = require('../services/rapport/periode');
 
-// Un lien est visible si le profil a la permission et fait partie des profils autorisés (s'il y en a)
+// Un lien est visible si le profil a la permission et fait partie des profils autorisés (s'il y en a),
+// et si sa condition « si » (facultative, ex. stock réel activé) est vraie
 function visible(profil, item) {
+  if (item.si && !item.si()) return false;
   if (item.profils && !item.profils.includes(profil)) return false;
   return !item.perm || aLaPermission(profil, item.perm);
 }
@@ -87,6 +89,30 @@ async function calculerCompteurs(profil, idUser) {
   }
   if (aLaPermission(profil, 'depenses')) {
     taches.push(db.Depense.count({ where: nonValide }).then(n => { compteurs.depensesNonValidees = n; }));
+  }
+
+  // Revendeurs du jour : demandes à valider et/ou chargements à faire aujourd'hui, selon le profil
+  const peutValider = aLaPermission(profil, 'journees_revendeur.valider');
+  const peutCharger = aLaPermission(profil, 'journees_revendeur.charger');
+  const peutRetour = aLaPermission(profil, 'journees_revendeur.retour');
+  if (peutValider || peutCharger || peutRetour) {
+    const statuts = [...(peutValider ? ['demandee'] : []), ...(peutCharger ? ['validee'] : [])];
+    taches.push(Promise.all([
+      statuts.length ? db.ChargementRevendeur.count({
+        where: { statut: { [Op.in]: statuts } },
+        include: [{ model: db.JourneeRevendeur, as: 'journee', where: { date_journee: aujourdhui(), statut: 'ouverte' }, attributes: [] }],
+      }) : 0,
+      // Retours du soir à faire : journées clôturées sans retour (y compris des jours précédents)
+      peutRetour ? db.JourneeRevendeur.count({ where: { statut: 'cloturee' } }) : 0,
+    ]).then(([a, b]) => { compteurs.revendeursJour = a + b; }));
+  }
+
+  // Revendeurs à vérifier (admin) : anomalies de retour et clôtures de secours pas encore vérifiées
+  if (aLaPermission(profil, 'revendeurs.verifier')) {
+    taches.push(Promise.all([
+      db.RetourRevendeur.count({ where: { anomalie: true, anomalie_verifiee_par: null } }),
+      db.JourneeRevendeur.count({ where: { cloture_par: 'gestionnaire', secours_verifie_par: null } }),
+    ]).then(([a, b]) => { compteurs.aVerifier = a + b; }));
   }
 
   if (idUser && aLaPermission(profil, 'caisse.cloturer')) {

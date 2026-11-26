@@ -1,0 +1,59 @@
+<%- include('../partials/header') %>
+<%# Dettes des revendeurs en sachets (Étape 1 bis, F9) : controllers/suiviRevendeurController.js %>
+<%
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
+  const dateFR = d => String(d).slice(0, 10).split('-').reverse().join('/');
+%>
+
+<div class="container-fluid no-margin-top">
+  <% if (message) { %><div class="alert alert-<%= message.type %>"><%= message.text %></div><% } %>
+
+  <div class="card shadow-sm mt-0">
+    <div class="card-header text-white d-flex flex-wrap justify-content-between align-items-center gap-2" style="background:#7a2e2e;">
+      <h4 class="mb-0"><i class="bi bi-journal-minus me-1"></i> Dettes revendeurs (en sachets)</h4>
+      <form action="/revendeurs/dettes" method="GET" class="d-flex flex-wrap gap-2 align-items-center">
+        <label class="small" for="du">Du</label>
+        <input type="date" id="du" name="du" value="<%= du %>" class="form-control form-control-sm" style="width:auto">
+        <label class="small" for="au">au</label>
+        <input type="date" id="au" name="au" value="<%= au %>" class="form-control form-control-sm" style="width:auto">
+        <button class="btn btn-sm btn-light" type="submit">Afficher</button>
+        <button class="btn btn-sm btn-outline-light" type="button" onclick="window.print()"><i class="bi bi-printer"></i> Imprimer</button>
+      </form>
+    </div>
+    <div class="card-body">
+      <p class="small text-muted">
+        Dette = sachets qui manquent au retour du soir (sachets non vendus non ramenés + manque sur le bonus).
+        <strong>Le remboursement des dettes n'est pas encore géré</strong> (en attente de la décision du patron) : les dettes sont seulement enregistrées et affichées.
+      </p>
+      <% if (lignes.length) { %>
+        <div class="table-responsive">
+          <table class="table table-hover table-bordered align-middle" id="tableDettes">
+            <thead class="table-secondary">
+              <tr><th>Revendeur</th><th class="text-end">Jours avec dette</th><th class="text-end">Manque sachets</th><th class="text-end">Manque bonus</th><th class="text-end">Dette totale</th><th>Dernière</th><th></th></tr>
+            </thead>
+            <tbody>
+              <% lignes.forEach(l => { %>
+                <tr>
+                  <td class="fw-semibold"><%= l.nom %></td>
+                  <td class="text-end"><%= fmt(l.nb_jours) %></td>
+                  <td class="text-end"><%= fmt(l.manque_sachets) %></td>
+                  <td class="text-end"><%= fmt(l.manque_bonus) %></td>
+                  <td class="text-end fw-bold text-danger"><%= fmt(l.total) %></td>
+                  <td><%= dateFR(l.derniere) %></td>
+                  <td class="text-end"><a href="/revendeurs/dettes/<%= l.id_user %>?du=<%= du %>&au=<%= au %>" class="btn btn-sm btn-outline-secondary">Détail</a></td>
+                </tr>
+              <% }) %>
+            </tbody>
+            <tfoot class="table-light fw-bold">
+              <tr><td colspan="4" class="text-end">Total</td><td class="text-end text-danger" id="totalDettes"><%= fmt(total) %></td><td colspan="2"></td></tr>
+            </tfoot>
+          </table>
+        </div>
+      <% } else { %>
+        <div class="alert alert-success mb-0">Aucune dette sur cette période.</div>
+      <% } %>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/footer') %>

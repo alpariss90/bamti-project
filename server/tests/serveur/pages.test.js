@@ -60,6 +60,14 @@ const PAGES = [
   ['/caisse/index', 'caisse'],
   ['/caisse/recevoir', 'caisse.recevoir'],
   ['/caisse/suivi', 'caisse'],
+  ['/membres/index', 'membres'],
+  ['/retrait/index', 'stock.scanner'],
+  ['/bons/index', 'stock.bons'],
+  ['/pertes/index', 'stock.perte'],
+  ['/inventaires/index', 'stock.inventaire'],
+  ['/journees-revendeur/index', 'journees_revendeur'],
+  ['/revendeurs/dettes', 'revendeurs'],
+  ['/revendeurs/verifier', 'revendeurs.verifier'],
 ];
 
 const PROFILS = ['admin', 'gestionnaire', 'caissier', 'visualisation', 'magasinier', 'revendeur'];

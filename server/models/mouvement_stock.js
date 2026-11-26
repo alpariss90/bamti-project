@@ -33,6 +33,12 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.INTEGER,
       allowNull: true
     },
+    // Annulation d'une perte par l'admin : ce mouvement (inverse) annule le mouvement n° id_mouvement_annule
+    id_mouvement_annule: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      unique: true
+    },
     // Qui a fait le mouvement
     id_user: {
       type: DataTypes.INTEGER,

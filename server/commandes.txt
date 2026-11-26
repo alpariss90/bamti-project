@@ -888,8 +888,9 @@ ORDER BY vt.date_vente;
 --   ./mysql -uroot -e "DROP DATABASE IF EXISTS bamti_test; CREATE DATABASE bamti_test CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;"
 --   T=$(./mysql -uroot -N -e "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='bamti_gestion' AND TABLE_TYPE='BASE TABLE'" | tr -d '\r' | tr '\n' ' ')
 --   ./mysqldump -uroot --no-data --skip-lock-tables --skip-triggers bamti_gestion $T | ./mysql -uroot bamti_test
---   Puis recréer les vues (même définition que dans bamti_gestion), par exemple :
---   for v in paiement_retard situation_detail_depense situation_general tendant_client_10 vpersonnel_avance vsalaires; do
+--   Puis créer la vue situation_detail_vente (section « Vue situation_detail_vente » plus bas),
+--   et recréer les autres vues (même définition que dans bamti_gestion) :
+--   for v in paiement_retard situation_detail_depense situation_general tendant_client_10 vpersonnel_avance vsalaires situation_depense_vente_30; do
 --     d=$(./mysql -uroot -N -e "SELECT VIEW_DEFINITION FROM information_schema.VIEWS WHERE TABLE_SCHEMA='bamti_gestion' AND TABLE_NAME='$v'")
 --     echo "CREATE OR REPLACE VIEW \`$v\` AS ${d//bamti_gestion/bamti_test};" | ./mysql -uroot bamti_test
 --   done
@@ -897,7 +898,288 @@ ORDER BY vt.date_vente;
 -- MISE À JOUR : chaque nouveau SQL de ce fichier (ALTER / CREATE) s'exécute AUSSI sur bamti_test.
 --
 -- PROBLÈMES TROUVÉS PAR LES TESTS (2026-11-15) :
---   - La vue situation_detail_vente (utilisée par le tableau de bord, controllers/dashboardController.js)
---     n'existe ni dans la base locale ni dans ce fichier → le tableau de bord échoue en local.
---     À récupérer depuis la production : SHOW CREATE VIEW situation_detail_vente;  puis l'ajouter ici.
---   - La vue situation_depense_vente_30 est cassée (elle utilise situation_detail_vente).
+--   - La vue situation_detail_vente (tableau de bord) manquait en local → RÉGLÉ : voir la section
+--     « Vue situation_detail_vente » ci-dessous (déjà créée sur bamti_test, à exécuter sur bamti_gestion).
+--   - La vue situation_depense_vente_30 était cassée à cause d'elle : elle refonctionne une fois la vue créée.
+
+
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- ── Vue situation_detail_vente (tableau de bord) ──
+-- (2026-11-15) Absente de la base locale : sans elle, le tableau de bord (controllers/dashboardController.js)
+-- échoue, et la vue situation_depense_vente_30 est cassée. Définition reprise à l'identique de la production
+-- (sauvegardes server/bamti_online_25012026.sql et bamti_online20260120.sql), sans la clause DEFINER.
+-- MariaDB 10.4 (XAMPP local) refuse WITH ROLLUP + ORDER BY dans la même requête : le regroupement
+-- est mis dans une sous-requête, le résultat est identique à la production.
+-- À exécuter sur bamti_gestion (local). En production elle existe déjà : ne rien faire.
+-- Déjà exécutée sur bamti_test.
+-- ════════════════════════════════════════════════════════════════════════════
+CREATE OR REPLACE VIEW `situation_detail_vente` AS
+SELECT t.annee, t.mois, t.jour, t.type_vente, t.nombre_ventes, t.total_ventes
+FROM (
+  SELECT
+    YEAR(`ventes`.`date_vente`)          AS `annee`,
+    MONTH(`ventes`.`date_vente`)         AS `mois`,
+    CAST(`ventes`.`date_vente` AS DATE)  AS `jour`,
+    `ventes`.`type_vente`                AS `type_vente`,
+    COUNT(0)                             AS `nombre_ventes`,
+    SUM(`ventes`.`montant`)              AS `total_ventes`
+  FROM `ventes`
+  GROUP BY `ventes`.`type_vente`, YEAR(`ventes`.`date_vente`), MONTH(`ventes`.`date_vente`), CAST(`ventes`.`date_vente` AS DATE) WITH ROLLUP
+) t
+ORDER BY COALESCE(t.annee, 9999) DESC, COALESCE(t.mois, 99) DESC, COALESCE(t.jour, '9999-12-31') DESC;
+
+-- Contrôle : SELECT * FROM situation_detail_vente LIMIT 5;
+
+
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- ── Cartes à code-barres : génération et impression (client et famille) ──
+-- (2026-11-15) Première partie de l'Étape 4 du stock réel : créer les cartes et les imprimer sur PVC.
+-- La lecture à la caisse, le solde prépayé et les plafonds viendront ensuite.
+-- À exécuter AVANT de déployer le code. Déjà exécuté sur bamti_test.
+--
+-- RÈGLES : numéro de 12 chiffres (aléatoire + chiffre de contrôle), unique pour toutes les cartes ;
+--   une seule carte active par client ou par membre ; carte perdue → désactivée et remplacée (nouveau numéro).
+--   Cartes client : admin et gestionnaire. Membres de la famille et leurs cartes : admin seulement.
+--   Code : services/cartes.js, controllers/carteController.js, controllers/membreController.js.
+-- ════════════════════════════════════════════════════════════════════════════
+-- Membres de la famille : chacun reçoit sa carte (pas de table « familles »)
+CREATE TABLE IF NOT EXISTS `membres_famille` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nom` varchar(100) NOT NULL,
+  `prenom` varchar(100) DEFAULT NULL,
+  `telephone` varchar(30) DEFAULT NULL,
+  `actif` tinyint(1) NOT NULL DEFAULT 1,
+  -- Plafonds facultatifs (Étape 4, pas encore utilisés) : vide = pas de plafond
+  `plafond_jour` int(11) DEFAULT NULL,
+  `plafond_mois` int(11) DEFAULT NULL,
+  `plafond_annee` int(11) DEFAULT NULL,
+  `createdAt` datetime NOT NULL,
+  `updatedAt` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_membres_nom` (`nom`, `prenom`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Cartes à code-barres : une carte active par client ou par membre
+CREATE TABLE IF NOT EXISTS `cartes` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `numero` char(12) NOT NULL,                       -- 12 chiffres, le dernier est un chiffre de contrôle (Luhn)
+  `type` enum('client','famille') NOT NULL,
+  `id_client` int(11) DEFAULT NULL,                 -- carte client
+  `id_membre` int(11) DEFAULT NULL,                 -- carte famille
+  `solde_sachets` int(11) NOT NULL DEFAULT 0,       -- client prépayé (Étape 4, pas encore utilisé)
+  `actif` tinyint(1) NOT NULL DEFAULT 1,
+  `remplacee_par` int(11) DEFAULT NULL,             -- carte perdue : id de la nouvelle carte
+  `motif_desactivation` varchar(255) DEFAULT NULL,
+  `date_desactivation` datetime DEFAULT NULL,
+  `id_user` int(11) DEFAULT NULL,                   -- qui a créé la carte
+  `createdAt` datetime NOT NULL,
+  `updatedAt` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_cartes_numero` (`numero`),
+  KEY `idx_cartes_client` (`id_client`, `actif`),
+  KEY `idx_cartes_membre` (`id_membre`, `actif`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Contrôle : SELECT type, COUNT(*) FROM cartes WHERE actif = 1 GROUP BY type;
+-- Retour arrière : DROP TABLE `cartes`; DROP TABLE `membres_famille`;
+--
+-- DÉPLOIEMENT : 1. exécuter les deux CREATE TABLE ci-dessus ; 2. déployer le code ;
+--   3. dans server/ : npm install (nouvelle dépendance bwip-js, qui dessine le code-barres) ; 4. redémarrer l'application.
+-- IMPRESSION : Paramètres → Clients (ou Membres de la famille) → cocher → « Imprimer les cartes sélectionnées » ;
+--   dans la fenêtre d'impression : imprimante à cartes, format 85,6 × 54 mm, marges aucune, échelle 100 %,
+--   « Graphiques d'arrière-plan » coché. Textes et couleurs des cartes : server/config/carte.js.
+
+
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- ── Stock réel : annulation d'une perte par l'admin (Étape 1, fonctionnalité 7) ──
+-- (2026-11-25) Une perte n'est jamais effacée : son annulation est un mouvement inverse (type « perte »,
+-- quantité positive) qui désigne la perte annulée. La clé UNIQUE interdit d'annuler deux fois la même perte.
+-- À exécuter AVANT de déployer le code (sinon les pages qui lisent mouvements_stock échouent).
+-- Déjà exécuté sur bamti_test. À EXÉCUTER SUR bamti_gestion.
+-- ════════════════════════════════════════════════════════════════════════════
+ALTER TABLE `mouvements_stock`
+  ADD COLUMN `id_mouvement_annule` int(11) DEFAULT NULL AFTER `id_inventaire`,
+  ADD UNIQUE KEY `uq_mouvement_annule` (`id_mouvement_annule`);
+
+-- Contrôle : SHOW COLUMNS FROM mouvements_stock LIKE 'id_mouvement_annule';
+-- Retour arrière : ALTER TABLE `mouvements_stock` DROP INDEX `uq_mouvement_annule`, DROP COLUMN `id_mouvement_annule`;
+
+
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- ── Étape 1 bis : la journée du revendeur (fonctionnalité 1 : données) ──
+-- (2026-11-25) Demande du matin → validation (admin, gestionnaire : bon d'enlèvement pour le total
+-- demande + bonus) → chargement au magasin (magasinier, gestionnaire : retrait du bon en totalité) →
+-- ventes limitées au chargé → clôture (revendeur, application) → retour du soir (magasinier, gestionnaire) :
+-- sachets ramenés, dette en sachets, bon « clôturé ». Règles : server/services/journeeRevendeur.js.
+-- À exécuter AVANT de déployer le code. Déjà exécuté sur bamti_test. À EXÉCUTER SUR bamti_gestion.
+-- ════════════════════════════════════════════════════════════════════════════
+
+-- Bons : nouvelle origine « revendeur » et nouvel état « cloture » (bon fermé après le retour du soir :
+-- plus rien n'est retirable, son reste ne compte plus dans le stock engagé)
+ALTER TABLE `bons_enlevement`
+  MODIFY `origine_type` enum('vente','commande','reservation','ticket','carte_famille','carte_prepaye','revendeur') NOT NULL,
+  MODIFY `statut` enum('ouvert','partiel','solde','annule','cloture') NOT NULL DEFAULT 'ouvert';
+
+-- Une journée par revendeur et par jour : ouverte → cloturee (clôture, avec remise d'argent) → controlee (retour fait)
+CREATE TABLE IF NOT EXISTS `journees_revendeur` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `id_user` int(11) NOT NULL,                       -- le revendeur (users.id, profil revendeur)
+  `date_journee` date NOT NULL,
+  `statut` enum('ouverte','cloturee','controlee') NOT NULL DEFAULT 'ouverte',
+  `cloture_par` enum('revendeur','gestionnaire') DEFAULT NULL,  -- gestionnaire = clôture de secours
+  `id_user_cloture` int(11) DEFAULT NULL,
+  `date_cloture` datetime DEFAULT NULL,
+  `commentaire_cloture` varchar(500) DEFAULT NULL,  -- obligatoire pour une clôture de secours
+  `id_caisse_journee` int(11) DEFAULT NULL,         -- clôture de caisse (remise d'argent), fonctionnalité 4
+  `createdAt` datetime NOT NULL,
+  `updatedAt` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_journee_revendeur` (`id_user`, `date_journee`),
+  KEY `idx_journee_statut` (`statut`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Chargements d'une journée (un seul autorisé pour l'instant, la table en permet plusieurs)
+-- demandee → validee (bon créé) → chargee (bon retiré) ; ou annulee
+CREATE TABLE IF NOT EXISTS `chargements_revendeur` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `uuid` char(36) DEFAULT NULL,                     -- demande envoyée par le téléphone : anti-doublon
+  `id_journee` int(11) NOT NULL,
+  `quantite_demandee` int(11) NOT NULL,
+  `quantite` int(11) DEFAULT NULL,                  -- validée (sans le bonus) : sert aux ventes
+  `bonus` int(11) NOT NULL DEFAULT 0,               -- saisi à la main, ne sert qu'au stock
+  `statut` enum('demandee','validee','chargee','annulee') NOT NULL DEFAULT 'demandee',
+  `id_bon` int(11) DEFAULT NULL,                    -- bon d'enlèvement du total (après la bascule)
+  `source_demande` enum('mobile','web') NOT NULL DEFAULT 'mobile',
+  `id_user_demande` int(11) NOT NULL,               -- le revendeur, ou le gestionnaire / magasinier (secours)
+  `id_user_validation` int(11) DEFAULT NULL,
+  `date_validation` datetime DEFAULT NULL,
+  `id_user_chargement` int(11) DEFAULT NULL,
+  `date_chargement` datetime DEFAULT NULL,
+  `id_user_annulation` int(11) DEFAULT NULL,
+  `motif_annulation` varchar(255) DEFAULT NULL,
+  `createdAt` datetime NOT NULL,
+  `updatedAt` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_chargement_uuid` (`uuid`),
+  KEY `idx_chargement_journee` (`id_journee`),
+  KEY `idx_chargement_statut` (`statut`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Retour du soir (un par journée) : photographie des chiffres, dette en sachets, anomalie
+CREATE TABLE IF NOT EXISTS `retours_revendeur` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `id_journee` int(11) NOT NULL,
+  `charge` int(11) NOT NULL,                        -- chargé (sans bonus)
+  `bonus_charge` int(11) NOT NULL,
+  `vendu` int(11) NOT NULL,                         -- ventes du jour reçues du téléphone
+  `ramene` int(11) NOT NULL,
+  `bonus_ramene` int(11) NOT NULL,
+  `bonus_correct` tinyint(1) NOT NULL,              -- « bonus correct » ou manque saisi à la main
+  `manque_bonus` int(11) NOT NULL DEFAULT 0,
+  `manque_sachets` int(11) NOT NULL DEFAULT 0,      -- chargé − vendu − ramené (si positif)
+  `surplus` int(11) NOT NULL DEFAULT 0,             -- ramené au-delà du dû : anomalie, pas de crédit
+  `dette` int(11) NOT NULL DEFAULT 0,               -- manque_sachets + manque_bonus
+  `anomalie` tinyint(1) NOT NULL DEFAULT 0,
+  `commentaire` varchar(500) DEFAULT NULL,
+  `id_user` int(11) NOT NULL,                       -- magasinier ou gestionnaire
+  `createdAt` datetime NOT NULL,
+  `updatedAt` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_retour_journee` (`id_journee`),
+  KEY `idx_retour_dette` (`dette`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Contrôle : SHOW TABLES LIKE '%revendeur%'; SHOW COLUMNS FROM bons_enlevement LIKE 'statut';
+-- Retour arrière : DROP TABLE `retours_revendeur`; DROP TABLE `chargements_revendeur`; DROP TABLE `journees_revendeur`;
+--   (et remettre les deux enum de bons_enlevement à leur ancienne liste, s'il n'y a aucun bon revendeur ni clôturé)
+
+
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- ── Étape 1 bis, fonctionnalité 9 : vérifications par l'admin (page Revendeurs → « À vérifier ») ──
+-- (2026-11-26) L'admin marque comme vérifiées, avec un commentaire, les anomalies de retour (le revendeur a ramené
+-- plus que prévu) et les clôtures de secours (faites par un gestionnaire à la place du revendeur).
+-- À exécuter AVANT de déployer le code. Déjà exécuté sur bamti_test. À EXÉCUTER SUR bamti_gestion.
+-- ════════════════════════════════════════════════════════════════════════════
+ALTER TABLE `retours_revendeur`
+  ADD COLUMN `anomalie_verifiee_par` int(11) DEFAULT NULL AFTER `anomalie`,
+  ADD COLUMN `anomalie_verifiee_le` datetime DEFAULT NULL AFTER `anomalie_verifiee_par`,
+  ADD COLUMN `anomalie_commentaire` varchar(500) DEFAULT NULL AFTER `anomalie_verifiee_le`;
+
+ALTER TABLE `journees_revendeur`
+  ADD COLUMN `secours_verifie_par` int(11) DEFAULT NULL AFTER `commentaire_cloture`,
+  ADD COLUMN `secours_verifie_le` datetime DEFAULT NULL AFTER `secours_verifie_par`,
+  ADD COLUMN `secours_commentaire` varchar(500) DEFAULT NULL AFTER `secours_verifie_le`;
+
+-- Contrôle : SHOW COLUMNS FROM retours_revendeur LIKE 'anomalie_%'; SHOW COLUMNS FROM journees_revendeur LIKE 'secours_%';
+-- Retour arrière :
+--   ALTER TABLE `retours_revendeur` DROP COLUMN `anomalie_verifiee_par`, DROP COLUMN `anomalie_verifiee_le`, DROP COLUMN `anomalie_commentaire`;
+--   ALTER TABLE `journees_revendeur` DROP COLUMN `secours_verifie_par`, DROP COLUMN `secours_verifie_le`, DROP COLUMN `secours_commentaire`;
+
+
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- ── DÉPLOIEMENT GLOBAL (préparé le 2026-11-26, Étape 1 bis F10) — À COMPLÉTER ET EXÉCUTER À LA FIN ──
+-- Décision (2026-11-26) : on déploie TOUT ENSEMBLE à la fin (après les Étapes 2, 3 et 4), pas l'Étape 1 bis seule.
+-- Rien n'est en production depuis le commit c28e664 (15/11) : ce déploiement embarque la sync uuid, les cartes,
+-- l'Étape 1 du stock réel, la journée du revendeur… et ce qui viendra ensuite (ajouter les nouvelles sections ici).
+-- ════════════════════════════════════════════════════════════════════════════
+--
+-- 0. OUTIL : server/scripts/verifierBase.js compare les modèles du code à la base et liste les tables et colonnes
+--    qui manquent. À lancer AVANT de redémarrer l'application (depuis server/, avec le .env de la production) :
+--        node scripts/verifierBase.js
+--    « Tout est en place » = OK ; sinon il donne la liste exacte de ce qui manque.
+--
+-- 1. LA VEILLE : prévenir les revendeurs — chacun appuie sur « Synchroniser » avec l'ANCIENNE application
+--    jusqu'à ce qu'il ne lui reste rien (la nouvelle version du serveur refuse l'ancienne façon d'envoyer).
+--    Prévoir la formation : revendeurs (demande, ventes limitées, clôture, remise), magasinier (chargement, retour),
+--    gestionnaire / admin (validation, clôture de secours, suivi, dettes, à vérifier). Voir aussi PROMPT_00.md § 5.8
+--    (inventaire initial, achats payés non retirés, RAPPEL sur les réservations non livrées) si la bascule du stock
+--    (config/stock.js, bonsActifs: true) se fait le même jour.
+--
+-- 2. SAUVEGARDE : mysqldump de la base de production (et garder le fichier hors du serveur).
+--
+-- 3. SQL — lancer d'abord « node scripts/verifierBase.js » sur la production pour voir ce qui manque, puis exécuter
+--    les sections de ce fichier qui correspondent, DANS CET ORDRE (une section déjà passée se saute ;
+--    les CREATE TABLE IF NOT EXISTS ne gênent pas) :
+--      a. « Paiements : qui a encaissé (colonne id_user) »            (si la caisse n'est pas encore en production)
+--      b. « Clôture de caisse : suivi de l'argent cash… »             (idem)
+--      c. « Stock d'eau réel : … (Étape 0) »                          (bons_enlevement, mouvements_stock, inventaires)
+--      d. « Application revendeur : identifiant unique (uuid)… »      (ÉTAPES 1 et 2 de cette section)
+--      e. « Cartes à code-barres : génération et impression »         (membres_famille, cartes)
+--      f. « Stock réel : annulation d'une perte par l'admin »         (mouvements_stock.id_mouvement_annule)
+--      g. « Étape 1 bis : la journée du revendeur »                   (bons : origine revendeur + état cloture ;
+--                                                                      journees_revendeur, chargements_revendeur, retours_revendeur)
+--      h. « Étape 1 bis, fonctionnalité 9 : vérifications par l'admin »
+--      i. … (sections des Étapes 2, 3 et 4, à ajouter ici au fur et à mesure)
+--    Puis relancer « node scripts/verifierBase.js » : il doit répondre « Tout est en place ».
+--    En production, NE PAS exécuter : la création de bamti_test, la vue situation_detail_vente (elle y existe déjà),
+--    ni les requêtes de contrôle ponctuelles.
+--
+-- 4. CODE SERVEUR : déployer server/, puis « npm install » (nouvelle dépendance bwip-js : codes-barres et QR).
+--    VÉRIFIER server/config/stock.js : bonsActifs: false, SAUF si la bascule du stock se fait ce jour-là
+--    (après l'inventaire initial). Vérifier server/config/caisse.js (DATE_DEBUT, destinataires du revendeur).
+--    Redémarrer l'application (pm2 restart …).
+--
+-- 5. APPLICATION REVENDEUR (APK de production), dans revendeur/ :
+--      - SUPPRIMER revendeur/.env.local s'il existe (sinon l'application chercherait le serveur sur un PC local) ;
+--      - npm run build ; npx cap sync android ; cd android ; .\gradlew.bat assembleRelease
+--        → android/app/build/outputs/apk/release/app-release.apk
+--      - installer sur chaque téléphone revendeur (par-dessus l'ancienne : mêmes données si même signature).
+--    (Plus tard : l'APK de l'application de scan pour le magasinier et le gestionnaire, Étape 2.)
+--
+-- 6. ANCIENNES VENTES EN ATTENTE : web, Revendeurs → « Suivi des revendeurs » → « Anciennes données — En attente
+--    de validation » → l'admin valide chaque ligne (ventes envoyées avant la journée du revendeur).
+--
+-- 7. PREMIER JOUR, CONTRÔLES : un revendeur fait sa demande (application) → validation + bonus (web, gestionnaire)
+--    → chargement (magasinier) → ventes limitées au chargé → clôture avec remise (application) → réception de la
+--    remise (Caisse → Recevoir) → retour du soir (magasinier) → Suivi des revendeurs / Dettes / À vérifier.
+--
+-- 8. RETOUR ARRIÈRE (problème grave le jour même) : remettre l'ancien code serveur et l'ancienne APK, puis restaurer
+--    la sauvegarde de l'étape 2. ATTENTION : tout ce qui a été saisi depuis le déploiement est alors perdu (ventes,
+--    paiements, journées) ; à noter sur papier avant de restaurer. Les « Retour arrière » de chaque section SQL
+--    permettent aussi de défaire une modification précise sans tout restaurer.

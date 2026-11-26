@@ -1,0 +1,169 @@
+<%- include('../partials/header') %>
+
+<div class="container-fluid no-margin-top">
+
+  <div class="card shadow-sm mt-0">
+    <div class="card-header text-white" style="background: #b4500f;">
+      <h4 class="mb-0 text-center">Membres de la famille</h4>
+    </div>
+
+    <div class="card-body">
+      <p class="text-muted small mb-3">
+        Chaque membre reçoit sa propre carte famille (orange). Ajoutez le membre, puis imprimez sa carte.
+      </p>
+      <!-- Formulaire création / modification -->
+      <form id="membreForm" action="/membres/createOrUpdate" method="POST" class="row g-2 align-items-end">
+        <input type="hidden" name="id" id="membreId" value="">
+        <div id="formStatus" class="col-12"></div>
+
+        <div class="col-md-3">
+          <label for="nom" class="form-label">Nom</label>
+          <input type="text" class="form-control" id="nom" name="nom" required maxlength="100">
+        </div>
+        <div class="col-md-3">
+          <label for="prenom" class="form-label">Prénom</label>
+          <input type="text" class="form-control" id="prenom" name="prenom" maxlength="100">
+        </div>
+        <div class="col-md-3">
+          <label for="telephone" class="form-label">Téléphone</label>
+          <input type="text" class="form-control" id="telephone" name="telephone" maxlength="30">
+        </div>
+        <div class="col-md-3 d-flex justify-content-end gap-2">
+          <button type="submit" class="btn btn-success">
+            <i class="bi bi-plus-circle"></i> <span id="submitText">Ajouter</span>
+          </button>
+          <button type="button" id="cancelBtn" class="btn btn-secondary">
+            <i class="bi bi-arrow-left-circle"></i> Annuler
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <% if (message) { %>
+    <div class="alert alert-<%= message.type %> mt-3 mb-0" id="myAlert" role="alert"><%= message.text %></div>
+  <% } %>
+
+  <div id="listeMembres" class="mt-4">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+      <h5 class="mb-0 fw-bold">Liste des membres</h5>
+      <div class="d-flex align-items-center gap-2">
+        <span class="small text-muted" id="nbCartesChoisies">0 personne sélectionnée</span>
+        <button type="button" class="btn btn-sm text-white" style="background: #b4500f;" id="btnImprimerCartes">
+          <i class="bi bi-credit-card-2-front"></i> Imprimer les cartes sélectionnées
+        </button>
+      </div>
+    </div>
+
+    <% if (membres.length) { %>
+      <div class="table-wrapper shadow-sm rounded" style="border: 1px solid #dee2e6;">
+        <table id="dtable" class="table table-hover align-middle table-bordered">
+          <thead class="table-secondary">
+            <tr>
+              <th data-orderable="false" style="width: 32px;">
+                <input type="checkbox" class="form-check-input" id="toutCocher" title="Tout cocher (membres affichés après recherche)">
+              </th>
+              <th>#</th>
+              <th>Nom</th>
+              <th>Prénom</th>
+              <th>Téléphone</th>
+              <th>Carte</th>
+              <th>État</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% membres.forEach((m, index) => { %>
+              <% const numeroCarte = numeros[m.id]; const nomMembre = [m.nom, m.prenom].filter(Boolean).join(' '); %>
+              <tr class="<%= m.actif ? '' : 'text-muted' %>">
+                <td>
+                  <% if (m.actif) { %><input type="checkbox" class="form-check-input choix-carte" value="<%= m.id %>"><% } %>
+                </td>
+                <th scope="row"><%= index + 1 %></th>
+                <td><%= m.nom %></td>
+                <td><%= m.prenom || '-' %></td>
+                <td><%= m.telephone || '-' %></td>
+                <td>
+                  <% if (numeroCarte) { %>
+                    <span class="badge font-monospace" style="background: #fdf1e4; color: #b4500f;"><%= numeroCarte %></span>
+                  <% } else { %>
+                    <span class="text-muted small">Aucune</span>
+                  <% } %>
+                </td>
+                <td>
+                  <% if (m.actif) { %><span class="badge bg-success">Actif</span><% } else { %><span class="badge bg-secondary">Désactivé</span><% } %>
+                </td>
+                <td class="text-end">
+                  <div class="dropdown">
+                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">Actions</button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                      <% if (m.actif) { %>
+                        <li><a class="dropdown-item" href="#" onclick='editMembre(<%- JSON.stringify({ id: m.id, nom: m.nom, prenom: m.prenom, telephone: m.telephone }) %>); return false;'>Modifier</a></li>
+                        <li>
+                          <a class="dropdown-item" href="#" onclick="imprimerCartes([<%= m.id %>]); return false;">
+                            <i class="bi bi-credit-card-2-front"></i> <%= numeroCarte ? 'Imprimer la carte' : 'Générer et imprimer la carte' %>
+                          </a>
+                        </li>
+                        <% if (numeroCarte) { %>
+                          <li>
+                            <a class="dropdown-item text-danger" href="#"
+                               onclick='ouvrirRemplacement(<%= m.id %>, <%- JSON.stringify(nomMembre) %>, "<%= numeroCarte %>"); return false;'>
+                              <i class="bi bi-arrow-repeat"></i> Remplacer la carte (perdue / abîmée)
+                            </a>
+                          </li>
+                        <% } %>
+                        <li><hr class="dropdown-divider"></li>
+                      <% } %>
+                      <li>
+                        <form action="/membres/activer/<%= m.id %>" method="POST"
+                              onsubmit="return confirm('<%= m.actif ? 'Désactiver ce membre ? Sa carte ne fonctionnera plus.' : 'Réactiver ce membre ?' %>');">
+                          <button type="submit" class="dropdown-item <%= m.actif ? 'text-danger' : 'text-success' %>">
+                            <%= m.actif ? 'Désactiver le membre' : 'Réactiver le membre' %>
+                          </button>
+                        </form>
+                      </li>
+                    </ul>
+                  </div>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+        <br /><br /><br /><br /><br /><br />
+      </div>
+    <% } else { %>
+      <div class="alert alert-info">Aucun membre enregistré. Ajoutez le premier membre avec le formulaire ci-dessus.</div>
+    <% } %>
+  </div>
+</div>
+
+<script>
+  const membreForm = document.getElementById('membreForm');
+  const submitText = document.getElementById('submitText');
+  const formStatus = document.getElementById('formStatus');
+
+  function editMembre(m) {
+    document.getElementById('membreId').value = m.id;
+    document.getElementById('nom').value = m.nom;
+    document.getElementById('prenom').value = m.prenom || '';
+    document.getElementById('telephone').value = m.telephone || '';
+    submitText.textContent = 'Modifier';
+    formStatus.innerHTML = '<div class="alert alert-warning py-1 px-3 mb-2"><i class="bi bi-pencil-square"></i> Modification du membre : <strong></strong></div>';
+    formStatus.querySelector('strong').textContent = m.nom;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  document.getElementById('cancelBtn').addEventListener('click', () => {
+    membreForm.reset();
+    document.getElementById('membreId').value = '';
+    submitText.textContent = 'Ajouter';
+    formStatus.innerHTML = '';
+  });
+
+  document.addEventListener('DOMContentLoaded', () => {
+    setTimeout(() => { const a = document.getElementById('myAlert'); if (a) a.style.display = 'none'; }, 5000);
+  });
+</script>
+
+<%- include('../partials/footer') %>
+<%- include('../partials/cartes_actions', { typeCarte: 'famille' }) %>

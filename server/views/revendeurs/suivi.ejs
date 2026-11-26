@@ -1,0 +1,127 @@
+<%- include('../partials/header') %>
+<%# Suivi des revendeurs (Étape 1 bis, F9) : controllers/syncRevendeurController.js + suiviRevendeurController.js %>
+<%
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
+  const dateFR = d => String(d).slice(0, 10).split('-').reverse().join('/');
+  const ETAT = { ouverte: ['success', 'Ouverte'], cloturee: ['warning text-dark', 'Clôturée'], controlee: ['secondary', 'Retour fait'] };
+  const REMISE = { en_attente: ['warning text-dark', 'En attente'], recue: ['success', 'Reçue'], refusee: ['danger', 'Refusée'], annulee: ['secondary', 'Annulée'] };
+%>
+
+<div class="container-fluid no-margin-top">
+
+  <% if (erreur) { %>
+    <div class="alert alert-danger"><i class="bi bi-exclamation-triangle me-2"></i><%= erreur %></div>
+  <% } %>
+  <% if (result && result.message) { %>
+    <div class="alert alert-info"><i class="bi bi-info-circle me-2"></i><%= result.message %></div>
+  <% } %>
+  <% if (result && !result.message) { %>
+    <div class="alert alert-success">
+      Anciennes données validées pour <strong><%= result.revendeur %></strong> — <strong><%= dateFR(result.date) %></strong> :
+      <%= result.clients %> client(s), <%= result.ventes %> vente(s), <%= result.paiements %> versement(s).
+      <% if (result.paiementsEnAttente) { %>
+        <br><strong><%= result.paiementsEnAttente %></strong> versement(s) restent en attente : leur vente n’est pas encore validée.
+      <% } %>
+    </div>
+  <% } %>
+
+  <div class="card shadow-sm mt-0">
+    <div class="card-header text-white d-flex flex-wrap justify-content-between align-items-center gap-2" style="background:#1e3a5f;">
+      <h4 class="mb-0"><i class="ri-user-star-line me-1"></i> Suivi des revendeurs</h4>
+      <form action="/revendeurs/sync" method="GET" class="d-flex flex-wrap gap-2 align-items-center">
+        <select name="revendeur" class="form-select form-select-sm" style="width:auto">
+          <option value="">Tous les revendeurs</option>
+          <% listeRevendeurs.forEach(r => { %>
+            <option value="<%= r.id %>" <%= filtre.revendeur === r.id ? 'selected' : '' %>><%= r.nom %></option>
+          <% }) %>
+        </select>
+        <input type="date" name="du" value="<%= filtre.du %>" class="form-control form-control-sm" style="width:auto">
+        <input type="date" name="au" value="<%= filtre.au %>" class="form-control form-control-sm" style="width:auto">
+        <button class="btn btn-sm btn-light" type="submit">Afficher</button>
+      </form>
+    </div>
+    <div class="card-body">
+      <p class="small text-muted mb-2">
+        Les ventes des revendeurs sont validées automatiquement à la clôture de leur journée (plus de validation à la main).
+        Dettes : page « Dettes revendeurs ».
+      </p>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover table-bordered align-middle" id="tableSuivi">
+          <thead class="table-secondary">
+            <tr>
+              <th>Date</th><th>Revendeur</th><th>Journée</th><th class="text-end">Chargé (+bonus)</th><th class="text-end">Vendu</th>
+              <th class="text-end">Encaissé</th><th>Remise d'argent</th><th>Retour</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% if (!lignes.length) { %><tr><td colspan="8" class="text-muted">Aucune journée sur cette période.</td></tr><% } %>
+            <% lignes.forEach(l => { const j = l.journee; const [ce, le] = ETAT[j.statut] || ['light', j.statut]; %>
+              <tr>
+                <td class="text-nowrap"><%= dateFR(j.date_journee) %></td>
+                <td><%= l.nom %></td>
+                <td>
+                  <span class="badge bg-<%= ce %>"><%= le %></span>
+                  <% if (l.cloturePar) { %><span class="badge bg-danger" title="<%= j.commentaire_cloture || '' %>">Secours : <%= l.cloturePar %></span><% } %>
+                </td>
+                <td class="text-end"><%= fmt(l.charge) %> <span class="text-muted small">+<%= fmt(l.bonus) %></span></td>
+                <td class="text-end"><%= fmt(l.vendu) %></td>
+                <td class="text-end"><%= fmt(l.encaisse) %> F</td>
+                <td>
+                  <% if (l.remise) { const [cr, lr] = REMISE[l.remise.statut] || ['light', l.remise.statut]; %>
+                    <%= fmt(l.remise.montant) %> F → <%= l.remise.destinataire %> <span class="badge bg-<%= cr %>"><%= lr %></span>
+                  <% } else if (j.statut !== 'ouverte') { %>
+                    <span class="text-muted small">Rien à remettre</span>
+                  <% } %>
+                </td>
+                <td>
+                  <% if (l.retour) { %>
+                    Ramené <%= fmt(l.retour.ramene) %> + <%= fmt(l.retour.bonus_ramene) %>
+                    <% if (l.retour.dette > 0) { %><span class="badge bg-danger">Dette : <%= fmt(l.retour.dette) %></span><% } %>
+                    <% if (l.retour.anomalie) { %><span class="badge bg-warning text-dark">Anomalie : +<%= fmt(l.retour.surplus) %></span><% } %>
+                  <% } else if (j.statut === 'cloturee') { %>
+                    <span class="text-warning small">À faire</span>
+                  <% } %>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <% if (anciennes.length) { %>
+    <%# Rattrapage : ventes envoyées avant la journée du revendeur (aucune journée à leur date) %>
+    <div class="card shadow-sm mt-3" id="anciennesDonnees">
+      <div class="card-header fw-semibold">
+        <i class="bi bi-hourglass-split me-2 text-warning"></i>Anciennes données — En attente de validation (envoyées avant la journée du revendeur)
+      </div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0 align-middle">
+          <thead class="table-light"><tr><th>Revendeur</th><th>Date</th><th class="text-end">Ventes</th><th class="text-end">Versements</th><th></th></tr></thead>
+          <tbody>
+            <% anciennes.forEach(a => { %>
+              <tr>
+                <td><%= a.revendeur %></td>
+                <td><%= dateFR(a.jour) %></td>
+                <td class="text-end"><%= a.nb_ventes %></td>
+                <td class="text-end"><%= a.nb_paiements %></td>
+                <td class="text-end">
+                  <% if (peutRattraper && a.id_revendeur) { %>
+                    <form action="/revendeurs/sync" method="POST" class="d-inline" onsubmit="return confirm('Valider les anciennes données de <%= a.revendeur.replace(/'/g, ' ') %> du <%= dateFR(a.jour) %> ?');">
+                      <input type="hidden" name="id_revendeur" value="<%= a.id_revendeur %>">
+                      <input type="hidden" name="date_sync" value="<%= a.jour %>">
+                      <button class="btn btn-sm btn-primary" type="submit" data-test="rattrapage">Valider</button>
+                    </form>
+                  <% } %>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  <% } %>
+</div>
+
+<%- include('../partials/footer') %>

@@ -59,7 +59,18 @@
   <!-- Liste des clients -->
   <!-- Liste des clients -->
 <div id="clientListContainer" class="mt-4">
-  <h5 class="mb-3 fw-bold">Liste des clients</h5>
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h5 class="mb-0 fw-bold">Liste des clients</h5>
+    <% if (peut('cartes')) { %>
+      <!-- Cartes à code-barres : cocher des clients puis imprimer (cartes créées si besoin), voir services/cartes.js -->
+      <div class="d-flex align-items-center gap-2">
+        <span class="small text-muted" id="nbCartesChoisies">0 client sélectionné</span>
+        <button type="button" class="btn btn-sm btn-primary" id="btnImprimerCartes">
+          <i class="bi bi-credit-card-2-front"></i> Imprimer les cartes sélectionnées
+        </button>
+      </div>
+    <% } %>
+  </div>
 
   <% if (clients && clients.length > 0) { %>
     <div class="table-wrapper shadow-sm rounded" style="border: 1px solid #dee2e6;">
@@ -70,22 +81,39 @@
 <table id="dtable" class="table table-hover align-middle table-bordered">
         <thead class="table-secondary position-sticky top-0">
           <tr>
+            <% if (peut('cartes')) { %>
+              <th data-orderable="false" style="width: 32px;">
+                <input type="checkbox" class="form-check-input" id="toutCocher" title="Tout cocher (clients affichés après recherche)">
+              </th>
+            <% } %>
             <th>#</th>
             <th>Nom</th>
             <th>Prénom</th>
             <th>Téléphone</th>
             <th>Adresse</th>
+            <th>Carte</th>
             <th class="text-end">Actions</th>
           </tr>
         </thead>
         <tbody>
           <% clients.forEach((client, index) => { %>
+            <% const numeroCarte = numerosCartes[client.id]; %>
             <tr>
+              <% if (peut('cartes')) { %>
+                <td><input type="checkbox" class="form-check-input choix-carte" value="<%= client.id %>"></td>
+              <% } %>
               <th scope="row"><%= index + 1 %></th>
               <td><%= client.nom %></td>
               <td><%= client.prenom || '-' %></td>
               <td><%= client.telephone || '-' %></td>
               <td><%= client.adresse || '-' %></td>
+              <td>
+                <% if (numeroCarte) { %>
+                  <span class="badge bg-primary-subtle text-primary font-monospace"><%= numeroCarte %></span>
+                <% } else { %>
+                  <span class="text-muted small">Aucune</span>
+                <% } %>
+              </td>
               <td class="text-end">
                 <div class="dropdown">
                   <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
@@ -95,6 +123,21 @@
                     <li>
                       <a class="dropdown-item" href="#" onclick='editClient(<%- JSON.stringify(client) %>)'>Modifier</a>
                     </li>
+                    <% if (peut('cartes')) { %>
+                      <li>
+                        <a class="dropdown-item" href="#" onclick="imprimerCartes([<%= client.id %>]); return false;">
+                          <i class="bi bi-credit-card-2-front"></i> <%= numeroCarte ? 'Imprimer la carte' : 'Générer et imprimer la carte' %>
+                        </a>
+                      </li>
+                      <% if (numeroCarte) { %>
+                        <li>
+                          <a class="dropdown-item text-danger" href="#"
+                             onclick='ouvrirRemplacement(<%= client.id %>, <%- JSON.stringify([client.nom, client.prenom].filter(Boolean).join(" ")) %>, "<%= numeroCarte %>"); return false;'>
+                            <i class="bi bi-arrow-repeat"></i> Remplacer la carte (perdue / abîmée)
+                          </a>
+                        </li>
+                      <% } %>
+                    <% } %>
                     <li>
                     <!--  <button type="button" class="dropdown-item text-danger" onclick="showSnackbar('<%= client.id %>', '<%= client.nom %>')">Supprimer</button> -->
                     </li>
@@ -315,3 +358,6 @@
     dtClients.buttons().container().appendTo('#exportButtonsClients');
   }
 </script>
+<% if (peut('cartes')) { %>
+  <%- include('../partials/cartes_actions', { typeCarte: 'client' }) %>
+<% } %>

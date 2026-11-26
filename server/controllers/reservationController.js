@@ -1,8 +1,28 @@
 const db = require('../models');
-const { Reservation, Vente, Paiement, sequelize } = db;
+const { Reservation, Vente, Paiement, BonEnlevement, sequelize } = db;
 const { Op } = require('sequelize');
 const { verifierJourneeNonCloturee } = require('../services/caisse');
 const { aujourdhui: dateDuJourNiamey } = require('../services/rapport/periode'); // date du jour à Niamey ('AAAA-MM-JJ')
+const { enregistrerSortieSachet } = require('./stockSachetController');
+const stockEau = require('../services/stockEau');
+const STOCK = require('../config/stock');
+
+// Stock d'eau d'une réservation :
+//  - avant la bascule (config/stock.js, bonsActifs: false) : les sachets sortent du stock à « Marquer livrée » ;
+//  - après la bascule : un bon est créé à la réservation ; seul son retrait (écran « Retrait ») fait sortir
+//    les sachets, et « Marquer livrée » est refusé tant que le bon n'est pas entièrement retiré.
+
+// Bon de chaque réservation affichée : { id_reservation: bon }
+async function bonsParReservation(reservations) {
+  const ids = reservations.map(r => r.id);
+  if (!ids.length) return {};
+  const bons = await BonEnlevement.findAll({
+    where: { origine_type: 'reservation', origine_id: { [Op.in]: ids } },
+    attributes: ['origine_id', 'code', 'quantite_due', 'quantite_enlevee', 'statut'],
+    raw: true,
+  });
+  return Object.fromEntries(bons.map(b => [b.origine_id, b]));
+}
 
 function today() {
   return dateDuJourNiamey();
@@ -35,6 +55,7 @@ exports.index = async (req, res) => {
     });
     res.render('reservations/index', renderVars(req, {
       reservations,
+      bons: await bonsParReservation(reservations),
       pageTitle: 'Faire une réservation',
     }));
   } catch (err) {
@@ -90,7 +111,7 @@ exports.create = async (req, res) => {
     }, { transaction: t });
 
     // 3. Créer la réservation
-    await Reservation.create({
+    const reservation = await Reservation.create({
       nom_prenom: nom_prenom.trim(),
       telephone:  telephone?.trim() || null,
       adresse:    adresse?.trim()   || null,
@@ -104,8 +125,22 @@ exports.create = async (req, res) => {
       user: userId,
     }, { transaction: t });
 
+    // 4. Stock réel : bon d'enlèvement (le livreur le retire à l'usine le jour de la livraison)
+    let texteBon = '';
+    if (STOCK.bonsActifs) {
+      const bon = await stockEau.creerBon({
+        origine_type: 'reservation',
+        origine_id: reservation.id,
+        id_client: 1,
+        beneficiaire: nom_prenom.trim(),
+        quantite: qteInt,
+        id_user: userId,
+      }, t);
+      texteBon = ` Bon d’enlèvement n° ${stockEau.formaterCode(bon.code)}.`;
+    }
+
     await t.commit();
-    return redirectMsg(req, res, 'success', `Réservation créée avec succès pour ${nom_prenom}.`);
+    return redirectMsg(req, res, 'success', `Réservation créée avec succès pour ${nom_prenom}.${texteBon}`);
   } catch (err) {
     await t.rollback();
     console.error('[Reservation] create :', err);
@@ -119,17 +154,50 @@ exports.livrer = async (req, res) => {
   if (!nom_livreur?.trim()) {
     return redirectMsg(req, res, 'danger', 'Le nom du livreur est obligatoire.');
   }
+  const t = await sequelize.transaction();
+  // Refus : rien n'est modifié
+  const refuser = async texte => { await t.rollback(); return redirectMsg(req, res, 'danger', texte); };
   try {
-    const reservation = await Reservation.findByPk(req.params.id);
-    if (!reservation) return redirectMsg(req, res, 'danger', 'Réservation introuvable.');
+    const reservation = await Reservation.findByPk(req.params.id, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!reservation) return refuser('Réservation introuvable.');
+    if (reservation.is_livre) return refuser(`La réservation de ${reservation.nom_prenom} est déjà marquée comme livrée.`);
+
+    // Vente de la réservation annulée (remboursée) : plus rien à livrer
+    if (reservation.id_vente && !(await Vente.findByPk(reservation.id_vente, { transaction: t }))) {
+      return refuser(`La vente de la réservation de ${reservation.nom_prenom} a été annulée : elle ne peut pas être livrée.`);
+    }
+
+    const bon = await BonEnlevement.findOne({
+      where: { origine_type: 'reservation', origine_id: reservation.id },
+      transaction: t,
+    });
+    if (bon) {
+      // Stock réel : aucun sachet ne sort sans retrait du bon (règle d'or)
+      if (bon.statut === 'annule') return refuser(`Le bon de cette réservation est annulé : elle ne peut pas être livrée.`);
+      const reste = stockEau.resteBon(bon);
+      if (reste > 0) {
+        return refuser(`Retirez d’abord les sachets du bon n° ${stockEau.formaterCode(bon.code)} à l’écran « Retrait » (reste ${reste} sachet(s) à retirer).`);
+      }
+    } else {
+      // Ancien système (ou réservation créée avant la bascule) : les sachets sortent du stock à la livraison
+      await enregistrerSortieSachet({
+        quantite: reservation.qte,
+        date: today(),
+        motif: `Réservation #${reservation.id}`,
+        id_vente: reservation.id_vente,
+        createdBy: req.session?.user?.login || null,
+      }, t);
+    }
 
     await reservation.update({
       is_livre: true,
       nom_livreur: nom_livreur.trim(),
       observation: observation?.trim() || reservation.observation,
-    });
+    }, { transaction: t });
+    await t.commit();
     return redirectMsg(req, res, 'success', `Réservation de ${reservation.nom_prenom} marquée comme livrée.`);
   } catch (err) {
+    await t.rollback();
     console.error('[Reservation] livrer :', err);
     return redirectMsg(req, res, 'danger', `Erreur : ${err.message}`);
   }
@@ -155,6 +223,7 @@ exports.jour = async (req, res) => {
     res.render('reservations/jour', renderVars(req, {
       duJour,
       enRetard,
+      bons: await bonsParReservation([...duJour, ...enRetard]),
       aujourdhui,
       pageTitle: 'Réservations du jour',
     }));
@@ -177,6 +246,7 @@ exports.nonLivrees = async (req, res) => {
     });
     res.render('reservations/non-livrees', renderVars(req, {
       reservations,
+      bons: await bonsParReservation(reservations),
       pageTitle: 'Réservations non livrées',
     }));
   } catch (err) {
@@ -198,6 +268,7 @@ exports.livrees = async (req, res) => {
     });
     res.render('reservations/livrees', renderVars(req, {
       reservations,
+      bons: await bonsParReservation(reservations),
       pageTitle: 'Réservations livrées',
     }));
   } catch (err) {

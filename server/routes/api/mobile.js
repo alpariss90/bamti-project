@@ -22,16 +22,28 @@ router.delete('/clients/:id',     authJwt, ctrl.deleteClient);
 router.get('/redevables',         authJwt, ctrl.getRedevables);
 
 // ── Ventes ─────────────────────────────────────────────────────────────────────
-// Créer une vente
-router.post('/ventes',            authJwt, ctrl.createVente);
+// Créer une vente directement dans les ventes officielles — désactivé (2026-11-26) : elle contournerait
+// la journée du revendeur (chargement, reste à vendre, clôture). L'application passe par /sync.
+// router.post('/ventes',            authJwt, ctrl.createVente);
 // Modifier / supprimer une vente — désactivé : une vente n'est jamais modifiée ni supprimée,
 // et l'application revendeur n'appelle pas ces routes.
 // router.put('/ventes/:id',         authJwt, ctrl.updateVente);
 // router.delete('/ventes/:id',      authJwt, ctrl.deleteVente);
 
 // ── Paiements ──────────────────────────────────────────────────────────────────
-// Ajouter un paiement sur une vente existante
-router.post('/paiements',         authJwt, ctrl.createPaiement);
+// Ajouter un paiement directement — désactivé (2026-11-26), même raison : l'application passe par /sync.
+// router.post('/paiements',         authJwt, ctrl.createPaiement);
+
+// ── Journée du revendeur (Étape 1 bis) : demande, état, clôture avec remise d'argent ───────
+// Règles : services/journeeRevendeur.js et services/caisse.js
+const journee = require('../../controllers/mobileJourneeController');
+router.get('/journee',                    authJwt, journee.etat);
+router.post('/journee/demande',           authJwt, journee.demander);
+router.put('/journee/demande',            authJwt, journee.modifierDemande);
+router.delete('/journee/demande',         authJwt, journee.annulerDemande);
+router.post('/journee/cloturer',          authJwt, journee.cloturer);
+router.post('/journee/remise/annuler',    authJwt, journee.annulerRemise);
+router.post('/journee/remise/renvoyer',   authJwt, journee.renvoyerRemise);
 
 // ── Synchronisation des données offline → serveur ─────────────────────────────
 router.post('/sync',              authJwt, ctrl.sync);

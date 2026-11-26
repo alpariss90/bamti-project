@@ -80,6 +80,13 @@
         <i class="ri-drop-fill"></i>
         <span>Stock d'eau : <%= new Intl.NumberFormat('fr-FR').format(stockSachet) %> sachets</span>
       </div>
+      <% if (typeof stockDisponible !== 'undefined' && stockDisponible !== null) { %>
+        <%# Stock réel : ce qu'on peut encore vendre (physique − sachets vendus pas encore retirés) %>
+        <div class="nav-link pt-0" style="cursor: default;" title="Stock disponible : ce qu'on peut encore vendre">
+          <i class="ri-shopping-bag-3-line"></i>
+          <span class="<%= stockDisponible < 0 ? 'text-danger fw-bold' : '' %>">Disponible : <%= new Intl.NumberFormat('fr-FR').format(stockDisponible) %> sachets</span>
+        </div>
+      <% } %>
     </li>
   <% } %>
 </ul>

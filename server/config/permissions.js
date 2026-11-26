@@ -29,12 +29,22 @@ module.exports = {
   stock_sachet:       ['admin', 'gestionnaire'],
   tickets:            ['admin', 'gestionnaire', 'caissier'],
   revendeurs:         ['admin', 'gestionnaire'],
+  // Revendeurs : valider à la main les anciennes données (ventes envoyées avant la journée du revendeur)
+  'revendeurs.rattrapage':       ['admin'],
+  // Revendeurs : vérifier les anomalies de retour et les clôtures de secours (page « À vérifier »)
+  'revendeurs.verifier':         ['admin'],
+  // Journée du revendeur (page « Revendeurs du jour », /journees-revendeur) : consulter
+  journees_revendeur: ['admin', 'gestionnaire', 'magasinier'],
   mdp:                ['admin', 'gestionnaire', 'caissier', 'visualisation'],
   backup:             ['admin', 'gestionnaire'],
   reservations:       ['admin', 'gestionnaire', 'caissier'],
   rapports:           ['admin'],
   logs:               ['admin', 'gestionnaire'],
   caisse:             ['admin', 'gestionnaire', 'caissier'],
+  // Cartes à code-barres des clients : générer, imprimer, remplacer (services/cartes.js)
+  cartes:             ['admin', 'gestionnaire'],
+  // Membres de la famille et leurs cartes
+  membres:            ['admin'],
 
   // ── Actions précises ────────────────────────────────────────────────────────
   // Valider une dépense
@@ -55,9 +65,24 @@ module.exports = {
   // Alerte de stock critique (matériel + matière) affichée à la connexion
   'alerte_stock':             ['admin', 'gestionnaire'],
   // Stock d'eau réel : remettre les sachets d'un bon (scan à l'usine) et enregistrer les retours
-  'stock.scanner':            ['gestionnaire', 'magasinier'],
-  // Saisir un comptage physique (l'écart devient un ajustement du stock)
+  // (écran web /retrait ; admin ajouté le 2026-11-25 pour la supervision et le retour avant annulation d'une vente)
+  'stock.scanner':            ['admin', 'gestionnaire', 'magasinier'],
+  // Journée du revendeur : valider une demande (quantité + bonus → bon), la modifier ou l'annuler avant chargement
+  'journees_revendeur.valider':  ['admin', 'gestionnaire'],
+  // Journée du revendeur : valider le chargement au magasin (bon retiré en totalité, sans modifier les quantités)
+  'journees_revendeur.charger':  ['gestionnaire', 'magasinier'],
+  // Journée du revendeur : retour du soir (sachets ramenés, bonus, dette) — l'admin n'intervient pas
+  'journees_revendeur.retour':   ['gestionnaire', 'magasinier'],
+  // Journée du revendeur : clôture de secours à la place du revendeur (aucun téléphone disponible)
+  'journees_revendeur.secours':  ['admin', 'gestionnaire'],
+  // Journée du revendeur : saisir la demande à sa place (téléphone en panne)
+  'journees_revendeur.demande':  ['gestionnaire', 'magasinier'],
+  // Liste des bons non soldés : sachets payés pas encore retirés, par bon et par client (/bons/index)
+  'stock.bons':               ['admin', 'gestionnaire', 'magasinier'],
+  // Saisir un comptage physique (l'écart devient un ajustement du stock) — décidé le 2026-11-25 : admin + gestionnaire
   'stock.inventaire':         ['admin', 'gestionnaire'],
   // Saisir des sachets perdus ou abîmés
-  'stock.perte':              ['admin', 'gestionnaire']
+  'stock.perte':              ['admin', 'gestionnaire'],
+  // Annuler une perte saisie par erreur (mouvement inverse, la perte reste visible « annulée »)
+  'stock.perte.annuler':      ['admin']
 };

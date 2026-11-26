@@ -43,6 +43,7 @@
                     <% } else { %>
                       <span class="badge bg-warning text-dark">Non livré</span>
                     <% } %>
+                    <%- include('../partials/bon_reservation', { bon: (typeof bons !== 'undefined' && bons) ? bons[r.id] : null }) %>
                   </td>
                 </tr>
               <% }) %>
@@ -95,7 +96,7 @@
                   <td><%= fmt(r.prix_unitaire) %></td>
                   <td class="fw-semibold"><%= fmt(r.qte * r.prix_unitaire) %></td>
                   <td><%= fmtDate(r.date_livraison) %></td>
-                  <td><span class="badge bg-danger"><%= diff %> jour(s)</span></td>
+                  <td><span class="badge bg-danger"><%= diff %> jour(s)</span><%- include('../partials/bon_reservation', { bon: (typeof bons !== 'undefined' && bons) ? bons[r.id] : null }) %></td>
                 </tr>
               <% }) %>
             </tbody>

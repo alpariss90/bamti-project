@@ -10,7 +10,7 @@
 //
 // Toutes les fonctions acceptent une transaction facultative : sans elle, elles ouvrent la leur.
 const crypto = require('crypto');
-const { Op, fn, literal } = require('sequelize');
+const { Op, fn, col, literal } = require('sequelize');
 const db = require('../models');
 const { aujourdhui } = require('./rapport/periode');
 
@@ -19,7 +19,7 @@ const { sequelize, User, BonEnlevement, MouvementStock, Inventaire, StockSachetE
 // Erreur à afficher telle quelle à l'utilisateur (web ou application mobile)
 class ErreurStock extends Error {}
 
-const ORIGINES = ['vente', 'commande', 'reservation', 'ticket', 'carte_famille', 'carte_prepaye'];
+const ORIGINES = ['vente', 'commande', 'reservation', 'ticket', 'carte_famille', 'carte_prepaye', 'revendeur'];
 const STATUTS_OUVERTS = ['ouvert', 'partiel'];
 
 const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
@@ -39,6 +39,16 @@ function normaliserCode(valeur) {
 // Code à imprimer sous le QR : « 48210 93756 »
 const formaterCode = code => `${String(code).slice(0, 5)} ${String(code).slice(5)}`;
 
+// Vrai si la valeur a la forme d'un code de bon (10 chiffres)
+const codeBonValide = code => /^\d{10}$/.test(String(code ?? ''));
+
+// QR code d'un bon, en SVG (dessiné sur le serveur : l'impression ne dépend d'aucun site externe).
+// Le QR ne contient que le code : ni la vente, ni le client, ni la quantité.
+function qrCodeSVG(code) {
+  if (!codeBonValide(code)) throw new ErreurStock('Code de bon invalide.');
+  return require('bwip-js').toSVG({ bcid: 'qrcode', text: String(code), eclevel: 'M' });
+}
+
 const entierPositif = v => Number.isInteger(Number(v)) && Number(v) > 0;
 
 function avecTransaction(transaction, travail) {
@@ -49,7 +59,7 @@ const resteBon = bon => Math.max(bon.quantite_due - bon.quantite_enlevee, 0);
 
 // Statut d'un bon selon ce qui a été enlevé (un bon annulé le reste)
 function statutSelon(bon) {
-  if (bon.statut === 'annule') return 'annule';
+  if (bon.statut === 'annule' || bon.statut === 'cloture') return bon.statut;
   if (bon.quantite_enlevee <= 0) return 'ouvert';
   return bon.quantite_enlevee >= bon.quantite_due ? 'solde' : 'partiel';
 }
@@ -132,6 +142,31 @@ async function dernierEnlevement(bon, t) {
   return ` le ${date} à ${heure}${qui ? ` par ${qui}` : ''}`;
 }
 
+// Nouvelle quantité d'un bon pas encore entamé (ex. chargement revendeur corrigé par le gestionnaire)
+async function modifierQuantiteBon(idBon, quantite, transaction) {
+  if (!entierPositif(quantite)) throw new ErreurStock('La quantité du bon doit être un nombre entier positif.');
+  return avecTransaction(transaction, async t => {
+    const bon = await BonEnlevement.findByPk(idBon, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!bon) throw new ErreurStock('Bon introuvable.');
+    if (bon.statut !== 'ouvert' || bon.quantite_enlevee > 0) {
+      throw new ErreurStock('Ce bon a déjà été retiré : sa quantité ne peut plus être modifiée.');
+    }
+    await bon.update({ quantite_due: Number(quantite) }, { transaction: t });
+    return bon;
+  });
+}
+
+// Bon fermé (journée du revendeur terminée, retour fait) : plus rien n'est retirable et son reste
+// ne compte plus dans le stock engagé. Ce qui a été retiré et non ramené reste sorti du stock.
+async function cloturerBon(idBon, transaction) {
+  return avecTransaction(transaction, async t => {
+    const bon = await BonEnlevement.findByPk(idBon, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!bon) throw new ErreurStock('Bon introuvable.');
+    if (bon.statut !== 'annule' && bon.statut !== 'cloture') await bon.update({ statut: 'cloture' }, { transaction: t });
+    return bon;
+  });
+}
+
 // =======================
 // Mouvements
 // =======================
@@ -139,7 +174,9 @@ async function dernierEnlevement(bon, t) {
 // Sortie de sachets sur un bon (scan à l'usine). Quantité au plus égale au reste.
 // accepterDepassement : synchronisation d'opérations faites hors ligne — les sachets sont déjà partis,
 // on enregistre quand même mais le mouvement est marqué en anomalie pour vérification.
-async function enlever({ id_bon, code, quantite, id_user, source = 'web', uuid, date_operation, accepterDepassement = false }, transaction) {
+// chargementRevendeur : un bon de revendeur ne se retire que par le chargement (services/journeeRevendeur.js),
+// en totalité : le magasinier ne modifie pas la quantité.
+async function enlever({ id_bon, code, quantite, id_user, source = 'web', uuid, date_operation, accepterDepassement = false, chargementRevendeur = false }, transaction) {
   if (!entierPositif(quantite)) throw new ErreurStock('La quantité à enlever doit être un nombre entier positif.');
   const q = Number(quantite);
 
@@ -151,8 +188,18 @@ async function enlever({ id_bon, code, quantite, id_user, source = 'web', uuid, 
     const reste = resteBon(bon);
     let anomalie = false;
 
+    if (bon.origine_type === 'revendeur' && !chargementRevendeur) {
+      throw new ErreurStock('Ce bon de revendeur se charge depuis la page « Revendeurs du jour » (chargement en totalité).');
+    }
+    if (chargementRevendeur && q !== reste) {
+      throw new ErreurStock(`Un bon de revendeur se charge en totalité : ${fmt(reste)} sachet(s).`);
+    }
+
     if (bon.statut === 'annule') {
       if (!accepterDepassement) throw new ErreurStock('Ce bon est annulé : aucun sachet ne peut être remis.');
+      anomalie = true;
+    } else if (bon.statut === 'cloture') {
+      if (!accepterDepassement) throw new ErreurStock('Ce bon est clôturé (journée du revendeur terminée) : aucun sachet ne peut être remis.');
       anomalie = true;
     } else if (reste === 0) {
       if (!accepterDepassement) throw new ErreurStock(`Ce bon a déjà été entièrement retiré${await dernierEnlevement(bon, t)}.`);
@@ -183,7 +230,8 @@ async function enlever({ id_bon, code, quantite, id_user, source = 'web', uuid, 
 
 // Sachets ramenés à l'usine sur un bon : ils rentrent en stock et le bon retrouve son reste.
 // Quantité au plus égale à ce qui a été enlevé sur ce bon.
-async function retourner({ id_bon, code, quantite, id_user, source = 'web', uuid, date_operation, motif, accepterDepassement = false }, transaction) {
+// retourRevendeur : sur un bon de revendeur, seul le retour du soir (services/journeeRevendeur.js) remet des sachets.
+async function retourner({ id_bon, code, quantite, id_user, source = 'web', uuid, date_operation, motif, accepterDepassement = false, retourRevendeur = false }, transaction) {
   if (!entierPositif(quantite)) throw new ErreurStock('La quantité ramenée doit être un nombre entier positif.');
   const q = Number(quantite);
 
@@ -193,6 +241,12 @@ async function retourner({ id_bon, code, quantite, id_user, source = 'web', uuid
 
     const bon = await chargerBonVerrouille({ id_bon, code }, t);
     let anomalie = false;
+    if (bon.statut === 'cloture' && !accepterDepassement) {
+      throw new ErreurStock('Ce bon est clôturé (journée du revendeur terminée) : plus aucun retour possible.');
+    }
+    if (bon.origine_type === 'revendeur' && !retourRevendeur) {
+      throw new ErreurStock('Les sachets d’un revendeur se ramènent par le retour du soir (page « Revendeurs du jour »).');
+    }
     if (q > bon.quantite_enlevee) {
       if (!accepterDepassement) {
         throw new ErreurStock(`Seulement ${fmt(bon.quantite_enlevee)} sachet(s) ont été retirés sur ce bon : impossible d'en ramener ${fmt(q)}.`);
@@ -236,6 +290,33 @@ async function enregistrerPerte({ quantite, motif, id_user, source = 'web', uuid
       source,
       date_operation: date_operation || new Date(),
       motif: String(motif).trim().slice(0, 255)
+    }, { transaction: t });
+  });
+}
+
+// Annulation d'une perte (erreur de saisie) : la perte n'est jamais effacée, un mouvement inverse
+// (type « perte », quantité positive) est enregistré et désigne la perte annulée. Une seule annulation par perte.
+async function annulerPerte({ id_mouvement, motif, id_user }, transaction) {
+  const raison = String(motif || '').trim();
+  if (!raison) throw new ErreurStock('Indiquez pourquoi la perte est annulée (ex. erreur de saisie).');
+
+  return avecTransaction(transaction, async t => {
+    const perte = await MouvementStock.findByPk(Number(id_mouvement) || 0, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!perte || perte.type !== 'perte' || perte.quantite >= 0 || perte.id_mouvement_annule) {
+      throw new ErreurStock('Perte introuvable.');
+    }
+    const deja = await MouvementStock.findOne({ where: { id_mouvement_annule: perte.id }, transaction: t });
+    if (deja) throw new ErreurStock('Cette perte a déjà été annulée.');
+
+    return MouvementStock.create({
+      uuid: crypto.randomUUID(),
+      type: 'perte',
+      quantite: -perte.quantite,
+      id_user,
+      source: 'web',
+      date_operation: new Date(),
+      id_mouvement_annule: perte.id,
+      motif: `Annulation de la perte n° ${perte.id} : ${raison}`.slice(0, 255)
     }, { transaction: t });
   });
 }
@@ -299,18 +380,77 @@ async function calculerStocks(transaction) {
   return { physique, engage, disponible: physique - engage };
 }
 
+// Les 3 chiffres avec leur détail (page Stocks → Sachets → Production) :
+//   physique = entrées − sorties de l'ancien système + retraits/retours/pertes/ajustements (signés)
+//   engagé   = reste à retirer des bons ouverts ou partiels, par origine
+async function detailStocks(transaction) {
+  const [entrees, sortiesAncien, parType, parOrigine] = await Promise.all([
+    StockSachetEntree.sum('quantite', { transaction }),
+    StockSachetSortie.sum('quantite', { transaction }),
+    MouvementStock.findAll({
+      attributes: ['type', [fn('SUM', col('quantite')), 'total']],
+      group: ['type'],
+      raw: true,
+      transaction
+    }),
+    BonEnlevement.findAll({
+      attributes: [
+        'origine_type',
+        [fn('COUNT', col('id')), 'nb_bons'],
+        [fn('SUM', literal('GREATEST(quantite_due - quantite_enlevee, 0)')), 'reste']
+      ],
+      where: { statut: { [Op.in]: STATUTS_OUVERTS } },
+      group: ['origine_type'],
+      raw: true,
+      transaction
+    })
+  ]);
+
+  const totalType = Object.fromEntries(parType.map(r => [r.type, Number(r.total) || 0]));
+  // Quantités signées : retraits et pertes négatifs, retours positifs, ajustements des deux signes
+  const mouvements = {
+    enlevement: totalType.enlevement || 0,
+    retour: totalType.retour || 0,
+    perte: totalType.perte || 0,
+    ajustement: totalType.ajustement || 0
+  };
+  const engageParOrigine = parOrigine
+    .map(r => ({ origine_type: r.origine_type, nb_bons: Number(r.nb_bons) || 0, reste: Number(r.reste) || 0 }))
+    .sort((a, b) => b.reste - a.reste);
+
+  const physique = (entrees || 0) - (sortiesAncien || 0)
+    + mouvements.enlevement + mouvements.retour + mouvements.perte + mouvements.ajustement;
+  const engage = engageParOrigine.reduce((s, o) => s + o.reste, 0);
+
+  return {
+    physique,
+    engage,
+    disponible: physique - engage,
+    entrees: entrees || 0,
+    sortiesAncien: sortiesAncien || 0,
+    mouvements,
+    engageParOrigine
+  };
+}
+
 module.exports = {
   ErreurStock,
   ORIGINES,
   normaliserCode,
   formaterCode,
+  codeBonValide,
+  qrCodeSVG,
   resteBon,
   creerBon,
   trouverBon,
   annulerBon,
+  modifierQuantiteBon,
+  cloturerBon,
   enlever,
   retourner,
   enregistrerPerte,
+  annulerPerte,
   enregistrerInventaire,
-  calculerStocks
+  calculerStocks,
+  detailStocks
 };

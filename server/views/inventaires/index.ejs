@@ -1,0 +1,103 @@
+<%- include('../partials/header') %>
+<%# Inventaire du stock d'eau : comptage (étape A) + historique (controllers/inventaireController.js) %>
+<%
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
+  const dateHeure = d => new Date(d).toLocaleString('fr-FR', { timeZone: 'Africa/Niamey', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const dateFR = d => String(d).slice(0, 10).split('-').reverse().join('/');
+  const ecartTexte = e => e === 0 ? '0' : (e > 0 ? `+${fmt(e)}` : fmt(e));
+  const ecartClasse = e => e < 0 ? 'text-danger fw-bold' : (e > 0 ? 'text-success fw-bold' : '');
+%>
+
+<div class="container-fluid no-margin-top">
+
+  <div class="card shadow-sm mt-0">
+    <div class="card-header text-white d-flex flex-wrap justify-content-between align-items-center gap-2" style="background: #1e3a5f;">
+      <h4 class="mb-0"><i class="bi bi-clipboard-check me-1"></i> Inventaire du stock d'eau</h4>
+      <div class="rounded-3 text-center py-1 px-3 bg-white" id="rappelInventaire">
+        <div class="text-muted small mb-0">Dernier inventaire</div>
+        <% if (dernier) { %>
+          <div class="fw-bold <%= enRetard ? 'text-warning' : 'text-success' %>">
+            <%= joursDepuis === 0 ? "aujourd'hui" : `il y a ${joursDepuis} jour(s)` %>
+          </div>
+        <% } else { %>
+          <div class="fw-bold text-warning">jamais</div>
+        <% } %>
+      </div>
+    </div>
+    <div class="card-body">
+      <% if (enRetard) { %>
+        <div class="alert alert-warning py-2" id="alerteRappel">
+          <i class="bi bi-alarm me-1"></i>
+          <%= dernier ? `Le dernier inventaire date de plus de ${rappelJours} jours.` : 'Aucun inventaire n’a encore été fait.' %>
+          Un comptage par semaine permet de vérifier qu'aucun sachet ne sort sans bon.
+        </div>
+      <% } %>
+      <p class="text-muted small mb-3">
+        <strong>Comptez quand rien ne bouge</strong> (aucun retrait, aucune production), par exemple en fin de journée, magasin fermé.
+        Saisissez le nombre de sachets comptés : le logiciel vous montrera ensuite l'écart avec son calcul, avant d'enregistrer.
+      </p>
+      <form action="/inventaires/verifier" method="POST" class="row g-2 align-items-end" autocomplete="off">
+        <div class="col-md-3">
+          <label for="stock_compte" class="form-label fw-bold">Sachets comptés</label>
+          <input type="number" class="form-control form-control-lg" id="stock_compte" name="stock_compte" min="0" step="1" required>
+        </div>
+        <div class="col-md-6">
+          <label for="observation" class="form-label">Observation (facultatif)</label>
+          <input type="text" class="form-control form-control-lg" id="observation" name="observation" maxlength="500" placeholder="ex. magasin + camion, compté par Ali et Moussa">
+        </div>
+        <div class="col-md-3">
+          <button type="submit" class="btn btn-primary btn-lg w-100"><i class="bi bi-arrow-right-circle"></i> Comparer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <% if (message) { %>
+    <div class="alert alert-<%= message.type %> mt-3 mb-0" role="alert"><%= message.text %></div>
+  <% } %>
+
+  <div class="card shadow-sm mt-3">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <h5 class="mb-0">Historique du <%= dateFR(debut) %> au <%= dateFR(fin) %></h5>
+      <form action="/inventaires/index" method="GET" class="d-flex flex-wrap gap-2 align-items-center">
+        <label class="small" for="debut">Du</label>
+        <input type="date" class="form-control form-control-sm" id="debut" name="debut" value="<%= debut %>" style="width:auto">
+        <label class="small" for="fin">au</label>
+        <input type="date" class="form-control form-control-sm" id="fin" name="fin" value="<%= fin %>" style="width:auto">
+        <button class="btn btn-sm btn-outline-primary" type="submit">Afficher</button>
+      </form>
+    </div>
+    <div class="card-body">
+      <% if (inventaires.length) { %>
+        <p class="mb-2">
+          Total des écarts sur la période :
+          <span class="<%= ecartClasse(totalEcarts) %>" id="totalEcarts"><%= ecartTexte(totalEcarts) %></span> sachet(s)
+          <span class="text-muted small">(négatif = sachets manquants)</span>
+        </p>
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered align-middle">
+            <thead class="table-secondary">
+              <tr><th>Date</th><th class="text-end">Compté</th><th class="text-end">Calculé</th><th class="text-end">Écart</th><th>Fait par</th><th>Observation</th></tr>
+            </thead>
+            <tbody>
+              <% inventaires.forEach(i => { %>
+                <tr>
+                  <td class="text-nowrap"><%= dateHeure(i.createdAt) %></td>
+                  <td class="text-end"><%= fmt(i.stock_compte) %></td>
+                  <td class="text-end"><%= fmt(i.stock_calcule) %></td>
+                  <td class="text-end <%= ecartClasse(i.ecart) %>"><%= ecartTexte(i.ecart) %></td>
+                  <td><%= i.auteur ? (i.auteur.nom || i.auteur.login) : '-' %></td>
+                  <td><%= i.observation || '' %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } else { %>
+        <p class="text-muted mb-0">Aucun inventaire sur cette période.</p>
+      <% } %>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/footer') %>

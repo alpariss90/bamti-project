@@ -1,0 +1,189 @@
+<%- include('../partials/header') %>
+<%# Stock réel : retrait des sachets d'un bon à l'usine et retours (controllers/retraitController.js) %>
+<%
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
+  const dateHeure = d => new Date(d).toLocaleString('fr-FR', { timeZone: 'Africa/Niamey', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const heure = d => new Date(d).toLocaleTimeString('fr-FR', { timeZone: 'Africa/Niamey', hour: '2-digit', minute: '2-digit' });
+  const dateFR = d => String(d).slice(0, 10).split('-').reverse().join('/');
+  const qui = m => m.auteur ? (m.auteur.nom || m.auteur.login) : '-';
+  const origine = b => `${LIBELLES_ORIGINE[b.origine_type] || b.origine_type}${b.origine_id ? ` n° ${b.origine_id}` : ''}`;
+%>
+
+<div class="container-fluid no-margin-top">
+
+  <div class="card shadow-sm mt-0">
+    <div class="card-header text-white" style="background: #1e3a5f;">
+      <h4 class="mb-0 text-center"><i class="ri-drop-line me-1"></i> Retrait de sachets</h4>
+    </div>
+    <div class="card-body">
+      <p class="text-muted small mb-3">
+        Lisez le QR du bon avec le lecteur, ou tapez le numéro imprimé sous le QR, puis appuyez sur Entrée.
+        Aucun sachet ne sort sans bon.
+      </p>
+      <form action="/retrait/index" method="GET" class="row g-2 align-items-end" autocomplete="off">
+        <div class="col-md-6">
+          <label for="code" class="form-label">Numéro du bon</label>
+          <input type="text" class="form-control form-control-lg font-monospace" id="code" name="code"
+                 value="<%= saisie %>" placeholder="ex. 48210 93756" maxlength="40" required autofocus>
+        </div>
+        <div class="col-md-3">
+          <button type="submit" class="btn btn-primary btn-lg w-100"><i class="bi bi-search"></i> Chercher le bon</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <% if (message) { %>
+    <div class="alert alert-<%= message.type %> mt-3 mb-0" role="alert"><%= message.text %></div>
+  <% } %>
+  <% if (erreur) { %>
+    <div class="alert alert-danger mt-3 mb-0" role="alert"><%= erreur %></div>
+  <% } %>
+
+  <% if (bon) { %>
+    <% const [classeStatut, libelleStatut] = LIBELLES_STATUT[bon.statut] || ['secondary', bon.statut]; %>
+    <% const derniersRetraits = mouvements.filter(m => m.type === 'enlevement'); %>
+    <% const dernier = derniersRetraits[derniersRetraits.length - 1]; %>
+    <% const ferme = bon.statut === 'annule' || bon.statut === 'cloture'; %>
+    <div class="card shadow-sm mt-3">
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h5 class="mb-0">Bon n° <span class="font-monospace"><%= formaterCode(bon.code) %></span></h5>
+        <span class="badge bg-<%= classeStatut %> fs-6"><%= libelleStatut %></span>
+      </div>
+      <div class="card-body">
+        <div class="row g-3 mb-3">
+          <div class="col-md-4"><div class="text-muted small">Origine</div><strong><%= origine(bon) %></strong> du <%= dateFR(bon.date_bon) %></div>
+          <div class="col-md-4"><div class="text-muted small">Client / bénéficiaire</div><strong><%= bon.beneficiaire || '-' %></strong></div>
+        </div>
+        <div class="row g-3 text-center mb-3">
+          <div class="col-4"><div class="border rounded p-2"><div class="text-muted small">Sachets dus</div><div class="fs-4 fw-bold"><%= fmt(bon.quantite_due) %></div></div></div>
+          <div class="col-4"><div class="border rounded p-2"><div class="text-muted small">Déjà retirés</div><div class="fs-4 fw-bold"><%= fmt(bon.quantite_enlevee) %></div></div></div>
+          <div class="col-4"><div class="border rounded p-2 <%= reste > 0 && !ferme ? 'border-primary' : '' %>"><div class="text-muted small">Reste à retirer</div><div class="fs-4 fw-bold text-primary"><%= fmt(ferme ? 0 : reste) %></div></div></div>
+        </div>
+
+        <% if (bon.statut === 'annule') { %>
+          <div class="alert alert-secondary mb-0">Ce bon est annulé (vente annulée) : aucun sachet ne peut être remis.</div>
+        <% } else if (bon.statut === 'cloture') { %>
+          <div class="alert alert-secondary mb-0">Ce bon est clôturé (journée du revendeur terminée, retour fait) : aucun sachet ne peut être remis.</div>
+        <% } else if (bon.origine_type === 'revendeur') { %>
+          <% const cr = chargementRevendeur; %>
+          <% if (cr && cr.statut === 'validee' && peutChargerRevendeur) { %>
+            <%# Chargement du revendeur : en totalité, le magasinier ne modifie pas les quantités %>
+            <form action="/journees-revendeur/charger" method="POST" class="border rounded p-3 bg-light d-flex flex-wrap align-items-center gap-3"
+                  onsubmit="this.querySelector('button').disabled = true;">
+              <input type="hidden" name="code" value="<%= bon.code %>">
+              <input type="hidden" name="retour" value="retrait">
+              <div>Bon de chargement d'un revendeur : <strong><%= fmt(cr.quantite + cr.bonus) %> sachets</strong> (<%= fmt(cr.quantite) %> + <%= fmt(cr.bonus) %> de bonus), à charger <strong>en totalité</strong>.</div>
+              <button type="submit" class="btn btn-success btn-lg" data-test="charger-revendeur"><i class="bi bi-truck"></i> Valider le chargement (<%= fmt(cr.quantite + cr.bonus) %>)</button>
+            </form>
+          <% } else { %>
+            <div class="alert alert-info mb-0">Bon de chargement d'un revendeur : il se charge <strong>en totalité</strong> depuis la page « Revendeurs du jour »<%= cr && cr.statut === 'chargee' ? ' (déjà chargé)' : '' %>.</div>
+          <% } %>
+        <% } else if (reste === 0) { %>
+          <div class="alert alert-danger mb-0">
+            <strong>Ce bon a déjà été entièrement retiré</strong><% if (dernier) { %> : dernier retrait le <%= dateHeure(dernier.date_operation) %> par <%= qui(dernier) %><% } %>.
+            Ne remettez aucun sachet.
+          </div>
+        <% } else { %>
+          <!-- Retrait : quantité proposée = le reste, modifiable vers le bas seulement -->
+          <form action="/retrait/enlever" method="POST" class="row g-2 align-items-end border rounded p-3 bg-light"
+                onsubmit="this.querySelector('button').disabled = true;">
+            <input type="hidden" name="code" value="<%= bon.code %>">
+            <input type="hidden" name="uuid" value="<%= uuidRetrait %>">
+            <div class="col-md-4">
+              <label for="quantite" class="form-label fw-bold">Sachets remis maintenant</label>
+              <input type="number" class="form-control form-control-lg" id="quantite" name="quantite"
+                     value="<%= reste %>" min="1" max="<%= reste %>" step="1" required>
+              <div class="form-text">Au plus <%= fmt(reste) %>. Baissez si le client n'emporte qu'une partie.</div>
+            </div>
+            <div class="col-md-4">
+              <button type="submit" class="btn btn-success btn-lg w-100"><i class="bi bi-box-arrow-right"></i> Remettre les sachets</button>
+            </div>
+          </form>
+        <% } %>
+
+        <% if (bon.quantite_enlevee > 0 && !ferme && bon.origine_type !== 'revendeur') { %>
+          <!-- Retour : sachets ramenés à l'usine (au plus ce qui a été retiré) -->
+          <details class="mt-3">
+            <summary class="fw-bold">Retour de sachets (le client ou le chauffeur ramène des sachets)</summary>
+            <form action="/retrait/retour" method="POST" class="row g-2 align-items-end border rounded p-3 mt-2"
+                  onsubmit="this.querySelector('button').disabled = true;">
+              <input type="hidden" name="code" value="<%= bon.code %>">
+              <input type="hidden" name="uuid" value="<%= uuidRetour %>">
+              <div class="col-md-3">
+                <label for="quantiteRetour" class="form-label">Sachets ramenés</label>
+                <input type="number" class="form-control" id="quantiteRetour" name="quantite"
+                       min="1" max="<%= bon.quantite_enlevee %>" step="1" required>
+                <div class="form-text">Au plus <%= fmt(bon.quantite_enlevee) %>.</div>
+              </div>
+              <div class="col-md-5">
+                <label for="motif" class="form-label">Motif (facultatif)</label>
+                <input type="text" class="form-control" id="motif" name="motif" maxlength="255" placeholder="ex. client absent, erreur de quantité">
+              </div>
+              <div class="col-md-4">
+                <button type="submit" class="btn btn-outline-warning w-100"><i class="bi bi-arrow-return-left"></i> Enregistrer le retour</button>
+              </div>
+            </form>
+          </details>
+        <% } %>
+
+        <h6 class="mt-4">Historique du bon</h6>
+        <% if (mouvements.length) { %>
+          <table class="table table-sm table-bordered align-middle mb-0">
+            <thead class="table-light"><tr><th>Date</th><th>Opération</th><th class="text-end">Sachets</th><th>Par</th><th>Remarque</th></tr></thead>
+            <tbody>
+              <% mouvements.forEach(m => { %>
+                <tr class="<%= m.anomalie ? 'table-warning' : '' %>">
+                  <td><%= dateHeure(m.date_operation) %></td>
+                  <td><%= m.type === 'enlevement' ? 'Retrait' : (m.type === 'retour' ? 'Retour' : m.type) %><%= m.source === 'mobile' ? ' (téléphone)' : '' %></td>
+                  <td class="text-end"><%= fmt(Math.abs(m.quantite)) %></td>
+                  <td><%= qui(m) %></td>
+                  <td><%= m.anomalie ? 'À vérifier. ' : '' %><%= m.motif || '' %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        <% } else { %>
+          <p class="text-muted small mb-0">Aucun sachet retiré pour l'instant.</p>
+        <% } %>
+      </div>
+    </div>
+  <% } %>
+
+  <div class="mt-4">
+    <h5 class="fw-bold">Mes retraits du jour</h5>
+    <% if (operations.length) { %>
+      <table class="table table-sm table-hover table-bordered align-middle">
+        <thead class="table-secondary"><tr><th>Heure</th><th>Bon</th><th>Client / bénéficiaire</th><th>Opération</th><th class="text-end">Sachets</th></tr></thead>
+        <tbody>
+          <% operations.forEach(o => { %>
+            <tr>
+              <td><%= heure(o.date_operation) %></td>
+              <td>
+                <% if (o.bon) { %><a class="font-monospace" href="/retrait/index?code=<%= o.bon.code %>"><%= formaterCode(o.bon.code) %></a><% } else { %>-<% } %>
+              </td>
+              <td><%= o.bon ? (o.bon.beneficiaire || '-') : '-' %></td>
+              <td><%= o.type === 'enlevement' ? 'Retrait' : 'Retour' %></td>
+              <td class="text-end"><%= fmt(Math.abs(o.quantite)) %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    <% } else { %>
+      <p class="text-muted small">Aucune opération aujourd'hui.</p>
+    <% } %>
+  </div>
+</div>
+
+<script>
+  // Bon trouvé et retirable : curseur sur la quantité. Sinon, champ du code sélectionné pour la lecture suivante
+  // (le lecteur tape par-dessus).
+  document.addEventListener('DOMContentLoaded', () => {
+    const quantite = document.getElementById('quantite');
+    const champ = document.getElementById('code');
+    if (quantite) quantite.select();
+    else if (champ) champ.select();
+  });
+</script>
+
+<%- include('../partials/footer') %>

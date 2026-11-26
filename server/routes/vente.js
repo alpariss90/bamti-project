@@ -36,5 +36,8 @@ router.get('/index/caissier', venteController.caissier);
 router.post('/annuler/:id', autorise('ventes.annuler'), venteController.annuler);
 router.get('/annulees', venteController.annulees);
 
+// QR code d'un bon d'enlèvement (image du reçu de vente, stock réel)
+router.get('/bon-qr/:code', venteController.bonQr);
+
 
 module.exports = router;

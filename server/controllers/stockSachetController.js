@@ -3,6 +3,8 @@ const db = require('../models');
 const { aujourdhui } = require('../services/rapport/periode'); // date du jour à Niamey ('AAAA-MM-JJ')
 const StockSachetEntree = db.StockSachetEntree;
 const StockSachetSortie = db.StockSachetSortie;
+const stockEau = require('../services/stockEau');
+const STOCK = require('../config/stock');
 
 // =======================
 // Fonction utilitaire commune
@@ -12,13 +14,11 @@ function redirectWithMessage(req, res, msg, type = 'success', path = '/stock-sac
   return res.redirect(path);
 }
 
-// Stock actuel = Σ entrées (production) − Σ sorties (ventes + annulations)
+// Stock actuel = stock physique : Σ entrées (production) − Σ sorties de l'ancien système
+// + mouvements du stock réel (retraits, retours, pertes, ajustements). Un seul calcul : services/stockEau.js.
+// Avant la bascule il n'y a aucun mouvement : le résultat est le même qu'avant.
 async function calculerStock() {
-  const [totalEntrees, totalSorties] = await Promise.all([
-    StockSachetEntree.sum('quantite'),
-    StockSachetSortie.sum('quantite')
-  ]);
-  return (totalEntrees || 0) - (totalSorties || 0);
+  return (await stockEau.calculerStocks()).physique;
 }
 
 // =======================
@@ -70,10 +70,13 @@ exports.form = async (req, res) => {
     });
 
     const stock = await calculerStock();
+    // Stock réel (après la bascule) : physique / engagé / disponible avec leur détail
+    const stocks = STOCK.bonsActifs ? await stockEau.detailStocks() : null;
 
     res.render('stock_sachet/index', {
       entrees,
       stock,
+      stocks,
       message: req.flash('message')[0] || null,
       pageTitle: 'Stock des sachets produits'
     });

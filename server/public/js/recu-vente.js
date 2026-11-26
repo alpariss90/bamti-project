@@ -24,6 +24,34 @@
     return `REC-${date}-${String(vente.id).padStart(6, '0')}`;
   }
 
+  // Code du bon imprimé en clair : « 48210 93756 »
+  function formaterCodeBon(code) {
+    const s = String(code);
+    return `${s.slice(0, 5)} ${s.slice(5)}`;
+  }
+
+  // Cadre « Bon d'enlèvement » (stock réel) : QR + code en clair + sachets.
+  // avecQr : copie client seulement ; la copie caissier garde le numéro sans QR (un seul papier scannable).
+  function blocBon(bon, options) {
+    if (!bon || bon.statut === 'annule') return '';
+    const reste = Math.max(Number(bon.quantite_due) - Number(bon.quantite_enlevee), 0);
+    let etat;
+    if (reste === 0) etat = '<strong class="retire">ENTIÈREMENT RETIRÉ</strong>';
+    else if (Number(bon.quantite_enlevee) > 0) etat = `Retirés : ${echapper(bon.quantite_enlevee)} — <strong>Reste : ${echapper(reste)}</strong>`;
+    else etat = `Sachets à retirer : <strong>${echapper(bon.quantite_due)}</strong>`;
+
+    return `
+      <div class="bon">
+        ${options.avecQr ? `<img class="qr" src="${options.origine}/ventes/bon-qr/${encodeURIComponent(bon.code)}" alt="QR du bon">` : ''}
+        <div>
+          <span class="libelle">Bon d'enlèvement</span>
+          <strong class="code">N° ${echapper(formaterCodeBon(bon.code))}</strong>
+          <div>${etat}</div>
+          <small>${options.avecQr ? 'À présenter à l’usine pour retirer les sachets.' : 'Copie caissier : ne permet pas de retirer les sachets.'}</small>
+        </div>
+      </div>`;
+  }
+
   const LIBELLES_TYPE_VENTE = { livrer: 'Livrée', usine: 'Usine' };
   const LIBELLES_TYPE_PAIEMENT = { total: 'Comptant', echellonner: 'Échelonné' };
 
@@ -69,14 +97,17 @@
           </tbody>
         </table>
 
-        <table class="totaux">
-          <tr><td>Montant total</td><td class="num">${formaterMontant(vente.montantTotal)}</td></tr>
-          <tr><td>Montant payé</td><td class="num">${formaterMontant(vente.montantPayes)}</td></tr>
-          <tr class="reste ${soldee ? 'solde' : ''}">
-            <td>Reste à payer</td>
-            <td class="num">${soldee ? 'SOLDÉ' : formaterMontant(vente.reste)}</td>
-          </tr>
-        </table>
+        <div class="bas">
+          ${blocBon(vente.bon, options)}
+          <table class="totaux">
+            <tr><td>Montant total</td><td class="num">${formaterMontant(vente.montantTotal)}</td></tr>
+            <tr><td>Montant payé</td><td class="num">${formaterMontant(vente.montantPayes)}</td></tr>
+            <tr class="reste ${soldee ? 'solde' : ''}">
+              <td>Reste à payer</td>
+              <td class="num">${soldee ? 'SOLDÉ' : formaterMontant(vente.reste)}</td>
+            </tr>
+          </table>
+        </div>
 
         ${options.signatures ? `
         <div class="signatures">
@@ -117,6 +148,15 @@
     .totaux td:first-child { background: #f3f6fa; }
     .totaux .reste td { font-weight: 700; background: #fff4e0; }
     .totaux .reste.solde td { background: #e6f4ea; color: #1e7b34; }
+    /* Bon d'enlèvement à gauche des totaux (n'ajoute pas de hauteur : le reçu tient toujours sur une page) */
+    .bas { display: flex; align-items: flex-start; gap: 12px; margin-top: 10px; }
+    .bas .totaux { margin-top: 0; }
+    .bon { flex: 1; display: flex; align-items: center; gap: 10px; border: 1.5px dashed #1f4e8c; border-radius: 6px; padding: 6px 10px; font-size: 12px; }
+    /* padding = marge blanche autour du QR, indispensable pour la lecture par le téléphone */
+    .bon .qr { width: 26mm; height: 26mm; flex-shrink: 0; padding: 2mm; background: #fff; }
+    .bon .code { display: block; font-family: Consolas, monospace; font-size: 16px; color: #1f4e8c; letter-spacing: .05em; margin: 2px 0; }
+    .bon .retire { color: #b02a37; }
+    .bon small { display: block; color: #666; margin-top: 2px; }
     .signatures { display: flex; justify-content: space-between; margin-top: 34px; font-size: 13px; }
     .signatures > div { width: 42%; text-align: center; }
     .trait { display: block; border-bottom: 1px solid #333; height: 36px; margin-bottom: 4px; }
@@ -146,6 +186,11 @@
     .deux-copies .lignes th, .deux-copies .lignes td,
     .deux-copies .totaux td { padding: 4px 8px; font-size: 12px; }
     .deux-copies .totaux { margin-top: 6px; }
+    .deux-copies .bas { margin-top: 6px; }
+    .deux-copies .bas .totaux { margin-top: 0; }
+    .deux-copies .bon { padding: 4px 8px; font-size: 11px; }
+    .deux-copies .bon .qr { width: 22mm; height: 22mm; }
+    .deux-copies .bon .code { font-size: 14px; }
     .deux-copies .signatures { margin-top: 12px; font-size: 12px; }
     .deux-copies .trait { height: 26px; }
     .deux-copies .pied { margin-top: 8px; padding-top: 4px; font-size: 10px; }
@@ -165,15 +210,17 @@
     const maintenant = new Date();
     const commun = {
       logo: `${window.location.origin}/images/logo.png`,
+      origine: window.location.origin,
       responsable: options.responsable || '',
       dateImpression: maintenant.toLocaleDateString('fr-FR'),
       heureImpression: maintenant.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
     };
 
-    let contenu = blocRecu(vente, { ...commun, signatures: true, mention: options.copieCaissier ? 'COPIE CLIENT' : '' });
+    // QR du bon sur la copie client seulement
+    let contenu = blocRecu(vente, { ...commun, signatures: true, avecQr: true, mention: options.copieCaissier ? 'COPIE CLIENT' : '' });
     if (options.copieCaissier) {
       contenu += `<div class="decoupe"><span>✂ découper ici</span></div>`;
-      contenu += blocRecu(vente, { ...commun, signatures: true, mention: 'COPIE CAISSIER' });
+      contenu += blocRecu(vente, { ...commun, signatures: true, avecQr: false, mention: 'COPIE CAISSIER' });
     }
 
     const fenetre = window.open('', '_blank');

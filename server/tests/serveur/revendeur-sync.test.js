@@ -3,7 +3,7 @@
 const crypto = require('crypto');
 const { viderBase, connecterWeb, connecterMobile, creerClient, request, app, db, fermer } = require('../helpers/base');
 
-const { Revendeur, Client, ClientTmp, ClientClientTmp, Vente, VenteTmp, Paiement, PaiementTmp } = db;
+const { Revendeur, Client, ClientTmp, ClientClientTmp, Vente, VenteTmp, Paiement, PaiementTmp, JourneeRevendeur, ChargementRevendeur } = db;
 
 const D1 = '2026-01-05';
 const D2 = '2026-01-06';
@@ -20,7 +20,18 @@ beforeEach(async () => {
   mobile = await connecterMobile();
   revendeur = await Revendeur.create({ nom: 'Test', prenom: 'Revendeur', id_user: mobile.user.id, gain_par_sachet: 5 });
   clientGuichet = await creerClient();
+  // Étape 1 bis : une vente n'est acceptée que sur une journée chargée (services/journeeRevendeur.js)
+  for (const date of [D1, D2]) await journeeChargee(date);
 });
+
+// Journée du revendeur ouverte et chargée (1 000 sachets) à une date
+async function journeeChargee(date) {
+  const journee = await JourneeRevendeur.create({ id_user: mobile.user.id, date_journee: date });
+  await ChargementRevendeur.create({
+    id_journee: journee.id, quantite_demandee: 1000, quantite: 1000, bonus: 0, statut: 'chargee', id_user_demande: mobile.user.id,
+  });
+  return journee;
+}
 
 afterAll(fermer);
 
@@ -30,8 +41,17 @@ const envoyer = (corps, token = mobile.token) =>
 const recharger = async () =>
   (await request(app).get('/api/mobile/restore').set('Authorization', `Bearer ${mobile.token}`)).body.data;
 
-const valider = (date) =>
-  admin.agent.post('/revendeurs/sync').type('form').send({ id_revendeur: revendeur.id, date_sync: date });
+// Étape 1 bis : la validation à la main ne vaut plus que pour les ANCIENNES données (date sans journée revendeur).
+// On simule donc des données envoyées avant la journée du revendeur en retirant les journées avant de valider.
+async function sansJournee() {
+  await ChargementRevendeur.destroy({ where: {} });
+  await JourneeRevendeur.destroy({ where: {} });
+}
+
+const valider = async (date) => {
+  await sansJournee();
+  return admin.agent.post('/revendeurs/sync').type('form').send({ id_revendeur: revendeur.id, date_sync: date });
+};
 
 // Nouveau client C, deux ventes identiques V1/V2 payées, une vente à crédit V3 (client du guichet)
 function premierLot() {
@@ -133,6 +153,7 @@ describe('validation par l\'admin', () => {
   test('tableau « En attente de validation » puis validation du jour', async () => {
     const { ids, corps } = premierLot();
     await envoyer(corps);
+    await sansJournee();
     const page = await admin.agent.get('/revendeurs/sync');
     expect(page.text).toContain('En attente de validation');
     expect(page.text).toContain('Revendeur Test');
@@ -181,6 +202,7 @@ describe('validation par l\'admin', () => {
     expect(data.clients.find((c) => c.id === lien.id_client).uuid).toBe(ids.C);
 
     const V5 = uuid();
+    await journeeChargee(D2); // la validation précédente a retiré les journées (anciennes données)
     await envoyer({ ventes: [{ uuid: V5, client_uuid: ids.C, type_vente: 'usine', quantite: 5, prix_unitaire: 25, type_paiement: 'total', date_vente: D2 }] });
     await valider(D2);
     expect(await Client.count()).toBe(2);

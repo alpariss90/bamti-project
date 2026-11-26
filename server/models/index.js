@@ -43,6 +43,11 @@ const CaisseRemiseLigneModel = require('./caisse_remise_ligne')(sequelize, DataT
 const BonEnlevementModel = require('./bon_enlevement')(sequelize, DataTypes);
 const MouvementStockModel = require('./mouvement_stock')(sequelize, DataTypes);
 const InventaireModel = require('./inventaire')(sequelize, DataTypes);
+const MembreFamilleModel = require('./membre_famille')(sequelize, DataTypes);
+const CarteModel = require('./carte')(sequelize, DataTypes);
+const JourneeRevendeurModel = require('./journee_revendeur')(sequelize, DataTypes);
+const ChargementRevendeurModel = require('./chargement_revendeur')(sequelize, DataTypes);
+const RetourRevendeurModel = require('./retour_revendeur')(sequelize, DataTypes);
 //relations entre les tables
 ClientModel.hasMany(VenteModel, { foreignKey: 'id_client', onDelete: 'CASCADE' });
 VenteModel.belongsTo(ClientModel, { foreignKey: 'id_client' });
@@ -118,6 +123,18 @@ BonEnlevementModel.belongsTo(ClientModel, { foreignKey: 'id_client', as: 'client
 MouvementStockModel.belongsTo(UserModel, { foreignKey: 'id_user', as: 'auteur', constraints: false });
 InventaireModel.belongsTo(UserModel, { foreignKey: 'id_user', as: 'auteur', constraints: false });
 
+// Cartes à code-barres (services/cartes.js)
+CarteModel.belongsTo(ClientModel, { foreignKey: 'id_client', as: 'client', constraints: false });
+CarteModel.belongsTo(MembreFamilleModel, { foreignKey: 'id_membre', as: 'membre', constraints: false });
+
+// Journée du revendeur (services/journeeRevendeur.js)
+JourneeRevendeurModel.belongsTo(UserModel, { foreignKey: 'id_user', as: 'revendeur', constraints: false });
+JourneeRevendeurModel.hasMany(ChargementRevendeurModel, { foreignKey: 'id_journee', as: 'chargements', constraints: false });
+ChargementRevendeurModel.belongsTo(JourneeRevendeurModel, { foreignKey: 'id_journee', as: 'journee', constraints: false });
+ChargementRevendeurModel.belongsTo(BonEnlevementModel, { foreignKey: 'id_bon', as: 'bon', constraints: false });
+JourneeRevendeurModel.hasOne(RetourRevendeurModel, { foreignKey: 'id_journee', as: 'retour', constraints: false });
+RetourRevendeurModel.belongsTo(JourneeRevendeurModel, { foreignKey: 'id_journee', as: 'journee', constraints: false });
+
 
 // Synchronisation automatique
 /*sequelize.sync({ alter: true }) 
@@ -168,4 +185,9 @@ module.exports = {
   BonEnlevement: BonEnlevementModel,
   MouvementStock: MouvementStockModel,
   Inventaire: InventaireModel,
+  MembreFamille: MembreFamilleModel,
+  Carte: CarteModel,
+  JourneeRevendeur: JourneeRevendeurModel,
+  ChargementRevendeur: ChargementRevendeurModel,
+  RetourRevendeur: RetourRevendeurModel,
 };

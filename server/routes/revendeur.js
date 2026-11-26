@@ -3,6 +3,8 @@ const router = express.Router();
 const revendeurController = require('../controllers/revendeurController');
 const recetteController   = require('../controllers/revendeurRecetteController');
 const syncController      = require('../controllers/syncRevendeurController');
+const suiviController     = require('../controllers/suiviRevendeurController');
+const { autorise } = require('../middleware/autorise');
 
 // Liste
 router.get('/index', revendeurController.list);
@@ -23,7 +25,18 @@ router.get('/recette/jour',     recetteController.recetteJour);
 router.get('/recette/periode',  recetteController.recettePeriode);
 
 // Synchronisation données tmp → tables principales
+// Suivi des revendeurs (journées, chiffres, remises, retours) ; validation manuelle seulement pour les anciennes
+// données sans journée (admin)
 router.get('/sync',  syncController.showForm);
-router.post('/sync', syncController.syncData);
+router.post('/sync', autorise('revendeurs.rattrapage'), syncController.syncData);
+
+// Dettes des revendeurs (en sachets) : par revendeur, puis détail par jour
+router.get('/dettes', suiviController.dettes);
+router.get('/dettes/:id', suiviController.dettesRevendeur);
+
+// À vérifier (admin) : anomalies de retour, clôtures de secours
+router.get('/verifier', autorise('revendeurs.verifier'), suiviController.aVerifier);
+router.post('/verifier/anomalie/:id', autorise('revendeurs.verifier'), suiviController.verifierAnomalie);
+router.post('/verifier/secours/:id', autorise('revendeurs.verifier'), suiviController.verifierSecours);
 
 module.exports = router;

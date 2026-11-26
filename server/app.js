@@ -41,6 +41,13 @@ const reservationRouter = require('./routes/reservation');
 const rapportRouter = require('./routes/rapport');
 const logRouter = require('./routes/log');
 const caisseRouter = require('./routes/caisse');
+const carteRouter = require('./routes/carte');
+const membreRouter = require('./routes/membre');
+const retraitRouter = require('./routes/retrait');
+const bonRouter = require('./routes/bon');
+const perteRouter = require('./routes/perte');
+const inventaireRouter = require('./routes/inventaire');
+const journeeRevendeurRouter = require('./routes/journeeRevendeur');
 
 const sessionUser = require('./middleware/sessionUser');
 // Droits par profil : voir config/permissions.js
@@ -130,6 +137,13 @@ app.use('/reservations', autorise('reservations'), reservationRouter);
 app.use('/rapports', autorise('rapports'), rapportRouter);
 app.use('/logs', autorise('logs'), logRouter);
 app.use('/caisse', autorise('caisse'), caisseRouter);
+app.use('/cartes', autorise('cartes'), carteRouter);
+app.use('/membres', autorise('membres'), membreRouter);
+app.use('/retrait', autorise('stock.scanner'), retraitRouter);
+app.use('/bons', autorise('stock.bons'), bonRouter);
+app.use('/pertes', autorise('stock.perte'), perteRouter);
+app.use('/inventaires', autorise('stock.inventaire'), inventaireRouter);
+app.use('/journees-revendeur', autorise('journees_revendeur'), journeeRevendeurRouter);
 
 // catch 404 and forward to error handler
 /*app.use(function(req, res, next) {

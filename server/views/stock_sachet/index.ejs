@@ -10,6 +10,107 @@
   </div>
 <% } %>
 
+  <% if (typeof stocks !== 'undefined' && stocks) { %>
+    <%# Stock réel (après la bascule) : les 3 chiffres et leur détail (services/stockEau.js, detailStocks) %>
+    <%
+      const fmtS = n => new Intl.NumberFormat('fr-FR').format(n);
+      const ORIGINES_STOCK = { vente: 'Ventes', commande: 'Commandes', reservation: 'Réservations', ticket: 'Tickets', carte_famille: 'Cartes famille', carte_prepaye: 'Cartes prépayées', revendeur: 'Revendeurs (demandes validées, pas encore chargées)' };
+      const lignesPhysique = [
+        ['Entrées (production, restitutions)', stocks.entrees],
+        ['Sorties de l’ancien système (ventes avant la bascule)', -stocks.sortiesAncien],
+        ['Retraits de bons à l’usine', stocks.mouvements.enlevement],
+        ['Retours de sachets', stocks.mouvements.retour],
+        ['Pertes / casse', stocks.mouvements.perte],
+        ['Ajustements d’inventaire', stocks.mouvements.ajustement],
+      ];
+    %>
+    <div class="row g-3 mb-3" id="troisChiffres">
+      <div class="col-md-4">
+        <div class="card h-100 border-primary shadow-sm mb-0">
+          <div class="card-body text-center">
+            <div class="text-muted small text-uppercase fw-semibold">Stock physique</div>
+            <div class="fs-2 fw-bold text-primary"><%= fmtS(stocks.physique) %></div>
+            <div class="small text-muted">sachets dans le magasin</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card h-100 border-warning shadow-sm mb-0">
+          <div class="card-body text-center">
+            <div class="text-muted small text-uppercase fw-semibold">Stock engagé</div>
+            <div class="fs-2 fw-bold text-warning"><%= fmtS(stocks.engage) %></div>
+            <div class="small text-muted">déjà vendus, pas encore retirés</div>
+            <% if (typeof peut === 'function' && peut('stock.bons')) { %>
+              <a href="/bons/index" class="small" id="lienBonsNonSoldes">Voir les bons non soldés <i class="bi bi-arrow-right"></i></a>
+            <% } %>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card h-100 <%= stocks.disponible < 0 ? 'border-danger' : 'border-success' %> shadow-sm mb-0">
+          <div class="card-body text-center">
+            <div class="text-muted small text-uppercase fw-semibold">Stock disponible</div>
+            <div class="fs-2 fw-bold <%= stocks.disponible < 0 ? 'text-danger' : 'text-success' %>"><%= fmtS(stocks.disponible) %></div>
+            <div class="small text-muted">ce qu’on peut encore vendre</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <% if (stocks.disponible < 0) { %>
+      <div class="alert alert-danger" id="alerteDisponible">
+        <i class="bi bi-exclamation-triangle-fill me-1"></i>
+        <strong>Attention : on a vendu <%= fmtS(-stocks.disponible) %> sachets de plus que ce qu’il y a dans le magasin.</strong>
+        Il faut produire avant que ces clients viennent retirer, ou vérifier le stock par un inventaire.
+      </div>
+    <% } %>
+
+    <div class="row g-3 mb-3">
+      <div class="col-md-6">
+        <div class="card shadow-sm h-100 mb-0">
+          <div class="card-header py-2 fw-semibold">D’où vient le stock physique</div>
+          <div class="card-body p-0">
+            <table class="table table-sm mb-0">
+              <tbody>
+                <% lignesPhysique.forEach(([libelle, valeur]) => { %>
+                  <tr>
+                    <td><%= libelle %></td>
+                    <td class="text-end <%= valeur < 0 ? 'text-danger' : '' %>"><%= valeur > 0 ? '+' : '' %><%= fmtS(valeur) %></td>
+                  </tr>
+                <% }) %>
+                <tr class="fw-bold table-light"><td>Stock physique</td><td class="text-end"><%= fmtS(stocks.physique) %></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="card shadow-sm h-100 mb-0">
+          <div class="card-header py-2 fw-semibold">Sachets vendus pas encore retirés (stock engagé)</div>
+          <div class="card-body p-0">
+            <% if (stocks.engageParOrigine.length) { %>
+              <table class="table table-sm mb-0">
+                <thead class="table-light"><tr><th>Origine</th><th class="text-end">Bons</th><th class="text-end">Sachets à retirer</th></tr></thead>
+                <tbody>
+                  <% stocks.engageParOrigine.forEach(o => { %>
+                    <tr>
+                      <td><%= ORIGINES_STOCK[o.origine_type] || o.origine_type %></td>
+                      <td class="text-end"><%= fmtS(o.nb_bons) %></td>
+                      <td class="text-end"><%= fmtS(o.reste) %></td>
+                    </tr>
+                  <% }) %>
+                  <tr class="fw-bold table-light"><td>Total</td><td class="text-end"><%= fmtS(stocks.engageParOrigine.reduce((s, o) => s + o.nb_bons, 0)) %></td><td class="text-end"><%= fmtS(stocks.engage) %></td></tr>
+                </tbody>
+              </table>
+            <% } else { %>
+              <p class="text-muted small m-3">Aucun bon en attente de retrait.</p>
+            <% } %>
+          </div>
+        </div>
+      </div>
+    </div>
+  <% } %>
+
   <div class="card shadow-sm mt-0">
     <div class="card-header text-white d-flex justify-content-between align-items-center" style="background:linear-gradient(135deg,#1e3a5f 0%,#0ea5c9 100%);">
       <h4 class="mb-0"><i class="bi bi-box-seam me-2"></i>Stock des sachets produits</h4>
