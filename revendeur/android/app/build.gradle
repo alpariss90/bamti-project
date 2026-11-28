@@ -1,5 +1,15 @@
 apply plugin: 'com.android.application'
 
+// Signature de l'APK de production : clé propre à l'application revendeur, décrite dans
+// android/keystore.properties (storeFile, storePassword, keyAlias, keyPassword). Ce fichier et la clé (.jks) ne vont
+// JAMAIS dans Git : en garder deux copies sûres. Même clé à chaque version, sinon le téléphone refuse la mise à jour.
+// (Avant le 2026-11-26 : signée avec la clé de test du PC qui la fabriquait.)
+def proprietesCle = new Properties()
+def fichierCle = rootProject.file('keystore.properties')
+if (fichierCle.exists()) {
+    fichierCle.withInputStream { proprietesCle.load(it) }
+}
+
 android {
     namespace = "com.bamti.revendeur"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -16,11 +26,23 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (fichierCle.exists()) {
+                storeFile rootProject.file(proprietesCle['storeFile'])
+                storePassword proprietesCle['storePassword']
+                keyAlias proprietesCle['keyAlias']
+                keyPassword proprietesCle['keyPassword']
+            }
+        }
+    }
     buildTypes {
         release {
+            if (fichierCle.exists()) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.debug
         }
     }
 }

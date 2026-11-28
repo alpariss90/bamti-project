@@ -44,12 +44,14 @@ module.exports = [
     { lien: 'Ma caisse', href: '/caisse/index', perm: 'caisse', compteur: 'journeesACloturer' },
     { lien: 'À recevoir', href: '/caisse/recevoir', perm: 'caisse.recevoir', compteur: 'remisesARecevoir' },
     { lien: 'Suivi', href: '/caisse/suivi', perm: 'caisse' },
+    // Étape 4 F2 : lire une carte client ou famille
+    { lien: 'Lire une carte', href: '/caisse-cartes/lire', perm: 'cartes.lire' },
   ] },
   { lien: 'Facture proforma', icone: 'ri-file-text-line', href: '/facture/proforma', perm: 'facture', profils: ADMIN },
 
   { section: 'Revendeurs' },
   { groupe: 'Revendeurs', icone: 'ri-user-star-line', liens: [
-    // Pastille : demandes à valider (admin, gestionnaire) et chargements à faire (magasinier, gestionnaire)
+    // Pastille : demandes à valider (admin, gestionnaire), chargements et retours à faire (usine)
     { lien: 'Revendeurs du jour', href: '/journees-revendeur/index', perm: 'journees_revendeur', compteur: 'revendeursJour' },
     { lien: 'Liste des revendeurs', href: '/revendeurs/index', perm: 'revendeurs' },
     { lien: 'Recette du jour', href: '/revendeurs/recette/jour', perm: 'revendeurs' },
@@ -66,8 +68,12 @@ module.exports = [
     // Stock réel : visible seulement après la bascule (config/stock.js, bonsActifs)
     { lien: 'Retrait de sachets', href: '/retrait/index', perm: 'stock.scanner', si: () => require('./stock').bonsActifs },
     { lien: 'Bons non soldés', href: '/bons/index', perm: 'stock.bons', si: () => require('./stock').bonsActifs },
-    { lien: 'Pertes et casse', href: '/pertes/index', perm: 'stock.perte', si: () => require('./stock').bonsActifs },
-    { lien: 'Inventaire', href: '/inventaires/index', perm: 'stock.inventaire', si: () => require('./stock').bonsActifs },
+    { lien: 'Pertes et casse', href: '/pertes/index', perm: 'stock.pertes', si: () => require('./stock').bonsActifs },
+    { lien: 'Inventaire', href: '/inventaires/index', perm: 'stock.inventaires', si: () => require('./stock').bonsActifs },
+    // Tournées de livraison (Étape 3 F7) : pastille = parties un jour d'avant et pas rentrées
+    { lien: 'Tournées', href: '/tournees/index', perm: 'tournees.suivi', compteur: 'tourneesEnRetard', si: () => require('./stock').bonsActifs },
+    // Même page que Revendeurs → À vérifier (une seule page, une seule pastille) : anomalies de l'application
+    { lien: 'À vérifier', href: '/revendeurs/verifier', perm: 'revendeurs.verifier', compteur: 'aVerifier', si: () => require('./stock').bonsActifs },
   ] },
   { groupe: 'Matières', icone: 'ri-flask-line', liens: [
     { lien: 'Gestion', href: '/mvt_matieres/index', perm: 'mvt_matieres' },
@@ -106,6 +112,7 @@ module.exports = [
   { groupe: 'Paramètres', icone: 'ri-settings-3-line', liens: [
     { lien: 'Clients', href: '/personnes/index', perm: 'personnes' },
     { lien: 'Membres de la famille', href: '/membres/index', perm: 'membres' },
+    { lien: 'Statistiques famille', href: '/membres/statistiques', perm: 'membres' },
     { lien: 'Engins', href: '/engin/index', perm: 'engin' },
     { lien: 'Types de dépense', href: '/type_depense/index', perm: 'type_depense' },
   ] },

@@ -5,6 +5,15 @@ const { enregistrerSortieSachet } = require('./stockSachetController');
 const { verifierJourneeNonCloturee } = require('../services/caisse');
 const { montantRecu, datePaiement } = require('../services/premierPaiement');
 const { ID_CLIENT_ANONYME } = require('../config/constantes');
+const STOCK = require('../config/stock');
+const stockEau = require('../services/stockEau');
+const commandesBons = require('../services/commandesBons');
+
+// Stock d'eau d'une commande (Étape 3, fonctionnalité 2 ; règles dans services/commandesBons.js) :
+//  - avant la bascule (bonsActifs: false) : les sachets sortent du stock à la validation, comme avant ;
+//  - après : un bon à la création ; les sachets sortent au départ de la tournée ; la validation crée la vente du
+//    LIVRÉ et clôture le bon. Une commande sans bon (créée avant la bascule) garde l'ancien fonctionnement.
+const estErreurMetier = err => err instanceof commandesBons.ErreurCommande || err instanceof stockEau.ErreurStock;
 
 //  Fonction utilitaire pour rediriger avec message flash
 function redirectWithMessage(req, res, msg, type = 'success', path = '/commandes/index') {
@@ -32,6 +41,9 @@ exports.list = async (req, res) => {
       order: [['date_commande', 'DESC']] // tri par date
     });
 
+    // Livraison des commandes qui ont un bon (livré, feuille en cours, livreurs)
+    const livraisons = await commandesBons.livraisonsDesCommandes(commandes.map(c => c.id));
+
     // Récupérer tous les clients pour le formulaire de sélection
     const clients = await Client.findAll({
       order: [['nom', 'ASC'], ['prenom', 'ASC']]
@@ -41,6 +53,8 @@ exports.list = async (req, res) => {
     res.render('commandes/index', {
       commandes,
       clients,
+      livraisons,
+      formaterCode: stockEau.formaterCode,
       idClientAnonyme: ID_CLIENT_ANONYME,
       message: req.flash('message')[0] || null,
       pageTitle: 'Gestion des Commandes'
@@ -92,15 +106,35 @@ exports.createOrUpdate = async (req, res) => {
         return redirectWithMessage(req, res, 'Commande introuvable.', 'danger');
       }
 
-      await commande.update({ id_client, quantite, date_commande, telephone });
+      // Avec un bon : seulement tant que rien n'est parti ; le bon suit la nouvelle quantité et le client
+      await sequelize.transaction(async t => {
+        const bon = await commandesBons.bonDeCommande(commande.id, t, true);
+        if (bon) {
+          if (commande.statut !== 'en attente') throw new commandesBons.ErreurCommande('Cette commande est terminée ou annulée : elle ne peut plus être modifiée.');
+          await commandesBons.verifierModifiable(bon, t);
+        }
+        await commande.update({ id_client, quantite, date_commande, telephone }, { transaction: t });
+        if (bon) {
+          await stockEau.modifierQuantiteBon(bon.id, quantite, t);
+          await bon.update({ id_client, beneficiaire: await commandesBons.nomClient(id_client, t) }, { transaction: t });
+        }
+      });
       return redirectWithMessage(req, res, 'Commande mise à jour avec succès.', 'warning');
     } else {
-      //  Création
+      //  Création (après la bascule : avec son bon d'enlèvement)
       const statut = 'en attente';
-      await Commande.create({ id_client, quantite, statut, prix_unitaire, date_commande, telephone });
-      return redirectWithMessage(req, res, 'Commande créée avec succès.', 'success');
+      let texteBon = '';
+      await sequelize.transaction(async t => {
+        const commande = await Commande.create({ id_client, quantite, statut, prix_unitaire, date_commande, telephone }, { transaction: t });
+        if (STOCK.bonsActifs) {
+          const bon = await commandesBons.creerBonCommande(commande, req.session?.user?.id, t);
+          texteBon = ` Bon d’enlèvement n° ${stockEau.formaterCode(bon.code)}.`;
+        }
+      });
+      return redirectWithMessage(req, res, `Commande créée avec succès.${texteBon}`, 'success');
     }
   } catch (err) {
+    if (estErreurMetier(err)) return redirectWithMessage(req, res, err.message, 'danger');
     console.error('Erreur lors de la création/mise à jour de la commande :', err);
     return redirectWithMessage(req, res, 'Erreur lors de la création ou modification de la commande.', 'danger');
   }
@@ -116,9 +150,22 @@ exports.delete = async (req, res) => {
       return redirectWithMessage(req, res, 'Commande introuvable.', 'danger');
     }
 
-    await commande.destroy(); 
+    // Avec un bon : annulation (commande « annulée », bon annulé), seulement tant que rien n'est parti
+    const annulee = await sequelize.transaction(async t => {
+      const bon = await commandesBons.bonDeCommande(commande.id, t, true);
+      if (!bon) return false;
+      if (commande.statut !== 'en attente') throw new commandesBons.ErreurCommande('Cette commande est déjà terminée ou annulée.');
+      await commandesBons.verifierModifiable(bon, t);
+      await commande.update({ statut: 'annulée' }, { transaction: t });
+      await stockEau.annulerBon(bon.id, t);
+      return true;
+    });
+    if (annulee) return redirectWithMessage(req, res, `Commande #${id} annulée (son bon d’enlèvement aussi).`, 'success');
+
+    await commande.destroy();
     return redirectWithMessage(req, res, `Commande #${id} supprimée avec succès.`, 'success');
   } catch (err) {
+    if (estErreurMetier(err)) return redirectWithMessage(req, res, err.message, 'danger');
     console.error('Erreur lors de la suppression de la commande :', err);
     return redirectWithMessage(req, res, 'Erreur lors de la suppression de la commande.', 'danger');
   }
@@ -152,10 +199,19 @@ exports.jour = async (req, res) => {
       order: [['date_commande', 'ASC']]
     });
 
+    // Après la bascule : bon de chaque commande (reste à livrer, feuille en cours) et feuilles de tournée du jour
+    const bonsActifs = STOCK.bonsActifs;
+    const livraisons = bonsActifs ? await commandesBons.livraisonsDesCommandes([...duJour, ...enRetard].map(c => c.id)) : {};
+    const feuilles = bonsActifs ? await require('./tourneeController').feuillesDuJour('commande') : [];
+
     res.render('commandes/jour', {
       duJour,
       enRetard,
       aujourdhui,
+      bonsActifs,
+      livraisons,
+      feuilles,
+      formaterCode: stockEau.formaterCode,
       message: req.flash('message')[0] || null,
       pageTitle: 'Commandes du jour'
     });
@@ -168,12 +224,8 @@ exports.jour = async (req, res) => {
 //  validation physique : la commande passe à « livrée » et une vente est créée
 exports.valider = async (req, res) => {
   const { id } = req.params;
-  const livreur = String(req.body.livreur || '').trim().slice(0, 100);
+  const livreurSaisi = String(req.body.livreur || '').trim().slice(0, 100);
   const observation_livraison = String(req.body.observation_livraison || '').trim().slice(0, 255) || null;
-
-  if (!livreur) {
-    return redirectWithMessage(req, res, 'Le nom du livreur est obligatoire pour valider la commande.', 'danger');
-  }
 
   // Date de paiement (= date de la vente) : obligatoire, au plus aujourd'hui
   const { date: date_vente, erreur: erreurDate } = datePaiement(req.body.date_paiement);
@@ -182,13 +234,35 @@ exports.valider = async (req, res) => {
   const t = await sequelize.transaction();
 
   try {
-    const commande = await Commande.findByPk(id, { transaction: t });
+    const commande = await Commande.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
     if (!commande) {
       await t.rollback();
       return redirectWithMessage(req, res, 'Commande introuvable.', 'danger');
     }
+    if (commande.statut !== 'en attente') {
+      await t.rollback();
+      return redirectWithMessage(req, res, 'Cette commande est déjà terminée ou annulée.', 'danger');
+    }
 
-    const quantite = commande.quantite;
+    // Avec un bon : vente du LIVRÉ, livreur des tournées ; le reste non livré est abandonné (bon clôturé)
+    const bon = await commandesBons.bonDeCommande(commande.id, t, true);
+    let livraison = null;
+    if (bon) {
+      try {
+        livraison = await commandesBons.verifierValidable(bon, t);
+      } catch (e) {
+        await t.rollback();
+        if (estErreurMetier(e)) return redirectWithMessage(req, res, e.message, 'danger');
+        throw e;
+      }
+    }
+    const livreur = (livraison ? livraison.livreur || livreurSaisi || 'Retrait à l’usine' : livreurSaisi).slice(0, 100);
+    if (!livreur) {
+      await t.rollback();
+      return redirectWithMessage(req, res, 'Le nom du livreur est obligatoire pour valider la commande.', 'danger');
+    }
+
+    const quantite = livraison ? livraison.livre : commande.quantite;
     const prix_unitaire = commande.prix_unitaire;
     const montantTotal = quantite * prix_unitaire;
     const id_client = commande.id_client;
@@ -222,17 +296,25 @@ exports.valider = async (req, res) => {
     // Toujours un paiement, même à 0 F (la vente reste comptée parmi les redevables)
     await Paiement.create({ id_vente: vente.id, montant: recu.montant, date: date_vente, id_user: user }, { transaction: t });
 
-    await enregistrerSortieSachet({
-      quantite,
-      date: date_vente,
-      motif: `Commande #${commande.id} validée (vente #${vente.id})`,
-      id_vente: vente.id,
-      createdBy: req.session?.user?.login || null
-    }, t);
+    if (bon) {
+      // Les sachets sont sortis au départ des tournées : rien ne bouge ici ; le reste non livré est abandonné
+      await stockEau.cloturerBon(bon.id, t);
+    } else {
+      await enregistrerSortieSachet({
+        quantite,
+        date: date_vente,
+        motif: `Commande #${commande.id} validée (vente #${vente.id})`,
+        id_vente: vente.id,
+        createdBy: req.session?.user?.login || null
+      }, t);
+    }
 
     await t.commit();
 
-    return redirectWithMessagevente(req, res, `Commande #${id} validé et vente enregistré avec succès.`, 'success');
+    const detail = bon && quantite < commande.quantite
+      ? ` ${quantite} sachet(s) livré(s) sur ${commande.quantite} : le reste est abandonné.`
+      : '';
+    return redirectWithMessagevente(req, res, `Commande #${id} validé et vente enregistré avec succès.${detail}`, 'success');
 
   } catch (err) {
     await t.rollback();

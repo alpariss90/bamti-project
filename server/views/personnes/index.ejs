@@ -138,6 +138,13 @@
                         </li>
                       <% } %>
                     <% } %>
+                    <% if (numeroCarte && peut('cartes.lire')) { %>
+                      <li>
+                        <a class="dropdown-item" href="/caisse-cartes/releve/<%= client.id %>" data-releve="<%= client.id %>">
+                          <i class="bi bi-list-columns"></i> Relevé de la carte
+                        </a>
+                      </li>
+                    <% } %>
                     <li>
                     <!--  <button type="button" class="dropdown-item text-danger" onclick="showSnackbar('<%= client.id %>', '<%= client.nom %>')">Supprimer</button> -->
                     </li>

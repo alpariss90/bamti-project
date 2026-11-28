@@ -60,7 +60,7 @@
   <% } %>
 
   <% if (aCharger) { %>
-    <%# Chargement à confirmer : les quantités viennent du bon, le magasinier ne les modifie pas %>
+    <%# Chargement à confirmer : les quantités viennent du bon, l’usine ne les modifie pas %>
     <div class="card border-primary shadow-sm mt-3" id="confirmationChargement">
       <div class="card-body d-flex flex-wrap align-items-center gap-3">
         <div>
@@ -202,7 +202,7 @@
   </div>
 </div>
 
-<!-- Demande de secours (gestionnaire, magasinier) -->
+<!-- Demande de secours (usine) -->
 <div class="modal fade" id="modalDemande" tabindex="-1">
   <div class="modal-dialog">
     <form class="modal-content" method="POST" action="/journees-revendeur/demande" onsubmit="this.querySelector('[type=submit]').disabled = true;">

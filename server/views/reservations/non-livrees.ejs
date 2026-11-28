@@ -6,13 +6,16 @@
 
   <% const fmt = (n) => new Intl.NumberFormat('fr-FR').format(n); %>
   <% const fmtDate = (d) => new Date(d).toLocaleDateString('fr-FR'); %>
+  <% if (bonsActifs) { %>
+    <%- include('../partials/tournee_selection', { action: '/reservations/tournee', retour: '/reservations/non-livrees', libelle: 'réservations' }) %>
+  <% } %>
 
   <div class="card shadow-sm mt-3">
     <div class="card-header bg-warning text-dark d-flex justify-content-between align-items-center">
       <span><i class="bi bi-clock me-2"></i><strong>Réservations non livrées</strong>
         <span class="badge bg-dark ms-2"><%= reservations.length %></span>
       </span>
-      <button class="btn btn-sm btn-dark" onclick="imprimerTableau()">
+      <button class="btn btn-sm btn-dark <%= bonsActifs ? 'd-none' : '' %>" onclick="imprimerTableau()">
         <i class="bi bi-printer me-1"></i>Imprimer
       </button>
     </div>
@@ -24,6 +27,7 @@
           <table id="tableNonLivrees" class="table table-hover table-bordered align-middle">
             <thead class="table-warning">
               <tr>
+                <% if (bonsActifs) { %><th><input type="checkbox" title="Tout cocher" onclick="toutCocher(this, 'nonlivrees')"></th><% } %>
                 <th>#</th>
                 <th>Nom & Prénom</th>
                 <th>Téléphone</th>
@@ -37,7 +41,8 @@
             </thead>
             <tbody>
               <% reservations.forEach((r, i) => { %>
-                <tr id="resv-<%= r.id %>" data-bon="<%= JSON.stringify((typeof bons !== 'undefined' && bons && bons[r.id]) || null) %>">
+                <tr id="resv-<%= r.id %>" data-reservation="<%= r.id %>" data-bon="<%= JSON.stringify((typeof bons !== 'undefined' && bons && bons[r.id]) || null) %>">
+                  <% if (bonsActifs) { %><%- include('../partials/tournee_case', { id: r.id, etat: etats[r.id], groupe: 'nonlivrees' }) %><% } %>
                   <td><%= i + 1 %></td>
                   <td class="fw-semibold"><%= r.nom_prenom %></td>
                   <td><%= r.telephone || '-' %></td>
@@ -73,7 +78,7 @@
             </tbody>
             <tfoot class="table-light fw-semibold">
               <tr>
-                <td colspan="4" class="text-end">Total</td>
+                <td colspan="<%= bonsActifs ? 5 : 4 %>" class="text-end">Total</td>
                 <td><%= reservations.reduce((s,r)=>s+r.qte, 0) %></td>
                 <td>—</td>
                 <td><%= fmt(reservations.reduce((s,r)=>s+(r.qte*r.prix_unitaire),0)) %> F</td>
@@ -129,7 +134,8 @@ function ouvrirLivraison(id, nom) {
 function imprimerBon(id) {
   const row = document.querySelector('#resv-' + id);
   if (!row) return;
-  const d = Array.from(row.children).map(td => td.innerText.trim());
+  // La case de la feuille de tournée (Étape 3) n'est pas une donnée de la réservation
+  const d = Array.from(row.children).filter(td => !td.classList.contains('col-case')).map(td => td.innerText.trim());
   // Bon d'enlèvement (stock réel) : QR imprimé pour la sortie des sachets au magasin (/js/bon-qr.js)
   const bon = JSON.parse(row.dataset.bon || 'null');
   const dateImp = new Date().toLocaleDateString('fr-FR');

@@ -14,7 +14,7 @@ const JOUR = aujourdhui();
 
 let mobile;
 let gestionnaire;
-let magasinier;
+let usine;
 let client;
 
 beforeEach(async () => {
@@ -22,7 +22,7 @@ beforeEach(async () => {
   STOCK.bonsActifs = true;
   mobile = await connecterMobile({ nom: 'Ali Moussa' });
   gestionnaire = await connecterWeb('gestionnaire');
-  magasinier = await connecterWeb('magasinier');
+  usine = await connecterWeb('usine');
   client = await creerClient();
   await StockSachetEntree.create({ quantite: 5000, date_production: JOUR, observation: 'production test' });
 });
@@ -41,12 +41,12 @@ const vente = (quantite, extra = {}) => ({
 });
 const versement = (v, montant, extra = {}) => ({ uuid: uuid(), vente_uuid: v.uuid, montant, date: JOUR, observation: null, ...extra });
 
-// Matin : demande (application) → validation (gestionnaire) → chargement (magasinier)
+// Matin : demande (application) → validation (gestionnaire) → chargement (usine)
 async function journeeChargee(quantite = 1000, bonus = 40) {
   await api('post', '/demande', { quantite, uuid: uuid() });
   const c = await ChargementRevendeur.findOne({ order: [['id', 'DESC']] });
   await jr.valider({ id_chargement: c.id, quantite, bonus, id_user: gestionnaire.user.id });
-  await jr.charger({ id_chargement: c.id, id_user: magasinier.user.id });
+  await jr.charger({ id_chargement: c.id, id_user: usine.user.id });
   return c.reload();
 }
 
@@ -84,7 +84,7 @@ describe('état du jour et demande', () => {
     expect(e.ventes_ouvertes).toBe(false);
     expect((await api('put', '/demande', { quantite: 900 })).status).toBe(400);
 
-    await jr.charger({ id_chargement: c.id, id_user: magasinier.user.id });
+    await jr.charger({ id_chargement: c.id, id_user: usine.user.id });
     e = await etat();
     expect(e).toMatchObject({ ventes_ouvertes: true, charge: 1000, vendu: 0, reste_a_vendre: 1000 });
   });

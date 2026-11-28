@@ -11,7 +11,7 @@ const { JourneeRevendeur, ChargementRevendeur, RetourRevendeur, BonEnlevement, V
 
 let revendeur;
 let gestionnaire;
-let magasinier;
+let usine;
 let client;
 
 beforeEach(async () => {
@@ -19,7 +19,7 @@ beforeEach(async () => {
   STOCK.bonsActifs = true;
   revendeur = await creerUtilisateur('revendeur');
   gestionnaire = await creerUtilisateur('gestionnaire');
-  magasinier = await creerUtilisateur('magasinier');
+  usine = await creerUtilisateur('usine');
   // Client saisi sur le téléphone : les ventes du téléphone (ventes_tmp) pointent vers clients_tmp
   client = await ClientTmp.create({ nom: 'Client', prenom: 'Téléphone' });
   await StockSachetEntree.create({ quantite: 5000, date_production: aujourdhui(), observation: 'production test' });
@@ -46,7 +46,7 @@ function venteTelephone(quantite, date = aujourdhui()) {
 async function journeeChargee({ quantite = 1000, bonus = 40 } = {}) {
   const { chargement } = await jr.demander({ id_revendeur: revendeur.id, quantite, uuid: null, source: 'mobile' });
   await jr.valider({ id_chargement: chargement.id, quantite, bonus, id_user: gestionnaire.id });
-  await jr.charger({ id_chargement: chargement.id, id_user: magasinier.id });
+  await jr.charger({ id_chargement: chargement.id, id_user: usine.id });
   return chargement.reload();
 }
 
@@ -173,7 +173,7 @@ describe('validation, modification, annulation', () => {
 describe('chargement', () => {
   test('le bon est retiré en totalité : le stock sort de 1 040, plus rien d\'engagé', async () => {
     const chargement = await journeeChargee();
-    expect(chargement).toMatchObject({ statut: 'chargee', id_user_chargement: magasinier.id });
+    expect(chargement).toMatchObject({ statut: 'chargee', id_user_chargement: usine.id });
     const bon = await BonEnlevement.findByPk(chargement.id_bon);
     expect(bon).toMatchObject({ quantite_enlevee: 1040, statut: 'solde' });
     expect(await physique()).toBe(5000 - 1040);
@@ -184,16 +184,16 @@ describe('chargement', () => {
     const { chargement } = await jr.demander({ id_revendeur: revendeur.id, quantite: 1000 });
     await jr.valider({ id_chargement: chargement.id, quantite: 1000, bonus: 40, id_user: gestionnaire.id });
     const bon = await BonEnlevement.findByPk((await chargement.reload()).id_bon);
-    await jr.charger({ code: stockEau.formaterCode(bon.code), id_user: magasinier.id });
+    await jr.charger({ code: stockEau.formaterCode(bon.code), id_user: usine.id });
     expect((await chargement.reload()).statut).toBe('chargee');
   });
 
   test('pas validé : refusé ; déjà chargé : refusé', async () => {
     const { chargement } = await jr.demander({ id_revendeur: revendeur.id, quantite: 1000 });
-    await refuse(jr.charger({ id_chargement: chargement.id, id_user: magasinier.id }), 'pas encore été validée');
+    await refuse(jr.charger({ id_chargement: chargement.id, id_user: usine.id }), 'pas encore été validée');
     await jr.valider({ id_chargement: chargement.id, quantite: 1000, bonus: 40, id_user: gestionnaire.id });
-    await jr.charger({ id_chargement: chargement.id, id_user: magasinier.id });
-    await refuse(jr.charger({ id_chargement: chargement.id, id_user: magasinier.id }), 'déjà été fait');
+    await jr.charger({ id_chargement: chargement.id, id_user: usine.id });
+    await refuse(jr.charger({ id_chargement: chargement.id, id_user: usine.id }), 'déjà été fait');
     expect(await physique()).toBe(5000 - 1040);
   });
 
@@ -201,14 +201,14 @@ describe('chargement', () => {
     const { chargement } = await jr.demander({ id_revendeur: revendeur.id, quantite: 1000 });
     await jr.valider({ id_chargement: chargement.id, quantite: 1000, bonus: 40, id_user: gestionnaire.id });
     const idBon = (await chargement.reload()).id_bon;
-    await refuse(stockEau.enlever({ id_bon: idBon, quantite: 1040, id_user: magasinier.id }), 'Revendeurs du jour');
-    await refuse(stockEau.enlever({ id_bon: idBon, quantite: 500, id_user: magasinier.id, chargementRevendeur: true }), 'en totalité');
+    await refuse(stockEau.enlever({ id_bon: idBon, quantite: 1040, id_user: usine.id }), 'Revendeurs du jour');
+    await refuse(stockEau.enlever({ id_bon: idBon, quantite: 500, id_user: usine.id, chargementRevendeur: true }), 'en totalité');
     expect(await physique()).toBe(5000);
   });
 
   test('pas de retour isolé sur un bon de revendeur : seulement le retour du soir', async () => {
     const chargement = await journeeChargee();
-    await refuse(stockEau.retourner({ id_bon: chargement.id_bon, quantite: 10, id_user: magasinier.id }), 'retour du soir');
+    await refuse(stockEau.retourner({ id_bon: chargement.id_bon, quantite: 10, id_user: usine.id }), 'retour du soir');
   });
 
   test('avant la bascule : chargement sans mouvement de stock', async () => {
@@ -253,14 +253,14 @@ describe('retour du soir', () => {
   test('refusé tant que la journée n\'est pas clôturée', async () => {
     await journeeChargee();
     const journee = await JourneeRevendeur.findOne();
-    await refuse(jr.enregistrerRetour({ id_journee: journee.id, ramene: 500, bonus_ramene: 20, bonus_correct: true, id_user: magasinier.id }), 'pas encore clôturé');
+    await refuse(jr.enregistrerRetour({ id_journee: journee.id, ramene: 500, bonus_ramene: 20, bonus_correct: true, id_user: usine.id }), 'pas encore clôturé');
   });
 
   test('tout est juste : pas de dette, sachets remis en stock, bon clôturé, journée « controlee »', async () => {
     const chargement = await journeeChargee();
     await venteTelephone(500);
     const journee = await cloturer();
-    const retour = await jr.enregistrerRetour({ id_journee: journee.id, ramene: 500, bonus_ramene: 20, bonus_correct: true, id_user: magasinier.id });
+    const retour = await jr.enregistrerRetour({ id_journee: journee.id, ramene: 500, bonus_ramene: 20, bonus_correct: true, id_user: usine.id });
     expect(retour).toMatchObject({ charge: 1000, bonus_charge: 40, vendu: 500, ramene: 500, bonus_ramene: 20, manque_sachets: 0, manque_bonus: 0, dette: 0, surplus: 0, anomalie: false });
     // 5000 − 1040 + 520
     expect(await physique()).toBe(4480);
@@ -274,7 +274,7 @@ describe('retour du soir', () => {
     await journeeChargee();
     await venteTelephone(400);
     const journee = await cloturer();
-    const retour = await jr.enregistrerRetour({ id_journee: journee.id, ramene: 500, bonus_ramene: 24, bonus_correct: true, id_user: magasinier.id });
+    const retour = await jr.enregistrerRetour({ id_journee: journee.id, ramene: 500, bonus_ramene: 24, bonus_correct: true, id_user: usine.id });
     expect(retour).toMatchObject({ manque_sachets: 100, dette: 100, anomalie: false });
   });
 
@@ -282,37 +282,37 @@ describe('retour du soir', () => {
     await journeeChargee();
     await venteTelephone(500);
     const journee = await cloturer();
-    const retour = await jr.enregistrerRetour({ id_journee: journee.id, ramene: 500, bonus_ramene: 10, bonus_correct: false, manque_bonus: 10, id_user: magasinier.id });
+    const retour = await jr.enregistrerRetour({ id_journee: journee.id, ramene: 500, bonus_ramene: 10, bonus_correct: false, manque_bonus: 10, id_user: usine.id });
     expect(retour).toMatchObject({ manque_sachets: 0, manque_bonus: 10, dette: 10 });
   });
 
   test('bonus ni « correct » ni manque saisi : refusé', async () => {
     await journeeChargee();
     const journee = await cloturer();
-    await refuse(jr.enregistrerRetour({ id_journee: journee.id, ramene: 1000, bonus_ramene: 40, bonus_correct: false, id_user: magasinier.id }), 'Bonus correct');
+    await refuse(jr.enregistrerRetour({ id_journee: journee.id, ramene: 1000, bonus_ramene: 40, bonus_correct: false, id_user: usine.id }), 'Bonus correct');
   });
 
   test('surplus : anomalie, pas de crédit', async () => {
     await journeeChargee();
     await venteTelephone(500);
     const journee = await cloturer();
-    const retour = await jr.enregistrerRetour({ id_journee: journee.id, ramene: 530, bonus_ramene: 20, bonus_correct: true, id_user: magasinier.id });
+    const retour = await jr.enregistrerRetour({ id_journee: journee.id, ramene: 530, bonus_ramene: 20, bonus_correct: true, id_user: usine.id });
     expect(retour).toMatchObject({ manque_sachets: 0, surplus: 30, dette: 0, anomalie: true });
   });
 
   test('retour enregistré deux fois : refusé', async () => {
     await journeeChargee();
     const journee = await cloturer();
-    await jr.enregistrerRetour({ id_journee: journee.id, ramene: 1000, bonus_ramene: 40, bonus_correct: true, id_user: magasinier.id });
-    await refuse(jr.enregistrerRetour({ id_journee: journee.id, ramene: 1000, bonus_ramene: 40, bonus_correct: true, id_user: magasinier.id }), 'déjà été enregistré');
+    await jr.enregistrerRetour({ id_journee: journee.id, ramene: 1000, bonus_ramene: 40, bonus_correct: true, id_user: usine.id });
+    await refuse(jr.enregistrerRetour({ id_journee: journee.id, ramene: 1000, bonus_ramene: 40, bonus_correct: true, id_user: usine.id }), 'déjà été enregistré');
     expect(await RetourRevendeur.count()).toBe(1);
   });
 
   test('bon clôturé : plus aucun retrait ni retour', async () => {
     const chargement = await journeeChargee();
     const journee = await cloturer();
-    await jr.enregistrerRetour({ id_journee: journee.id, ramene: 1000, bonus_ramene: 40, bonus_correct: true, id_user: magasinier.id });
-    await refuse(stockEau.retourner({ id_bon: chargement.id_bon, quantite: 1, id_user: magasinier.id }), 'clôturé');
+    await jr.enregistrerRetour({ id_journee: journee.id, ramene: 1000, bonus_ramene: 40, bonus_correct: true, id_user: usine.id });
+    await refuse(stockEau.retourner({ id_bon: chargement.id_bon, quantite: 1, id_user: usine.id }), 'clôturé');
   });
 
   test('avant la bascule : retour et dette sans mouvement de stock', async () => {
@@ -320,7 +320,7 @@ describe('retour du soir', () => {
     await journeeChargee();
     await venteTelephone(400);
     const journee = await cloturer();
-    const retour = await jr.enregistrerRetour({ id_journee: journee.id, ramene: 500, bonus_ramene: 24, bonus_correct: true, id_user: magasinier.id });
+    const retour = await jr.enregistrerRetour({ id_journee: journee.id, ramene: 500, bonus_ramene: 24, bonus_correct: true, id_user: usine.id });
     expect(retour.dette).toBe(100);
     expect(await physique()).toBe(5000);
   });

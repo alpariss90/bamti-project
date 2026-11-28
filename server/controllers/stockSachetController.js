@@ -107,7 +107,8 @@ exports.create = async (req, res) => {
       quantite: qte,
       date_production,
       observation: observation || null,
-      createdBy
+      createdBy,
+      id_user: req.session?.user?.id || null
     });
 
     return redirectWithMessage(req, res, 'Production enregistrée avec succès.', 'success');

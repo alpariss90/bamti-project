@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reçu de chargement — carte client</title>
+<%# Reçu de chargement d'une carte client (Étape 4, fonctionnalité 7) — carteCaisseController.recu.
+    Pas de QR : ce n'est pas un bon (les sachets se retirent plus tard avec la carte). %>
+<%
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
+  const quand = d => new Date(d).toLocaleString('fr-FR', { timeZone: 'Africa/Niamey', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const nomClient = titulaire ? [titulaire.nom, titulaire.prenom].filter(Boolean).join(' ') : '-';
+%>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 Arial, Helvetica, sans-serif; color: #111; background: #eef1f5; }
+  .barre { display: flex; gap: 8px; justify-content: center; padding: 10px; }
+  .barre a, .barre button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid #0d4c8b; background: #fff; color: #0d4c8b; text-decoration: none; cursor: pointer; }
+  .barre button { background: #0d4c8b; color: #fff; }
+  .page { width: 148mm; margin: 0 auto 16px; padding: 10mm; background: #fff; }
+  .entete { text-align: center; border-bottom: 2px solid #111; padding-bottom: 6px; margin-bottom: 10px; }
+  .entete h1 { margin: 0; font-size: 18px; }
+  .entete p { margin: 2px 0 0; font-size: 12px; }
+  .annule { color: #c2353e; font-weight: 800; font-size: 18px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { border: 1px solid #777; padding: 6px; text-align: left; }
+  th { background: #e8f2fc; width: 45%; }
+  .solde { font-size: 22px; font-weight: 800; }
+  .consigne { font-size: 12px; margin-top: 10px; }
+  @media print { body { background: #fff; } .barre { display: none; } .page { margin: 0; width: auto; padding: 0; } th { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+  @page { size: A5; margin: 8mm; }
+</style>
+</head>
+<body>
+  <div class="barre">
+    <a href="/caisse-cartes/lire?numero=<%= carte ? carte.numero : '' %>">← Retour à la carte</a>
+    <button type="button" onclick="window.print()">Imprimer</button>
+  </div>
+  <div class="page" data-recu-chargement="<%= mouvement.id %>">
+    <div class="entete">
+      <h1>Entreprise BAMTI — Reçu de chargement</h1>
+      <p>Carte client prépayée · solde en sachets</p>
+    </div>
+    <% if (annulation) { %><p class="annule">CHARGEMENT ANNULÉ<%= annulation.motif ? ` — ${annulation.motif}` : '' %></p><% } %>
+    <table>
+      <tr><th>Client</th><td><strong><%= nomClient %></strong><%= titulaire && titulaire.telephone ? ` · ${titulaire.telephone}` : '' %></td></tr>
+      <tr><th>Carte</th><td><%= carte ? numeroAffiche(carte.numero) : '-' %></td></tr>
+      <tr><th>Date</th><td><%= quand(mouvement.date_operation) %></td></tr>
+      <tr><th>Sachets chargés</th><td><strong data-quantite="<%= mouvement.quantite %>"><%= fmt(mouvement.quantite) %></strong></td></tr>
+      <% if (vente) { %>
+        <tr><th>Prix du sachet</th><td><%= fmt(vente.prix_unitaire) %> F</td></tr>
+        <tr><th>Montant payé</th><td><strong data-montant="<%= vente.montant %>"><%= fmt(vente.montant) %> F</strong></td></tr>
+      <% } %>
+      <tr><th>Ancien solde</th><td data-ancien="<%= ancienSolde %>"><%= fmt(ancienSolde) %> sachets</td></tr>
+      <tr><th>Nouveau solde</th><td class="solde" data-nouveau="<%= nouveauSolde %>"><%= fmt(nouveauSolde) %> sachets</td></tr>
+      <tr><th>Caissier</th><td><%= auteur || '-' %></td></tr>
+    </table>
+    <p class="consigne">Les sachets se retirent à la caisse avec la carte, en une ou plusieurs fois. Le solde est en sachets : il ne change pas si le prix change. Gardez ce reçu.</p>
+  </div>
+  <script>
+    if (new URLSearchParams(location.search).get('imprimer') === '1') window.addEventListener('load', () => window.print());
+  </script>
+</body>
+</html>

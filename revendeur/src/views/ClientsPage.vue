@@ -95,6 +95,9 @@
         </ion-header>
         <ion-content class="ion-padding">
           <p><strong>Client:</strong> {{ selectedClient ? `${selectedClient.nom} ${selectedClient.prenom}` : '-' }}</p>
+          <!-- Journée du revendeur : reste à vendre sur le chargement (le bonus ne compte pas) -->
+          <p v-if="decisionJournee.motif && !decisionJournee.permis" class="journee-refus" data-test="vente-bloquee">{{ decisionJournee.motif }}</p>
+          <p v-else class="journee-reste"><strong>Reste à vendre :</strong> {{ decisionJournee.reste }} sachet(s)</p>
           <ion-item>
             <ion-select v-model="venteForm.type_vente" label="Type de vente" label-placement="stacked">
               <ion-select-option value="usine">Usine</ion-select-option>
@@ -117,9 +120,10 @@
             <ion-input v-model.number="venteForm.montant_verse" type="number" label="Montant verse" label-placement="stacked" />
           </ion-item>
           <ion-item>
-            <ion-input v-model="venteForm.date_vente" type="date" label="Date vente" label-placement="stacked" />
+            <!-- Une vente est toujours du jour (journée du revendeur) -->
+            <ion-input :value="venteForm.date_vente" type="date" label="Date vente (aujourd'hui)" label-placement="stacked" readonly />
           </ion-item>
-          <ion-button expand="block" class="ion-margin-top" @click="saveVente">Enregistrer vente</ion-button>
+          <ion-button expand="block" class="ion-margin-top" :disabled="!decisionJournee.permis" @click="saveVente">Enregistrer vente</ion-button>
         </ion-content>
       </ion-modal>
     </ion-content>
@@ -155,6 +159,7 @@ import { computed, ref, watch } from 'vue';
 import { authStore } from '@/stores/auth';
 import type { LocalClient } from '@/types/data';
 import { dataStore } from '@/stores/dataStore';
+import { dateDuJour, journeeStore } from '@/stores/journeeStore';
 
 function initiales(client: LocalClient): string {
   return `${client.nom.charAt(0)}${client.prenom.charAt(0)}`.toUpperCase();
@@ -162,7 +167,11 @@ function initiales(client: LocalClient): string {
 
 onIonViewWillEnter(async () => {
   await dataStore.hydrate();
+  journeeStore.hydrate();
 });
+
+// Peut-il vendre (et combien) ? Chargement fait, journée ouverte, dans la limite du reste à vendre
+const decisionJournee = computed(() => journeeStore.decisionVente(authStore.state.user?.id));
 
 const ionRouter = useIonRouter();
 const clients = computed(() => dataStore.state.clients);
@@ -187,7 +196,7 @@ const venteForm = ref({
   prix_unitaire: 350,
   type_paiement: 'total' as 'total' | 'echellonner',
   montant_verse: 0,
-  date_vente: new Date().toISOString().split('T')[0],
+  date_vente: dateDuJour(),
 });
 
 const filteredClients = computed(() => {
@@ -233,7 +242,7 @@ function openVenteModal(client: LocalClient): void {
     prix_unitaire: 350,
     type_paiement: 'total',
     montant_verse: 0,
-    date_vente: new Date().toISOString().split('T')[0],
+    date_vente: dateDuJour(),
   };
   isVenteOpen.value = true;
 }
@@ -253,6 +262,12 @@ async function saveVente(): Promise<void> {
   }
   if (venteForm.value.quantite <= 0 || venteForm.value.prix_unitaire <= 0) {
     window.alert('Quantite et prix unitaire doivent etre superieurs a 0.');
+    return;
+  }
+  // Journée du revendeur : pas de vente sans chargement, après la clôture, ni au-delà du reste à vendre
+  const decision = journeeStore.decisionVente(authStore.state.user.id, Number(venteForm.value.quantite));
+  if (!decision.permis) {
+    window.alert(decision.motif || 'Vente impossible.');
     return;
   }
   if (venteForm.value.type_paiement === 'echellonner' && venteForm.value.montant_verse <= 0) {
@@ -405,4 +420,6 @@ async function deleteClient(client: LocalClient): Promise<void> {
   margin-bottom: 12px;
   opacity: 0.4;
 }
+.journee-refus { color: var(--ion-color-danger); font-weight: 600; }
+.journee-reste { color: var(--ion-color-success-shade, #1e7b34); }
 </style>

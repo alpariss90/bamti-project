@@ -180,6 +180,105 @@ async function rechargerDepuisServeur(token: string): Promise<{ clients: number;
   };
 }
 
+// Envoi de la file d'attente (appelé par dataStore.syncPendingData, un envoi à la fois)
+async function envoyerFile(
+  token: string,
+  options: { exclureClientsSansVente?: boolean }
+): Promise<{ synced: number; errors: string[] }> {
+  if (!state.pendingClients.length && !state.pendingVentes.length && !state.pendingPaiements.length) {
+    return { synced: 0, errors: [] };
+  }
+
+  const pendingClientIds = new Set(state.pendingClients.map((client) => client.id_local));
+  const clientIdsWithVentes = new Set(
+    state.pendingVentes
+      .map((vente) => vente.id_client_local)
+      .filter((id) => pendingClientIds.has(id))
+  );
+  const orphanClients = state.pendingClients.filter((client) => !clientIdsWithVentes.has(client.id_local));
+  // Envoi automatique : un client tout juste créé (sa vente va suivre) est laissé de côté, le reste part.
+  // Bouton « Synchroniser » : on bloque et on explique, comme avant.
+  if (orphanClients.length && !options.exclureClientsSansVente) {
+    const names = orphanClients.map((client) => `${client.nom} ${client.prenom}`.trim()).join(', ');
+    throw new Error(
+      `Synchronisation bloquee: chaque client hors ligne doit avoir au moins une vente. Client(s) concerne(s): ${names}.`
+    );
+  }
+  const clientsAEnvoyer = state.pendingClients.filter((client) => clientIdsWithVentes.has(client.id_local));
+
+  // Versement saisi avec l'ancienne version sur une vente inconnue : impossible à rattacher
+  const paiementsSansVente = state.pendingPaiements.filter((paiement) => !paiement.vente_uuid);
+
+  const payload: SyncPayload = {
+    clients: clientsAEnvoyer.map((client) => ({
+      uuid: client.uuid as string,
+      nom: client.nom,
+      prenom: client.prenom,
+      telephone: client.telephone,
+      adresse: client.adresse,
+    })),
+    ventes: state.pendingVentes.map((vente) => ({
+      uuid: vente.uuid as string,
+      ...(vente.client_uuid ? { client_uuid: vente.client_uuid } : { id_client: vente.id_client }),
+      type_vente: vente.type_vente,
+      quantite: vente.quantite,
+      prix_unitaire: vente.prix_unitaire,
+      type_paiement: vente.type_paiement,
+      date_vente: vente.date_vente,
+      observation: vente.observation,
+    })),
+    paiements: state.pendingPaiements
+      .filter((paiement) => paiement.vente_uuid)
+      .map((paiement) => ({
+        uuid: paiement.uuid as string,
+        vente_uuid: paiement.vente_uuid as string,
+        montant: paiement.montant,
+        date: paiement.date,
+        observation: paiement.observation,
+      })),
+  };
+
+  // Rien d'envoyable (ex. seulement un client sans vente, laissé de côté)
+  if (!payload.clients.length && !payload.ventes.length && !payload.paiements.length) {
+    return { synced: 0, errors: [] };
+  }
+
+  const response = await mobileDataService.sync(token, payload);
+  const { acceptes } = response.resultats;
+  const uuidsAcceptes = new Set([...acceptes.clients, ...acceptes.ventes, ...acceptes.paiements]);
+
+  state.pendingClients = state.pendingClients.filter((p) => !p.uuid || !uuidsAcceptes.has(p.uuid));
+  state.pendingVentes = state.pendingVentes.filter((p) => !p.uuid || !uuidsAcceptes.has(p.uuid));
+  state.pendingPaiements = state.pendingPaiements.filter((p) => !p.uuid || !uuidsAcceptes.has(p.uuid));
+  for (const vente of state.ventes) {
+    if (vente.uuid && uuidsAcceptes.has(vente.uuid) && vente.statut === 'telephone') vente.statut = 'envoyee';
+  }
+  for (const paiement of state.paiements) {
+    if (paiement.uuid && uuidsAcceptes.has(paiement.uuid) && paiement.statut === 'telephone') paiement.statut = 'envoyee';
+  }
+  await persistBusinessData();
+  await persistPendingData();
+
+  // Remplace les copies envoyées par celles du serveur (un seul exemplaire de chaque vente)
+  try {
+    await rechargerDepuisServeur(token);
+  } catch (_error) {
+    // Les données locales restent correctes ; la prochaine mise à jour s'en chargera.
+  }
+
+  const errors = [
+    ...(response.resultats.erreurs || []),
+    ...paiementsSansVente.map(
+      (paiement) => `Versement de ${paiement.montant} F du ${paiement.date} : vente introuvable, a ressaisir.`
+    ),
+  ];
+
+  return { synced: uuidsAcceptes.size, errors };
+}
+
+// Un seul envoi à la fois (bouton « Synchroniser » et envoi automatique) : le suivant attend la fin du précédent
+let fileEnvoi: Promise<unknown> = Promise.resolve();
+
 export const dataStore = {
   state,
 
@@ -384,88 +483,14 @@ export const dataStore = {
 
   // Envoie la file d'attente au serveur. Chaque élément porte son uuid : un renvoi ne crée pas de doublon.
   // Les éléments acceptés sortent de la file ; les refusés y restent avec le motif dans errors.
-  async syncPendingData(token: string): Promise<{ synced: number; errors: string[] }> {
-    if (!state.pendingClients.length && !state.pendingVentes.length && !state.pendingPaiements.length) {
-      return { synced: 0, errors: [] };
-    }
-
-    const pendingClientIds = new Set(state.pendingClients.map((client) => client.id_local));
-    const clientIdsWithVentes = new Set(
-      state.pendingVentes
-        .map((vente) => vente.id_client_local)
-        .filter((id) => pendingClientIds.has(id))
-    );
-    const orphanClients = state.pendingClients.filter((client) => !clientIdsWithVentes.has(client.id_local));
-    if (orphanClients.length) {
-      const names = orphanClients.map((client) => `${client.nom} ${client.prenom}`.trim()).join(', ');
-      throw new Error(
-        `Synchronisation bloquee: chaque client hors ligne doit avoir au moins une vente. Client(s) concerne(s): ${names}.`
-      );
-    }
-
-    // Versement saisi avec l'ancienne version sur une vente inconnue : impossible à rattacher
-    const paiementsSansVente = state.pendingPaiements.filter((paiement) => !paiement.vente_uuid);
-
-    const payload: SyncPayload = {
-      clients: state.pendingClients.map((client) => ({
-        uuid: client.uuid as string,
-        nom: client.nom,
-        prenom: client.prenom,
-        telephone: client.telephone,
-        adresse: client.adresse,
-      })),
-      ventes: state.pendingVentes.map((vente) => ({
-        uuid: vente.uuid as string,
-        ...(vente.client_uuid ? { client_uuid: vente.client_uuid } : { id_client: vente.id_client }),
-        type_vente: vente.type_vente,
-        quantite: vente.quantite,
-        prix_unitaire: vente.prix_unitaire,
-        type_paiement: vente.type_paiement,
-        date_vente: vente.date_vente,
-        observation: vente.observation,
-      })),
-      paiements: state.pendingPaiements
-        .filter((paiement) => paiement.vente_uuid)
-        .map((paiement) => ({
-          uuid: paiement.uuid as string,
-          vente_uuid: paiement.vente_uuid as string,
-          montant: paiement.montant,
-          date: paiement.date,
-          observation: paiement.observation,
-        })),
-    };
-
-    const response = await mobileDataService.sync(token, payload);
-    const { acceptes } = response.resultats;
-    const uuidsAcceptes = new Set([...acceptes.clients, ...acceptes.ventes, ...acceptes.paiements]);
-
-    state.pendingClients = state.pendingClients.filter((p) => !p.uuid || !uuidsAcceptes.has(p.uuid));
-    state.pendingVentes = state.pendingVentes.filter((p) => !p.uuid || !uuidsAcceptes.has(p.uuid));
-    state.pendingPaiements = state.pendingPaiements.filter((p) => !p.uuid || !uuidsAcceptes.has(p.uuid));
-    for (const vente of state.ventes) {
-      if (vente.uuid && uuidsAcceptes.has(vente.uuid) && vente.statut === 'telephone') vente.statut = 'envoyee';
-    }
-    for (const paiement of state.paiements) {
-      if (paiement.uuid && uuidsAcceptes.has(paiement.uuid) && paiement.statut === 'telephone') paiement.statut = 'envoyee';
-    }
-    await persistBusinessData();
-    await persistPendingData();
-
-    // Remplace les copies envoyées par celles du serveur (un seul exemplaire de chaque vente)
-    try {
-      await rechargerDepuisServeur(token);
-    } catch (_error) {
-      // Les données locales restent correctes ; la prochaine mise à jour s'en chargera.
-    }
-
-    const errors = [
-      ...(response.resultats.erreurs || []),
-      ...paiementsSansVente.map(
-        (paiement) => `Versement de ${paiement.montant} F du ${paiement.date} : vente introuvable, a ressaisir.`
-      ),
-    ];
-
-    return { synced: uuidsAcceptes.size, errors };
+  // exclureClientsSansVente (envoi automatique) : un client sans vente reste sur le téléphone au lieu de tout bloquer.
+  syncPendingData(
+    token: string,
+    options: { exclureClientsSansVente?: boolean } = {}
+  ): Promise<{ synced: number; errors: string[] }> {
+    const envoi = fileEnvoi.then(() => envoyerFile(token, options));
+    fileEnvoi = envoi.catch(() => undefined);
+    return envoi;
   },
 
   getPendingCount(): number {

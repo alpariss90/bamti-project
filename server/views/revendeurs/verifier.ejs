@@ -1,10 +1,15 @@
 <%- include('../partials/header') %>
-<%# À vérifier (admin) : anomalies de retour et clôtures de secours (Étape 1 bis, F9) — controllers/suiviRevendeurController.js %>
+<%# À vérifier (admin) : anomalies de retour et clôtures de secours (Étape 1 bis, F9), anomalies de l'application
+    « BAMTI Usine » (Étape 2, F9) — controllers/suiviRevendeurController.js %>
 <%
   const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
   const dateFR = d => String(d).slice(0, 10).split('-').reverse().join('/');
   const dateHeure = d => d ? new Date(d).toLocaleString('fr-FR', { timeZone: 'Africa/Niamey', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
   const REMISE = { en_attente: 'En attente', recue: 'Reçue', refusee: 'Refusée', annulee: 'Annulée' };
+  const TYPE_OP = { enlevement: 'Retrait', retour: 'Retour', perte: 'Perte', ajustement: 'Inventaire' };
+  const ORIGINE = { vente: 'Vente', commande: 'Commande', reservation: 'Réservation', ticket: 'Ticket', carte_famille: 'Carte famille', carte_prepaye: 'Carte prépayée', revendeur: 'Revendeur' };
+  const STATUT_BON = { ouvert: 'Ouvert', partiel: 'Retrait partiel', solde: 'Soldé', annule: 'Annulé', cloture: 'Clôturé' };
+  const auteur = u => u ? (u.nom || u.login) : '-';
   const formulaire = action => `<form action="${action}" method="POST" class="d-flex gap-1">
       <input type="text" name="commentaire" class="form-control form-control-sm" placeholder="Ce que vous avez constaté" required maxlength="500">
       <button class="btn btn-sm btn-success text-nowrap" type="submit">Marquer vérifiée</button></form>`;
@@ -14,7 +19,7 @@
   <% if (message) { %><div class="alert alert-<%= message.type %> mt-0" role="alert"><%= message.text %></div><% } %>
 
   <div class="card shadow-sm mt-0">
-    <div class="card-header text-white" style="background:#1e3a5f;"><h4 class="mb-0"><i class="bi bi-search me-1"></i> À vérifier — revendeurs</h4></div>
+    <div class="card-header text-white" style="background:#1e3a5f;"><h4 class="mb-0"><i class="bi bi-search me-1"></i> À vérifier</h4></div>
     <div class="card-body">
 
       <h5>Anomalies de retour <span class="badge bg-warning text-dark"><%= anomalies.length %></span></h5>
@@ -60,15 +65,56 @@
         </table>
       <% } else { %><p class="text-muted">Aucune clôture de secours à vérifier.</p><% } %>
 
-      <% if (anomaliesVues.length || secoursVus.length) { %>
+      <h5 class="mt-4">Opérations de l'application à vérifier <span class="badge bg-warning text-dark" id="nbOperations"><%= operations.length %></span></h5>
+      <p class="small text-muted">Opérations de « BAMTI Usine » acceptées malgré un problème : bon déjà soldé, annulé ou clôturé,
+        retrait de plus que le reste (souvent le même bon servi par deux téléphones sans réseau), ou opération reçue plus de
+        24 h après le scan. Le stock en tient déjà compte (les sachets sont partis) : « Marquer vérifiée » ne corrige rien.
+        Pour corriger, utilisez l'inventaire ou un retour sur le bon. Non vérifiée après 48 h : <span class="badge bg-danger">En retard</span>.</p>
+      <% if (operations.length) { %>
+        <table class="table table-sm table-bordered align-middle" id="tableOperations">
+          <thead class="table-light"><tr><th>Opération</th><th>Par</th><th>Scan / reçue</th><th>Bon</th><th>Raison</th><th style="width:30%">Vérification</th></tr></thead>
+          <tbody>
+            <% operations.forEach(o => { const b = o.bon; const autres = b ? (retraits[o.id_bon] || []).filter(r => r.id !== o.id) : []; %>
+              <tr data-operation="<%= o.id %>">
+                <td class="text-nowrap">
+                  <strong><%= TYPE_OP[o.type] || o.type %> de <%= fmt(Math.abs(o.quantite)) %></strong>
+                  <% if (enRetard[o.id]) { %><br><span class="badge bg-danger" data-retard="1">En retard</span><% } %>
+                </td>
+                <td><%= auteur(o.auteur) %></td>
+                <td class="text-nowrap small">Scan : <%= dateHeure(o.date_operation) %><br>Reçue : <%= dateHeure(o.createdAt) %></td>
+                <td class="small">
+                  <% if (b) { %>
+                    <span class="fw-semibold text-nowrap"><%= formaterCode(b.code) %></span><br>
+                    <%= ORIGINE[b.origine_type] || b.origine_type %> n° <%= b.origine_id %><%= b.beneficiaire ? ` · ${b.beneficiaire}` : '' %><br>
+                    Dû <%= fmt(b.quantite_due) %> · retiré <%= fmt(b.quantite_enlevee) %> · <%= STATUT_BON[b.statut] || b.statut %>
+                    <% if (autres.length) { %>
+                      <div class="text-muted mt-1">Autres retraits :
+                        <%= autres.map(r => `${fmt(Math.abs(r.quantite))} par ${auteur(r.auteur)} le ${dateHeure(r.date_operation)}`).join(' ; ') %></div>
+                    <% } %>
+                  <% } else { %>—<% } %>
+                </td>
+                <td class="small"><%= o.motif || '' %></td>
+                <td><%- formulaire(`/revendeurs/verifier/operation/${o.id}`) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      <% } else { %><p class="text-muted">Aucune opération de l'application à vérifier.</p><% } %>
+
+      <% if (anomaliesVues.length || secoursVus.length || operationsVues.length) { %>
         <details class="mt-4">
           <summary class="fw-semibold">Historique des vérifications (20 dernières de chaque sorte)</summary>
           <table class="table table-sm mt-2" id="historiqueVerifications">
-            <thead class="table-light"><tr><th>Sorte</th><th>Date</th><th>Revendeur</th><th>Vérifiée par</th><th>Le</th><th>Commentaire</th></tr></thead>
+            <thead class="table-light"><tr><th>Sorte</th><th>Date</th><th>Revendeur / auteur</th><th>Vérifiée par</th><th>Le</th><th>Commentaire</th></tr></thead>
             <tbody>
               <% anomaliesVues.forEach(a => { %>
                 <tr><td>Anomalie (+<%= fmt(a.surplus) %>)</td><td><%= dateFR(a.journee.date_journee) %></td><td><%= a.journee.revendeur ? a.journee.revendeur.nom : '?' %></td>
                   <td><%= noms[a.anomalie_verifiee_par] || '-' %></td><td><%= dateHeure(a.anomalie_verifiee_le) %></td><td><%= a.anomalie_commentaire %></td></tr>
+              <% }) %>
+              <% operationsVues.forEach(o => { %>
+                <tr><td>Application : <%= (TYPE_OP[o.type] || o.type).toLowerCase() %> de <%= fmt(Math.abs(o.quantite)) %><%= o.bon ? ` (bon ${formaterCode(o.bon.code)})` : '' %></td>
+                  <td><%= dateHeure(o.date_operation) %></td><td><%= auteur(o.auteur) %></td>
+                  <td><%= noms[o.anomalie_verifiee_par] || '-' %></td><td><%= dateHeure(o.anomalie_verifiee_le) %></td><td><%= o.anomalie_commentaire %></td></tr>
               <% }) %>
               <% secoursVus.forEach(j => { %>
                 <tr><td>Clôture de secours</td><td><%= dateFR(j.date_journee) %></td><td><%= j.revendeur ? j.revendeur.nom : '?' %></td>

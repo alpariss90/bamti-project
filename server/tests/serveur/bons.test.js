@@ -74,9 +74,11 @@ describe('contenu', () => {
     expect(res.text).toContain(`Réservation n° ${resa.id}`);
   });
 
-  test('lien vers l\'écran Retrait pour chaque bon', async () => {
+  test('lien vers l\'écran Retrait pour chaque bon : pour l\'usine seulement (le gestionnaire suit sans lien)', async () => {
     const b = await bonVente(ali, 100);
-    expect((await page()).text).toContain(`/retrait/index?code=${b.code}`);
+    const usine = await connecterWeb('usine');
+    expect((await usine.agent.get('/bons/index')).text).toContain(`/retrait/index?code=${b.code}`);
+    expect((await page()).text).not.toContain(`/retrait/index?code=${b.code}`);
   });
 });
 
@@ -161,12 +163,12 @@ describe('filtres', () => {
 });
 
 describe('droits et accès', () => {
-  test.each(['admin', 'gestionnaire', 'magasinier'])('%s ouvre la page', async (profil) => {
+  test.each(['admin', 'gestionnaire', 'usine'])('%s ouvre la page', async (profil) => {
     const u = await connecterWeb(profil);
     expect((await u.agent.get('/bons/index')).status).toBe(200);
   });
 
-  test.each(['caissier', 'visualisation'])('%s est refusé', async (profil) => {
+  test.each(['caissier', 'visualisation', 'magasinier'])('%s est refusé', async (profil) => {
     const u = await connecterWeb(profil);
     expect((await u.agent.get('/bons/index')).status).toBe(302);
   });

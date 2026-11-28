@@ -208,17 +208,19 @@
         <tr id="vente-<%= vente.id %>" data-recu="<%= JSON.stringify({ id: vente.id, client: vente.Client ? vente.Client.nom + ' ' + (vente.Client.prenom || '') : '-', type_vente: vente.type_vente, type_paiement: vente.type_paiement, quantite: vente.quantite, prix_unitaire: vente.prix_unitaire, montantTotal: vente.montantTotal, montantPayes: vente.montantPayes, reste: vente.reste, date_vente: vente.date_vente, heure_vente: vente.createdAt ? new Date(vente.createdAt).toLocaleTimeString('fr-FR', { timeZone: 'Africa/Niamey', hour: '2-digit', minute: '2-digit' }) : '', bon: vente.bon }) %>">
         <% if (peut('ventes.annuler')) { %>
         <th scope="row">
+          <% if (vente.type_vente !== 'carte') { %>
           <button class="btn btn-danger btn-sm"
             data-id="<%= vente.id %>"
             data-client="<%= vente.Client ? vente.Client.nom + ' ' + (vente.Client.prenom || '') : '' %>"
             onclick="ouvrirModalAnnulation(this)">
             <i class="bi bi-x-circle me-1"></i>Annuler
           </button>
+          <% } %>
         </th>
         <% } %>
           <th scope="row"><%= index + 1 %></th>
           <td><%= vente.Client ? vente.Client.nom + ' ' + (vente.Client.prenom || '') : '-' %></td>
-          <td><%= vente.type_vente %></td>
+          <td><% if (vente.type_vente === 'carte') { %><span class="badge bg-primary" data-chargement-carte="1">Chargement carte</span><% } else { %><%= vente.type_vente %><% } %></td>
           <td><%= vente.livreur || '-' %></td>
           <td><%= vente.quantite %></td>
           <td><%= new Intl.NumberFormat('fr-FR').format(vente.prix_unitaire.toFixed(2)) %> FCFA</td>

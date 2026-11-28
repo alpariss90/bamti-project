@@ -165,7 +165,7 @@ describe('annulation par l\'admin', () => {
 });
 
 describe('droits et accès', () => {
-  test.each(['admin', 'gestionnaire'])('%s ouvre la page', async (profil) => {
+  test.each(['admin', 'gestionnaire', 'usine'])('%s ouvre la page', async (profil) => {
     const u = await connecterWeb(profil);
     expect((await u.agent.get('/pertes/index')).status).toBe(200);
   });

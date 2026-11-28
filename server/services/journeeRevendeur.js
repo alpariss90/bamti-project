@@ -1,11 +1,11 @@
 // La journée du revendeur (Étape 1 bis, PROMPT_00.md § 5.10) : règles métier.
 //
-//   1. Demande du matin (revendeur, application ; en secours gestionnaire / magasinier sur le web)
+//   1. Demande du matin (revendeur, application ; en secours gestionnaire / usine sur le web)
 //   2. Validation (admin, gestionnaire) : quantité + bonus saisi à la main → un bon d'enlèvement du total
-//   3. Chargement au magasin (magasinier, gestionnaire) : le bon est retiré EN TOTALITÉ, le stock sort
+//   3. Chargement au magasin (usine) : le bon est retiré EN TOTALITÉ, le stock sort
 //   4. Ventes : seulement si chargé, journée ouverte, et dans la limite du chargé (hors bonus)
 //   5. Clôture (revendeur, application, avec remise d'argent) — fonctionnalités 4 et 5
-//   6. Retour du soir (magasinier, gestionnaire) : ramené + bonus ramené → dette en sachets, anomalie,
+//   6. Retour du soir (usine) : ramené + bonus ramené → dette en sachets, anomalie,
 //      sachets remis en stock, bon « clôturé »
 //
 // Avant la bascule (config/stock.js, bonsActifs: false) : aucun bon, le stock ne bouge pas ; tout le reste fonctionne.
@@ -175,7 +175,7 @@ async function valider({ id_chargement, quantite, bonus = 0, id_user }, transact
   });
 }
 
-// Correction avant chargement (ex. le magasinier n'a que 938 sachets : 900 + 38). Le bon suit.
+// Correction avant chargement (ex. l’usine n'a que 938 sachets : 900 + 38). Le bon suit.
 async function modifier({ id_chargement, quantite, bonus = 0, id_user }, transaction) {
   if (!entierPositif(quantite)) throw new ErreurJournee('La quantité à charger doit être un nombre entier positif.');
   if (!entierPositifOuNul(bonus)) throw new ErreurJournee('Le bonus doit être un nombre entier positif ou nul.');
@@ -211,10 +211,10 @@ async function annuler({ id_chargement, id_user, motif }, transaction) {
 }
 
 // =======================
-// Chargement (magasinier, gestionnaire)
+// Chargement (usine)
 // =======================
 
-// Le bon est retiré en totalité (le magasinier ne modifie pas la quantité). Désigné par le chargement ou le code du bon.
+// Le bon est retiré en totalité (l’usine ne modifie pas la quantité). Désigné par le chargement ou le code du bon.
 async function charger({ id_chargement, code, id_user }, transaction) {
   return avecTransaction(transaction, async t => {
     let idChargement = id_chargement;
@@ -282,7 +282,7 @@ async function verifierVente({ id_revendeur, date, quantite }, transaction) {
 }
 
 // =======================
-// Retour du soir (magasinier, gestionnaire)
+// Retour du soir (usine)
 // =======================
 
 // Seulement après la clôture. ramene / bonus_ramene saisis à la main ; bonus : « correct » ou manque saisi.

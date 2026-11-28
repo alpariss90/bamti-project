@@ -52,6 +52,7 @@
       <option value="tous" <%= type_vente === 'tous' ? 'selected' : '' %>>Tous les types</option>
       <option value="livrer" <%= type_vente === 'livrer' ? 'selected' : '' %>>Livrée</option>
       <option value="usine" <%= type_vente === 'usine' ? 'selected' : '' %>>Usine</option>
+      <option value="carte" <%= type_vente === 'carte' ? 'selected' : '' %>>Chargement carte</option>
     </select>
     <div class="invalid-feedback">Veuillez choisir le type de vente.</div>
   </div>
@@ -119,7 +120,7 @@
                 <td><%= vente.heure_vente %></td>
                 <td><%= vente.client ? vente.client.nom + ' ' + (vente.client.prenom || '') : '-' %></td>
                 <td><%= vente.caissier %></td>
-                <td><%= vente.type_vente %></td>
+                <td><% if (vente.type_vente === 'carte') { %><span class="badge bg-primary" data-chargement-carte="1">Chargement carte</span><% } else { %><%= vente.type_vente %><% } %></td>
                 <td><%= vente.quantite %></td>
                 <td><%= vente.montantTotal.toFixed(2) %> F</td>
                 <td><%= vente.montantPayes.toFixed(2) %> F</td>

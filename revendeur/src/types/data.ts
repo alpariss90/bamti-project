@@ -167,3 +167,43 @@ export interface RecetteResponse {
   ventes: RecetteVente[];
   totaux: RecetteTotaux;
 }
+
+// ── Journée du revendeur (Étape 1 bis) : réponse de GET /api/mobile/journee ──
+export type StatutJournee = 'ouverte' | 'cloturee' | 'controlee';
+export type StatutChargement = 'demandee' | 'validee' | 'chargee' | 'annulee';
+export type StatutRemise = 'en_attente' | 'recue' | 'refusee' | 'annulee';
+
+export interface EtatJournee {
+  date: string;
+  journee: { statut: StatutJournee; cloture_par: 'revendeur' | 'gestionnaire' | null; date_cloture: string | null };
+  chargement: {
+    statut: StatutChargement;
+    quantite_demandee: number;
+    quantite: number | null;
+    bonus: number;
+    motif_annulation: string | null;
+  } | null;
+  bon: { code: string; code_affiche: string; qr_svg: string } | null;
+  charge: number;
+  vendu: number;
+  reste_a_vendre: number;
+  ventes_ouvertes: boolean;
+  encaisse: number;
+  journee_a_cloturer: { date: string } | null;
+  remise: {
+    statut: StatutRemise;
+    destinataire: { id: number; nom: string } | null;
+    montant_attendu: number;
+    montant_remis: number;
+    commentaire_ecart: string | null;
+    motif_refus: string | null;
+  } | null;
+  argent_chez_moi: boolean;
+  destinataires: { id: number; nom: string; profil: string }[];
+}
+
+export interface EtatJourneeResponse {
+  success: boolean;
+  data: EtatJournee;
+  message?: string;
+}

@@ -6,12 +6,41 @@
 
   <% const fmt = (n) => new Intl.NumberFormat('fr-FR').format(n); %>
   <% const fmtDate = (d) => new Date(d).toLocaleDateString('fr-FR'); %>
+<%
+  // Étape 3 F3 (après la bascule) : une commande se met sur une feuille si elle a un bon avec un reste et n'est pas
+  // déjà sur une feuille non rentrée
+  const STATUT_FEUILLE = { preparee: 'pas encore partie', partie: 'partie', rentree: 'rentrée', annulee: 'annulée' };
+  const etatCommande = c => {
+    const l = livraisons[c.id];
+    if (!bonsActifs) return { cochable: true };
+    if (!l) return { cochable: false, raison: 'Sans bon d’enlèvement' };
+    if (l.tourneeActive) return { cochable: false, raison: `Sur la feuille n° ${formaterCode(l.tourneeActive.code)} (${STATUT_FEUILLE[l.tourneeActive.statut]})`, l };
+    if (c.statut !== 'en attente' || l.reste <= 0) return { cochable: false, raison: c.statut === 'annulée' ? 'Annulée' : 'Plus rien à livrer', l };
+    return { cochable: true, l };
+  };
+%>
+  <% if (bonsActifs) { %>
+  <!-- ── Feuille de tournée (Étape 3) : cocher des commandes du jour et/ou en retard, puis imprimer ── -->
+  <div class="card shadow-sm mt-3 border-primary">
+    <div class="card-body d-flex flex-wrap gap-2 align-items-center justify-content-between">
+      <span><i class="bi bi-truck me-1"></i>Cochez les commandes (du jour et/ou en retard) que le livreur emporte, puis imprimez la feuille : son QR sert au chargement et au retour à l'usine.</span>
+      <button id="btnFeuilleTournee" class="btn btn-primary" disabled onclick="demanderInfosPuisImprimer(creerFeuilleTournee)">
+        <i class="bi bi-printer me-1"></i>Imprimer la feuille de tournée <span class="badge bg-light text-primary ms-1" id="nbCoches">0</span>
+      </button>
+    </div>
+  </div>
+  <form id="formTournee" method="POST" action="/commandes/tournee" class="d-none">
+    <input type="hidden" name="livreur" id="tourneeLivreur">
+    <input type="hidden" name="immatriculation" id="tourneeImmatriculation">
+    <div id="tourneeIds"></div>
+  </form>
+  <% } %>
 
   <!-- ── Commandes du jour ────────────────────────────────────────────────── -->
   <div class="card shadow-sm mt-3">
     <div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center">
       <span><i class="ri-calendar-check-line me-2"></i><strong>Commandes du jour — <%= fmtDate(aujourdhui) %></strong></span>
-      <div class="d-flex gap-2">
+      <div class="d-flex gap-2 <%= bonsActifs ? 'd-none' : '' %>">
         <button id="btnImprimerSelectionJour" class="btn btn-sm btn-light" disabled onclick="demanderInfosPuisImprimer(imprimerSelectionJour)">
           <i class="bi bi-printer me-1"></i>Imprimer sélection
         </button>
@@ -39,13 +68,14 @@
               </tr>
             </thead>
             <tbody>
-              <% duJour.forEach((c, i) => { %>
-                <tr data-qte="<%= c.quantite %>" data-total="<%= c.quantite * c.prix_unitaire %>">
-                  <td><input type="checkbox" class="commande-checkbox-jour" onchange="updateSelectionButtonJour()"></td>
+              <% duJour.forEach((c, i) => { const e = etatCommande(c); %>
+                <tr data-qte="<%= c.quantite %>" data-total="<%= c.quantite * c.prix_unitaire %>" data-commande="<%= c.id %>">
+                  <td><input type="checkbox" class="commande-checkbox-jour" value="<%= c.id %>" <%= e.cochable ? '' : 'disabled' %> onchange="updateSelectionButtonJour()"></td>
                   <td><%= i+1 %></td>
                   <td class="fw-semibold"><%= c.Client ? c.Client.nom + ' ' + c.Client.prenom : '-' %></td>
                   <td><%= c.telephone || '-' %></td>
-                  <td><%= c.quantite %></td>
+                  <td><%= e.l && e.l.reste < c.quantite ? `${e.l.reste} (sur ${c.quantite})` : c.quantite %>
+                    <% if (e.raison) { %><div class="small text-muted" data-raison="1"><%= e.raison %></div><% } %></td>
                   <td><%= fmt(c.prix_unitaire) %></td>
                   <td class="fw-semibold"><%= fmt(c.quantite * c.prix_unitaire) %></td>
                   <td>
@@ -78,7 +108,7 @@
   <div class="card shadow-sm mt-4">
     <div class="card-header bg-danger text-white d-flex justify-content-between align-items-center">
       <span><i class="bi bi-exclamation-triangle me-2"></i><strong>Commandes en retard (non livrées)</strong></span>
-      <div class="d-flex gap-2">
+      <div class="d-flex gap-2 <%= bonsActifs ? 'd-none' : '' %>">
         <button id="btnImprimerSelectionRetard" class="btn btn-sm btn-light" disabled onclick="demanderInfosPuisImprimer(imprimerSelectionRetard)">
           <i class="bi bi-printer me-1"></i>Imprimer sélection
         </button>
@@ -110,12 +140,14 @@
               <% enRetard.forEach((c, i) => {
                    const diff = Math.floor((new Date(aujourdhui) - new Date(c.date_commande)) / 86400000);
               %>
-                <tr class="table-danger bg-opacity-10">
-                  <td><input type="checkbox" class="commande-checkbox-retard" onchange="updateSelectionButtonRetard()"></td>
+                <% const e = etatCommande(c); %>
+                <tr class="table-danger bg-opacity-10" data-commande="<%= c.id %>">
+                  <td><input type="checkbox" class="commande-checkbox-retard" value="<%= c.id %>" <%= e.cochable ? '' : 'disabled' %> onchange="updateSelectionButtonRetard()"></td>
                   <td><%= i+1 %></td>
                   <td class="fw-semibold"><%= c.Client ? c.Client.nom + ' ' + c.Client.prenom : '-' %></td>
                   <td><%= c.telephone || '-' %></td>
-                  <td><%= c.quantite %></td>
+                  <td><%= e.l && e.l.reste < c.quantite ? `${e.l.reste} (sur ${c.quantite})` : c.quantite %>
+                    <% if (e.raison) { %><div class="small text-muted" data-raison="1"><%= e.raison %></div><% } %></td>
                   <td><%= fmt(c.prix_unitaire) %></td>
                   <td class="fw-semibold"><%= fmt(c.quantite * c.prix_unitaire) %></td>
                   <td><%= fmtDate(c.date_commande) %></td>
@@ -129,6 +161,53 @@
     </div>
   </div>
 </div>
+
+<% if (bonsActifs) { %>
+<!-- ── Feuilles de tournée d'aujourd'hui (et celles d'avant pas encore rentrées) ── -->
+<div class="container-fluid">
+  <div class="card shadow-sm mt-4 mb-4" id="feuillesDuJour">
+    <div class="card-header bg-primary text-white"><i class="bi bi-truck me-2"></i><strong>Feuilles de tournée d'aujourd'hui</strong></div>
+    <div class="card-body">
+      <% if (!feuilles.length) { %>
+        <p class="text-muted mb-0">Aucune feuille imprimée aujourd'hui.</p>
+      <% } else { %>
+        <table class="table table-sm table-bordered align-middle mb-0">
+          <thead class="table-light"><tr><th>N° de feuille</th><th>Date</th><th>Chauffeur</th><th>Véhicule</th><th class="text-end">Commandes</th><th class="text-end">Sachets</th><th>Statut</th><th>Actions</th></tr></thead>
+          <tbody>
+            <% feuilles.forEach(f => { const t = f.tournee; %>
+              <tr data-feuille="<%= t.code %>">
+                <td class="fw-semibold text-nowrap"><%= formaterCode(t.code) %></td>
+                <td><%= String(t.date_tournee).split('-').reverse().join('/') %></td>
+                <td><%= t.livreur %></td>
+                <td><%= t.immatriculation || '-' %></td>
+                <td class="text-end"><%= f.nb %></td>
+                <td class="text-end"><%= fmt(f.total) %></td>
+                <td>
+                  <% if (t.statut === 'preparee') { %><span class="badge bg-secondary">Pas encore partie</span>
+                  <% } else if (t.statut === 'partie') { %><span class="badge bg-warning text-dark">Partie</span>
+                  <% } else if (t.statut === 'rentree') { %><span class="badge bg-success">Rentrée</span>
+                  <% } else { %><span class="badge bg-danger" title="<%= t.motif_annulation || '' %>">Annulée</span><% } %>
+                </td>
+                <td class="text-nowrap">
+                  <% if (t.statut !== 'annulee') { %>
+                    <a class="btn btn-sm btn-outline-primary" href="/commandes/tournee/<%= t.id %>/feuille"><i class="bi bi-printer"></i> Réimprimer</a>
+                  <% } %>
+                  <% if (t.statut === 'preparee' && peut('commandes.gerer')) { %>
+                    <form method="POST" action="/commandes/tournee/<%= t.id %>/annuler" class="d-inline-flex gap-1 ms-1" data-annuler="<%= t.code %>">
+                      <input type="text" name="motif" class="form-control form-control-sm" placeholder="Motif de l'annulation" required maxlength="255">
+                      <button class="btn btn-sm btn-outline-danger text-nowrap" type="submit">Annuler</button>
+                    </form>
+                  <% } %>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      <% } %>
+    </div>
+  </div>
+</div>
+<% } %>
 
 <!-- Modal : infos chauffeur / véhicule avant impression -->
 <div class="modal fade" id="modalInfosImpression" tabindex="-1" aria-labelledby="modalInfosImpressionLabel" aria-hidden="true">
@@ -271,7 +350,7 @@ function imprimerTableau(tableId, titre, chauffeur, immatriculation) {
 }
 
 function toggleAllJour(master) {
-  document.querySelectorAll('.commande-checkbox-jour').forEach(cb => { cb.checked = master.checked; });
+  document.querySelectorAll('.commande-checkbox-jour:not(:disabled)').forEach(cb => { cb.checked = master.checked; });
   updateSelectionButtonJour();
 }
 
@@ -281,6 +360,7 @@ function updateSelectionButtonJour() {
 
   const btn = document.getElementById('btnImprimerSelectionJour');
   if (btn) btn.disabled = checkedCount === 0;
+  majBoutonFeuille();
 
   const master = document.getElementById('checkAllJour');
   if (master) master.checked = checkboxes.length > 0 && checkedCount === checkboxes.length;
@@ -297,7 +377,7 @@ function imprimerSelectionJour(chauffeur, immatriculation) {
 }
 
 function toggleAllRetard(master) {
-  document.querySelectorAll('.commande-checkbox-retard').forEach(cb => { cb.checked = master.checked; });
+  document.querySelectorAll('.commande-checkbox-retard:not(:disabled)').forEach(cb => { cb.checked = master.checked; });
   updateSelectionButtonRetard();
 }
 
@@ -307,9 +387,41 @@ function updateSelectionButtonRetard() {
 
   const btn = document.getElementById('btnImprimerSelectionRetard');
   if (btn) btn.disabled = checkedCount === 0;
+  majBoutonFeuille();
 
   const master = document.getElementById('checkAllRetard');
   if (master) master.checked = checkboxes.length > 0 && checkedCount === checkboxes.length;
+}
+
+// Étape 3 : commandes cochées dans les deux tableaux → une seule feuille de tournée (créée sur le serveur)
+function commandesCochees() {
+  return Array.from(document.querySelectorAll('.commande-checkbox-jour:checked, .commande-checkbox-retard:checked'))
+    .map(cb => cb.value);
+}
+
+function majBoutonFeuille() {
+  const btn = document.getElementById('btnFeuilleTournee');
+  if (!btn) return;
+  const n = commandesCochees().length;
+  btn.disabled = n === 0;
+  document.getElementById('nbCoches').textContent = n;
+}
+
+function creerFeuilleTournee(chauffeur, immatriculation) {
+  const ids = commandesCochees();
+  if (!ids.length) return;
+  document.getElementById('tourneeLivreur').value = chauffeur;
+  document.getElementById('tourneeImmatriculation').value = immatriculation;
+  const zone = document.getElementById('tourneeIds');
+  zone.innerHTML = '';
+  ids.forEach(id => {
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = 'ids';
+    input.value = id;
+    zone.appendChild(input);
+  });
+  document.getElementById('formTournee').submit();
 }
 
 function imprimerSelectionRetard(chauffeur, immatriculation) {

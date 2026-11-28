@@ -12,7 +12,7 @@ const HIER = ajouterJours(aujourdhui(), -1);
 
 let admin;
 let gestionnaire;
-let magasinier;
+let usine;
 let revendeur;
 let fiche;
 let clientTel;
@@ -22,7 +22,7 @@ beforeEach(async () => {
   STOCK.bonsActifs = true;
   admin = await connecterWeb('admin');
   gestionnaire = await connecterWeb('gestionnaire');
-  magasinier = await connecterWeb('magasinier');
+  usine = await connecterWeb('usine');
   revendeur = await creerUtilisateur('revendeur', { nom: 'Ali Moussa' });
   fiche = await Revendeur.create({ nom: 'Moussa', prenom: 'Ali', id_user: revendeur.id, gain_par_sachet: 5 });
   clientTel = await ClientTmp.create({ id: 10001, nom: 'Client', prenom: 'Téléphone' });
@@ -37,7 +37,7 @@ afterAll(fermer);
 async function journeeComplete({ vendu = 500, encaisse = 0, ramene = 500, bonusRamene = 20, secours = false } = {}) {
   const { chargement } = await jr.demander({ id_revendeur: revendeur.id, quantite: 1000 });
   await jr.valider({ id_chargement: chargement.id, quantite: 1000, bonus: 40, id_user: gestionnaire.user.id });
-  await jr.charger({ id_chargement: chargement.id, id_user: magasinier.user.id });
+  await jr.charger({ id_chargement: chargement.id, id_user: usine.user.id });
   const v = await VenteTmp.create({ type_vente: 'livrer', quantite: vendu, type_paiement: 'echellonner', montant: vendu * 350, prix_unitaire: 350, date_vente: aujourdhui(), id_client: clientTel.id, user: revendeur.id });
   if (encaisse) await PaiementTmp.create({ id_vente: v.id, montant: encaisse, date: aujourdhui() });
   await jr.cloturer({
@@ -50,7 +50,7 @@ async function journeeComplete({ vendu = 500, encaisse = 0, ramene = 500, bonusR
   });
   const journee = await JourneeRevendeur.findOne({ where: { date_journee: aujourdhui() } });
   if (ramene !== null) {
-    await jr.enregistrerRetour({ id_journee: journee.id, ramene, bonus_ramene: bonusRamene, bonus_correct: true, id_user: magasinier.user.id });
+    await jr.enregistrerRetour({ id_journee: journee.id, ramene, bonus_ramene: bonusRamene, bonus_correct: true, id_user: usine.user.id });
   }
   return journee.reload();
 }
@@ -58,7 +58,7 @@ async function journeeComplete({ vendu = 500, encaisse = 0, ramene = 500, bonusR
 // Retour d'hier avec une dette (créé directement)
 async function detteHier(dette) {
   const j = await JourneeRevendeur.create({ id_user: revendeur.id, date_journee: HIER, statut: 'controlee', cloture_par: 'revendeur' });
-  return RetourRevendeur.create({ id_journee: j.id, charge: 300, bonus_charge: 12, vendu: 200, ramene: 100 - dette, bonus_ramene: 4, bonus_correct: true, manque_sachets: dette, dette, id_user: magasinier.user.id });
+  return RetourRevendeur.create({ id_journee: j.id, charge: 300, bonus_charge: 12, vendu: 200, ramene: 100 - dette, bonus_ramene: 4, bonus_correct: true, manque_sachets: dette, dette, id_user: usine.user.id });
 }
 
 describe('suivi des revendeurs', () => {
@@ -79,9 +79,9 @@ describe('suivi des revendeurs', () => {
     expect((await gestionnaire.agent.get('/revendeurs/sync')).text).toMatch(/Secours : gestionnaire/);
   });
 
-  test('accès : admin et gestionnaire ; pas le magasinier', async () => {
+  test('accès : admin et gestionnaire ; pas l’usine', async () => {
     expect((await gestionnaire.agent.get('/revendeurs/sync')).status).toBe(200);
-    expect((await magasinier.agent.get('/revendeurs/sync')).status).toBe(302);
+    expect((await usine.agent.get('/revendeurs/sync')).status).toBe(302);
   });
 });
 
@@ -138,8 +138,8 @@ describe('dettes', () => {
     expect(html).toContain('remboursement des dettes n\'est pas encore géré');
   });
 
-  test('le magasinier n\'a pas accès aux dettes', async () => {
-    expect((await magasinier.agent.get('/revendeurs/dettes')).status).toBe(302);
+  test('le usine n\'a pas accès aux dettes', async () => {
+    expect((await usine.agent.get('/revendeurs/dettes')).status).toBe(302);
   });
 });
 

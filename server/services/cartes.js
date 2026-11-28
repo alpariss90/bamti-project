@@ -104,7 +104,8 @@ async function cartesAImprimer({ type, ids, idUser, transaction }) {
 }
 
 // Carte perdue ou abîmée : l'ancienne est désactivée, une nouvelle (nouveau numéro) la remplace
-// et reprend son solde.
+// et reprend son solde (Étape 4 : par un transfert écrit dans le relevé des deux cartes, services/carteComptes.js).
+// Une carte famille n'a pas de solde : les compteurs du membre comptent sur toutes ses cartes.
 async function remplacerCarte({ type, id, motif, idUser, transaction }) {
   const raison = String(motif || '').trim();
   if (!raison) throw new ErreurCarte('Indiquez pourquoi la carte est remplacée (perdue, abîmée…).');
@@ -113,11 +114,12 @@ async function remplacerCarte({ type, id, motif, idUser, transaction }) {
   if (!ancienne) throw new ErreurCarte('Cette personne n’a pas encore de carte : utilisez « Générer / imprimer la carte ».');
 
   const nouvelle = await creerCarte(type, titulaire, idUser, transaction);
-  await nouvelle.update({ solde_sachets: ancienne.solde_sachets }, { transaction });
+  await require('./carteComptes').transfererSolde({ ancienne, nouvelle, id_user: idUser }, transaction);
+  await ancienne.reload({ transaction });
+  await nouvelle.reload({ transaction });
   await ancienne.update({
     actif: false,
     remplacee_par: nouvelle.id,
-    solde_sachets: 0,
     motif_desactivation: raison.slice(0, 255),
     date_desactivation: new Date(),
   }, { transaction });

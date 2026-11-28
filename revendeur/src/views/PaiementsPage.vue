@@ -124,11 +124,13 @@
             />
           </ion-item>
           <ion-item>
+            <!-- Un versement est toujours encaissé aujourd'hui (il compte dans la remise d'argent du jour) -->
             <ion-input
-              v-model="paiementForm.date"
+              :value="paiementForm.date"
               type="date"
-              label="Date"
+              label="Date (aujourd'hui)"
               label-placement="stacked"
+              readonly
             />
           </ion-item>
           <ion-item>
@@ -178,6 +180,7 @@ import {
 import { computed, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { dataStore } from '@/stores/dataStore';
+import { dateDuJour, journeeStore } from '@/stores/journeeStore';
 
 const route = useRoute();
 
@@ -204,7 +207,7 @@ const paiementForm = ref({ montant: 0, date: new Date().toISOString().split('T')
 function openPaiementModal(): void {
   paiementForm.value = {
     montant: remainingAmount.value,
-    date: new Date().toISOString().split('T')[0],
+    date: dateDuJour(),
     observation: '',
   };
   isPaiementOpen.value = true;
@@ -217,6 +220,12 @@ function closePaiementModal(): void {
 async function savePaiement(): Promise<void> {
   if (!canAddPaiement.value) {
     window.alert('Cette vente est deja soldee.');
+    return;
+  }
+  // Journée du revendeur clôturée : plus aucun encaissement aujourd'hui
+  const permis = journeeStore.versementPermis();
+  if (!permis.permis) {
+    window.alert(permis.motif || 'Encaissement impossible.');
     return;
   }
   try {

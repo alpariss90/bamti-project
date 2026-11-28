@@ -22,6 +22,7 @@
         Sachets perdus ou abîmés (percés, mal soudés, casse…). Ils sortent du stock physique.
         La date enregistrée est celle de la saisie : pour une perte constatée plus tôt, indiquez-le dans la précision.
       </p>
+      <% if (typeof peut === 'function' && peut('stock.perte')) { %>
       <form action="/pertes/create" method="POST" class="row g-2 align-items-end" onsubmit="this.querySelector('button').disabled = true;">
         <input type="hidden" name="uuid" value="<%= uuidPerte %>">
         <div class="col-md-2">
@@ -43,6 +44,9 @@
           <button type="submit" class="btn btn-danger w-100"><i class="bi bi-check2-circle"></i> Enregistrer</button>
         </div>
       </form>
+      <% } else { %>
+      <p class="text-muted small mb-0" id="consultationSeule">Consultation : les pertes sont saisies par l'usine.</p>
+      <% } %>
     </div>
   </div>
 
@@ -122,7 +126,9 @@
 
 <script>
   // « Autre » : précision obligatoire
-  document.getElementById('categorie').addEventListener('change', function () {
+  // Formulaire absent en consultation seule (admin)
+  const champCategorie = document.getElementById('categorie');
+  if (champCategorie) champCategorie.addEventListener('change', function () {
     const autre = this.value === 'Autre';
     document.getElementById('detail').required = autre;
     document.getElementById('detailObligatoire').classList.toggle('d-none', !autre);

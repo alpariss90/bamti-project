@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiche Caisse BAMTI</title>
+<!-- Fiche d'une page à imprimer (A4) et à afficher à la caisse — Étape 3, fonctionnalité 9.
+     Ouvrir dans un navigateur, puis Imprimer (Ctrl+P), format A4. -->
+<style>
+  :root {
+    --bleu: #0a7fc9; --indigo: #2e3192; --texte: #14213d; --doux: #4b5a70; --bord: #d9e2ee;
+    --orange: #a35f00; --orange-fond: #fff4dc; --rouge: #c2353e; --rouge-fond: #fdecee;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #eef2f7; color: var(--texte); font: 13px/1.35 "Segoe UI", Arial, sans-serif; }
+  .page { width: 210mm; min-height: 297mm; margin: 12px auto; padding: 12mm 13mm; background: #fff; }
+  header { background: linear-gradient(90deg, var(--indigo), var(--bleu)); color: #fff; border-radius: 12px; padding: 12px 18px; }
+  header h1 { margin: 0; font-size: 24px; }
+  header p { margin: 2px 0 0; font-size: 13px; opacity: .9; }
+  .regle { margin: 12px 0; padding: 10px 14px; border: 3px solid var(--rouge); border-radius: 12px; text-align: center;
+           font-size: 18px; font-weight: 800; color: var(--rouge); }
+  .grille { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .bloc { border: 1.5px solid var(--bord); border-radius: 12px; padding: 10px 13px; break-inside: avoid; }
+  .bloc h2 { margin: 0 0 6px; font-size: 15px; color: var(--indigo); display: flex; align-items: center; gap: 8px; }
+  .num { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--bleu); color: #fff;
+         display: grid; place-items: center; font-size: 13px; }
+  ol, ul { margin: 0; padding-left: 18px; }
+  li { margin: 2px 0; }
+  .large { grid-column: 1 / -1; }
+  .orange { background: var(--orange-fond); border-color: #f0d49a; }
+  .orange h2 { color: var(--orange); }
+  .rouge { background: var(--rouge-fond); border-color: #f2c3c7; }
+  .rouge h2 { color: var(--rouge); }
+  footer { margin-top: 10px; text-align: center; color: var(--doux); font-size: 12px; }
+  @media print {
+    body { background: #fff; }
+    .page { margin: 0; width: auto; min-height: auto; padding: 0; }
+    header, .num, .orange, .rouge { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+  @page { size: A4; margin: 10mm; }
+  @media screen and (max-width: 800px) {
+    .page { width: auto; min-height: 0; margin: 0; padding: 16px; }
+    .grille { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>BAMTI — Caisse</h1>
+    <p>Feuilles de tournée, tickets et bons d'enlèvement</p>
+  </header>
+
+  <div class="regle">Aucun sachet ne sort sans bon : l'usine scanne chaque bon et chaque feuille.</div>
+
+  <div class="grille">
+    <div class="bloc large">
+      <h2><span class="num">1</span> Feuille de tournée (commandes ou réservations)</h2>
+      <ol>
+        <li><strong>Commandes du jour</strong> ou <strong>Réservations du jour</strong> : cochez ce que le livreur emporte (du jour et en retard).</li>
+        <li><strong>Imprimer la feuille de tournée</strong> : tapez le chauffeur et l'immatriculation, puis imprimez.</li>
+        <li>Donnez la feuille au livreur : il note dans la colonne <strong>« Livré »</strong> ce que chaque client reçoit et le fait signer.</li>
+      </ol>
+      <p style="margin:6px 0 0">Une ligne grisée « Sur la feuille n° … » est déjà partie sur une autre feuille. Bourrage ou erreur : <strong>Réimprimer</strong> (même QR) dans « Feuilles de tournée d'aujourd'hui ».</p>
+    </div>
+
+    <div class="bloc">
+      <h2><span class="num">2</span> Ticket : la personne arrive</h2>
+      <ol>
+        <li>Cherchez le ticket du client.</li>
+        <li><strong>Vérifiez</strong> le nom de la personne <strong>et</strong> la voiture.</li>
+        <li>C'est bon : <strong>Remettre le bon</strong>, puis donnez la fiche imprimée (avec le QR).</li>
+      </ol>
+    </div>
+
+    <div class="bloc rouge">
+      <h2>Ce n'est pas la bonne personne ou la bonne voiture ?</h2>
+      <ul>
+        <li><strong>Ne remettez pas le bon.</strong></li>
+        <li>Appelez le patron : lui seul modifie le ticket.</li>
+      </ul>
+    </div>
+
+    <div class="bloc">
+      <h2><span class="num">3</span> Ce qui se passe ensuite</h2>
+      <ul>
+        <li>L'usine scanne le bon ou la feuille et remet les sachets.</li>
+        <li>Le ticket passe <strong>« LIVRE »</strong> tout seul quand tout est retiré.</li>
+        <li>Une réservation livrée en entier passe <strong>« livrée »</strong> toute seule au retour du livreur.</li>
+      </ul>
+    </div>
+
+    <div class="bloc">
+      <h2><span class="num">4</span> Le soir</h2>
+      <ul>
+        <li>Commandes livrées : <strong>Valider</strong> (vente et paiement du livré).</li>
+        <li>Tickets livrés : <strong>Effectuer vente</strong> (patron ou gestionnaire).</li>
+        <li>Ne cliquez plus « Livrer » à la main : c'est le scan de l'usine qui compte.</li>
+      </ul>
+    </div>
+
+    <div class="bloc orange large">
+      <h2>À ne pas faire</h2>
+      <ul>
+        <li>Remettre un bon de ticket sans avoir vérifié la personne et la voiture.</li>
+        <li>Remettre une deuxième feuille pour les mêmes clients : réimprimez la même (même QR).</li>
+        <li>Laisser un livreur partir sans feuille : l'usine ne peut rien charger sans scan.</li>
+      </ul>
+    </div>
+  </div>
+
+  <footer>Un problème ? Prévenez le gestionnaire. Feuille annulée par erreur : le gestionnaire ou le patron l'annule, les commandes redeviennent cochables.</footer>
+</div>
+</body>
+</html>

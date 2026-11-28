@@ -6,12 +6,15 @@
 
   <% const fmt = (n) => new Intl.NumberFormat('fr-FR').format(n); %>
   <% const fmtDate = (d) => new Date(d).toLocaleDateString('fr-FR'); %>
+  <% if (bonsActifs) { %>
+    <%- include('../partials/tournee_selection', { action: '/reservations/tournee', retour: '/reservations/jour', libelle: 'réservations' }) %>
+  <% } %>
 
   <!-- ── Réservations du jour ──────────────────────────────────────────── -->
   <div class="card shadow-sm mt-3">
     <div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center">
       <span><i class="ri-calendar-check-line me-2"></i><strong>Réservations du jour — <%= fmtDate(aujourdhui) %></strong></span>
-      <button class="btn btn-sm btn-light" onclick="imprimerTableau('tableJour', 'Réservations du jour')">
+      <button class="btn btn-sm btn-light <%= bonsActifs ? 'd-none' : '' %>" onclick="imprimerTableau('tableJour', 'Réservations du jour')">
         <i class="bi bi-printer me-1"></i>Imprimer
       </button>
     </div>
@@ -23,13 +26,14 @@
           <table id="tableJour" class="table table-hover table-bordered align-middle">
             <thead class="table-secondary">
               <tr>
-                <th>#</th><th>Nom & Prénom</th><th>Téléphone</th><th>Adresse</th>
+                <% if (bonsActifs) { %><th><input type="checkbox" title="Tout cocher" onclick="toutCocher(this, 'jour')"></th><% } %><th>#</th><th>Nom & Prénom</th><th>Téléphone</th><th>Adresse</th>
                 <th>Qté</th><th>PU (F)</th><th>Total (F)</th><th>Statut</th>
               </tr>
             </thead>
             <tbody>
               <% duJour.forEach((r, i) => { %>
-                <tr>
+                <tr data-reservation="<%= r.id %>">
+                  <% if (bonsActifs) { %><%- include('../partials/tournee_case', { id: r.id, etat: etats[r.id], groupe: 'jour' }) %><% } %>
                   <td><%= i+1 %></td>
                   <td class="fw-semibold"><%= r.nom_prenom %></td>
                   <td><%= r.telephone || '-' %></td>
@@ -50,7 +54,7 @@
             </tbody>
             <tfoot class="table-light fw-semibold">
               <tr>
-                <td colspan="4" class="text-end">Total</td>
+                <td colspan="<%= bonsActifs ? 5 : 4 %>" class="text-end">Total</td>
                 <td><%= duJour.reduce((s,r)=>s+r.qte, 0) %></td>
                 <td>—</td>
                 <td><%= fmt(duJour.reduce((s,r)=>s+(r.qte*r.prix_unitaire),0)) %> F</td>
@@ -67,7 +71,7 @@
   <div class="card shadow-sm mt-4">
     <div class="card-header bg-danger text-white d-flex justify-content-between align-items-center">
       <span><i class="bi bi-exclamation-triangle me-2"></i><strong>Réservations en retard (non livrées)</strong></span>
-      <button class="btn btn-sm btn-light" onclick="imprimerTableau('tableRetard', 'Réservations en retard')">
+      <button class="btn btn-sm btn-light <%= bonsActifs ? 'd-none' : '' %>" onclick="imprimerTableau('tableRetard', 'Réservations en retard')">
         <i class="bi bi-printer me-1"></i>Imprimer
       </button>
     </div>
@@ -79,7 +83,7 @@
           <table id="tableRetard" class="table table-hover table-bordered align-middle">
             <thead class="table-danger">
               <tr>
-                <th>#</th><th>Nom & Prénom</th><th>Téléphone</th><th>Adresse</th>
+                <% if (bonsActifs) { %><th><input type="checkbox" title="Tout cocher" onclick="toutCocher(this, 'retard')"></th><% } %><th>#</th><th>Nom & Prénom</th><th>Téléphone</th><th>Adresse</th>
                 <th>Qté</th><th>PU (F)</th><th>Total (F)</th><th>Date livraison prévue</th><th>Retard</th>
               </tr>
             </thead>
@@ -87,7 +91,8 @@
               <% enRetard.forEach((r, i) => {
                    const diff = Math.floor((new Date(aujourdhui) - new Date(r.date_livraison)) / 86400000);
               %>
-                <tr class="table-danger bg-opacity-10">
+                <tr class="table-danger bg-opacity-10" data-reservation="<%= r.id %>">
+                  <% if (bonsActifs) { %><%- include('../partials/tournee_case', { id: r.id, etat: etats[r.id], groupe: 'retard' }) %><% } %>
                   <td><%= i+1 %></td>
                   <td class="fw-semibold"><%= r.nom_prenom %></td>
                   <td><%= r.telephone || '-' %></td>
@@ -106,6 +111,12 @@
     </div>
   </div>
 </div>
+
+<% if (bonsActifs) { %>
+<div class="container-fluid">
+  <%- include('../partials/tournee_feuilles', { feuilles, base: '/reservations/tournee', peutAnnuler: peutAnnulerFeuille, formaterCode, libelle: 'Réservations' }) %>
+</div>
+<% } %>
 
 <script>
 function imprimerTableau(tableId, titre) {

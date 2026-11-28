@@ -1,0 +1,7 @@
+{
+  "name": "usine",
+  "integrations": {
+    "capacitor": {}
+  },
+  "type": "vue-vite"
+}

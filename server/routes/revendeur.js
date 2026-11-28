@@ -38,5 +38,6 @@ router.get('/dettes/:id', suiviController.dettesRevendeur);
 router.get('/verifier', autorise('revendeurs.verifier'), suiviController.aVerifier);
 router.post('/verifier/anomalie/:id', autorise('revendeurs.verifier'), suiviController.verifierAnomalie);
 router.post('/verifier/secours/:id', autorise('revendeurs.verifier'), suiviController.verifierSecours);
+router.post('/verifier/operation/:id', autorise('revendeurs.verifier'), suiviController.verifierOperation);
 
 module.exports = router;

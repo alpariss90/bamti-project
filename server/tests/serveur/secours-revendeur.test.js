@@ -10,7 +10,7 @@ const { JourneeRevendeur, ChargementRevendeur, Vente, VenteTmp, PaiementTmp, Cli
 
 let admin;
 let gestionnaire;
-let magasinier;
+let usine;
 let revendeur;
 let clientTel;
 
@@ -19,7 +19,7 @@ beforeEach(async () => {
   STOCK.bonsActifs = true;
   admin = await connecterWeb('admin');
   gestionnaire = await connecterWeb('gestionnaire');
-  magasinier = await connecterWeb('magasinier');
+  usine = await connecterWeb('usine');
   revendeur = await creerUtilisateur('revendeur', { nom: 'Ali Moussa' });
   // Client saisi sur le téléphone : numéro au-delà de 10 000
   clientTel = await ClientTmp.create({ id: 10001, nom: 'Client', prenom: 'Téléphone' });
@@ -34,7 +34,7 @@ afterAll(fermer);
 async function journeeChargee({ vendu = 100, encaisse = 35000 } = {}) {
   const { chargement } = await jr.demander({ id_revendeur: revendeur.id, quantite: 1000 });
   await jr.valider({ id_chargement: chargement.id, quantite: 1000, bonus: 40, id_user: gestionnaire.user.id });
-  await jr.charger({ id_chargement: chargement.id, id_user: magasinier.user.id });
+  await jr.charger({ id_chargement: chargement.id, id_user: usine.user.id });
   if (vendu) {
     const v = await VenteTmp.create({ type_vente: 'livrer', quantite: vendu, type_paiement: 'echellonner', montant: vendu * 350, prix_unitaire: 350, date_vente: aujourdhui(), id_client: clientTel.id, user: revendeur.id });
     if (encaisse) await PaiementTmp.create({ id_vente: v.id, montant: encaisse, date: aujourdhui() });
@@ -46,11 +46,11 @@ const secours = async (agent, journee, champs) =>
   pageApres(agent, await agent.post(`/journees-revendeur/secours/${journee.id}`).type('form').send(champs));
 
 describe('accès', () => {
-  test('bouton pour l\'admin et le gestionnaire sur une journée ouverte et chargée ; pas pour le magasinier', async () => {
+  test('bouton pour l\'admin et le gestionnaire sur une journée ouverte et chargée ; pas pour l’usine', async () => {
     await journeeChargee();
     expect((await gestionnaire.agent.get('/journees-revendeur/index')).text).toContain('data-test="cloture-secours"');
     expect((await admin.agent.get('/journees-revendeur/index')).text).toContain('data-test="cloture-secours"');
-    expect((await magasinier.agent.get('/journees-revendeur/index')).text).not.toContain('data-test="cloture-secours"');
+    expect((await usine.agent.get('/journees-revendeur/index')).text).not.toContain('data-test="cloture-secours"');
   });
 
   test('journée seulement demandée (rien de chargé) : pas de clôture de secours', async () => {
@@ -61,9 +61,9 @@ describe('accès', () => {
     expect(page.text).toContain('annulez plutôt la demande');
   });
 
-  test.each(['magasinier', 'caissier'])('%s est refusé', async (profil) => {
+  test.each(['usine', 'caissier'])('%s est refusé', async (profil) => {
     const journee = await journeeChargee();
-    const u = profil === 'magasinier' ? magasinier : await connecterWeb(profil);
+    const u = profil === 'usine' ? usine : await connecterWeb(profil);
     const res = await u.agent.post(`/journees-revendeur/secours/${journee.id}`).type('form').send({ motif: 'test', id_destinataire: gestionnaire.user.id, montant: 35000 });
     expect(res.headers.location).toBe('/dashboard/index');
     expect((await journee.reload()).statut).toBe('ouverte');
@@ -97,7 +97,8 @@ describe('clôture de secours', () => {
     expect(await CaisseJournee.findOne()).toMatchObject({ id_user: revendeur.id, id_detenteur: gestionnaire.user.id, montant_detenu: 35000 });
     const html = (await gestionnaire.agent.get('/journees-revendeur/index')).text;
     expect(html).toContain('data-test="secours"');
-    expect(html).toContain('data-test="retour"'); // le retour du soir est maintenant possible
+    // Le retour du soir est maintenant possible : il est fait par l'usine
+    expect((await usine.agent.get('/journees-revendeur/index')).text).toContain('data-test="retour"');
   });
 
   test('argent remis à l\'admin : remise en attente de sa réception', async () => {

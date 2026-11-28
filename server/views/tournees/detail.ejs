@@ -1,0 +1,117 @@
+<%- include('../partials/header') %>
+<%# Détail d'une tournée (Étape 3, fonctionnalité 7) : qui et quand, lignes, état des commandes / réservations,
+    départ et retour en secours (tablette en panne) — controllers/suiviTourneeController.js %>
+<%
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
+  const dateFR = d => String(d).slice(0, 10).split('-').reverse().join('/');
+  const dateHeure = d => d ? new Date(d).toLocaleString('fr-FR', { timeZone: 'Africa/Niamey', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  const STATUT = { preparee: ['Pas encore partie', 'secondary'], partie: ['Partie', 'warning text-dark'], rentree: ['Rentrée', 'success'], annulee: ['Annulée', 'danger'] };
+  const s = STATUT[t.statut];
+  const secoursDepart = peutSecours && t.statut === 'preparee';
+  const secoursRetour = peutSecours && t.statut === 'partie';
+%>
+<div class="container-fluid no-margin-top">
+  <% if (message) { %><div class="alert alert-<%= message.type %> mt-0" role="alert"><%= message.text %></div><% } %>
+
+  <div class="card shadow-sm mt-0">
+    <div class="card-header text-white d-flex flex-wrap gap-2 justify-content-between align-items-center" style="background:#1e3a5f;">
+      <h4 class="mb-0"><i class="bi bi-truck me-1"></i> Tournée <%= formaterCode(t.code) %>
+        <span class="badge bg-<%= s[1] %> ms-1" data-statut="<%= t.statut %>"><%= s[0] %></span>
+        <% if (retard) { %><span class="badge bg-danger" data-retard="1">En retard</span><% } %>
+      </h4>
+      <div class="d-flex gap-2">
+        <a class="btn btn-sm btn-light" href="/tournees/index"><i class="bi bi-arrow-left"></i> Toutes les tournées</a>
+        <% if (t.statut !== 'annulee') { %><a class="btn btn-sm btn-light" href="/tournees/<%= t.id %>/feuille"><i class="bi bi-printer"></i> Réimprimer la feuille</a><% } %>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="row g-3 mb-3 small">
+        <div class="col-md-4">
+          <div><strong><%= t.type === 'reservation' ? 'Réservations' : 'Commandes' %></strong> du <%= dateFR(t.date_tournee) %></div>
+          <div>Chauffeur : <strong><%= t.livreur %></strong><%= t.immatriculation ? ` · ${t.immatriculation}` : '' %></div>
+          <div>Feuille créée par <%= noms[t.id_user_creation] || '-' %> le <%= dateHeure(t.createdAt) %></div>
+        </div>
+        <div class="col-md-4">
+          <div>Départ : <%= d.depart ? `${dateHeure(d.depart.date)} par ${d.depart.par || '-'}` : '—' %></div>
+          <div>Retour : <%= d.retour ? `${dateHeure(d.retour.date)} par ${d.retour.par || '-'}` : '—' %></div>
+          <% if (d.retour && d.retour.commentaire) { %><div>Commentaire : <em><%= d.retour.commentaire %></em></div><% } %>
+          <% if (t.statut === 'annulee') { %><div class="text-danger">Annulée par <%= noms[t.id_user_annulation] || '-' %> : <%= t.motif_annulation %></div><% } %>
+        </div>
+        <div class="col-md-4">
+          <div>Prévu : <strong><%= fmt(d.totaux.prevu) %></strong> · Chargé : <strong><%= fmt(d.totaux.charge) %></strong></div>
+          <div>Livré : <strong><%= fmt(d.totaux.livre) %></strong> · Revenu : <strong><%= fmt(d.totaux.ramene) %></strong></div>
+        </div>
+      </div>
+
+      <% if (aValider) { %>
+        <div class="alert alert-warning py-2" data-a-valider="<%= aValider %>">
+          <i class="bi bi-exclamation-circle me-1"></i><strong><%= aValider %> commande(s) livrée(s) à valider</strong> (vente et paiement) :
+          <a href="/commandes/index">page des commandes</a>.
+        </div>
+      <% } %>
+      <% if (secoursDepart || secoursRetour) { %>
+        <div class="alert alert-info py-2"><i class="bi bi-life-preserver me-1"></i>Secours : à utiliser seulement si la tablette de l'usine ne fonctionne pas. Mêmes règles que l'application.</div>
+      <% } %>
+
+      <form method="POST" action="/tournees/<%= t.id %>/<%= secoursDepart ? 'depart' : 'retour' %>" id="formSecours">
+        <table class="table table-sm table-bordered align-middle" id="lignesTournee">
+          <thead class="table-light">
+            <tr><th>Client</th><th>Référence</th><th class="text-end">Prévu</th>
+              <% if (secoursDepart) { %><th style="width:140px">À charger</th>
+              <% } else { %><th class="text-end">Chargé</th><% if (secoursRetour) { %><th style="width:140px">Revenu</th><% } else { %><th class="text-end">Revenu</th><% } %><th class="text-end">Livré</th><% } %>
+              <th>État</th></tr>
+          </thead>
+          <tbody>
+            <% d.lignes.forEach(l => { const e = etats[l.origine_id] || { etat: '-', classe: 'secondary' }; %>
+              <tr data-ligne="<%= l.id %>">
+                <td class="fw-semibold"><%= l.client %><% if (l.adresse) { %><div class="small text-muted"><%= l.adresse %></div><% } %></td>
+                <td class="small"><%= l.reference %><div class="text-muted">Bon <%= l.bon %></div></td>
+                <td class="text-end"><%= fmt(l.prevu) %></td>
+                <% if (secoursDepart) { %>
+                  <td><input type="number" class="form-control form-control-sm" name="quantites[l<%= l.id %>]" min="0" max="<%= l.reste %>" value="<%= Math.min(l.prevu, l.reste) %>" required>
+                    <% if (l.reste < l.prevu) { %><div class="small text-warning">Reste <%= l.reste %> (retiré en partie)</div><% } %></td>
+                <% } else { %>
+                  <td class="text-end"><%= l.charge === null ? '-' : fmt(l.charge) %></td>
+                  <% if (secoursRetour) { %>
+                    <td><% if (l.charge) { %><input type="number" class="form-control form-control-sm saisie-revenu" name="ramenes[l<%= l.id %>]" min="0" max="<%= l.charge %>" data-charge="<%= l.charge %>" required><% } else { %>—<% } %></td>
+                    <td class="text-end fw-semibold livre-calcule"><%= l.charge ? '—' : 0 %></td>
+                  <% } else { %>
+                    <td class="text-end"><%= l.ramene === null ? '-' : fmt(l.ramene) %></td>
+                    <td class="text-end fw-semibold"><%= l.livre === null ? '-' : fmt(l.livre) %></td>
+                  <% } %>
+                <% } %>
+                <td><span class="badge bg-<%= e.classe %>" data-etat="1"><%= e.etat %></span></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+
+        <% if (secoursDepart) { %>
+          <button class="btn btn-primary" type="submit" onclick="return confirm('Enregistrer le départ de cette tournée (secours) ?')"><i class="bi bi-box-arrow-right me-1"></i>Enregistrer le départ (secours)</button>
+        <% } else if (secoursRetour) { %>
+          <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="toutLivre()"><i class="bi bi-check2-all me-1"></i>Tout a été livré (0 partout)</button>
+            <span class="small text-muted">Tapez ce qui <strong>revient</strong> ; le livré se calcule.</span>
+          </div>
+          <div class="mb-2"><input type="text" class="form-control form-control-sm" name="commentaire" maxlength="500" placeholder="Commentaire (facultatif)"></div>
+          <button class="btn btn-success" type="submit" onclick="return confirm('Enregistrer le retour de cette tournée (secours) ? Il ne pourra plus être modifié.')"><i class="bi bi-box-arrow-in-left me-1"></i>Enregistrer le retour (secours)</button>
+        <% } %>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Retour en secours : livré = chargé − revenu, en direct
+  function majLivre(input) {
+    const cellule = input.closest('tr').querySelector('.livre-calcule');
+    const charge = Number(input.dataset.charge);
+    const v = input.value.trim();
+    cellule.textContent = v === '' || Number(v) > charge || Number(v) < 0 ? '—' : charge - Number(v);
+  }
+  document.querySelectorAll('.saisie-revenu').forEach(i => i.addEventListener('input', () => majLivre(i)));
+  function toutLivre() {
+    document.querySelectorAll('.saisie-revenu').forEach(i => { i.value = 0; majLivre(i); });
+  }
+</script>
+<%- include('../partials/footer') %>

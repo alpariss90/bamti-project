@@ -107,12 +107,19 @@ async function calculerCompteurs(profil, idUser) {
     ]).then(([a, b]) => { compteurs.revendeursJour = a + b; }));
   }
 
-  // Revendeurs à vérifier (admin) : anomalies de retour et clôtures de secours pas encore vérifiées
+  // À vérifier (admin) : anomalies de retour, clôtures de secours et anomalies de l'application « BAMTI Usine »
   if (aLaPermission(profil, 'revendeurs.verifier')) {
     taches.push(Promise.all([
       db.RetourRevendeur.count({ where: { anomalie: true, anomalie_verifiee_par: null } }),
       db.JourneeRevendeur.count({ where: { cloture_par: 'gestionnaire', secours_verifie_par: null } }),
-    ]).then(([a, b]) => { compteurs.aVerifier = a + b; }));
+      db.MouvementStock.count({ where: { anomalie: true, source: 'mobile', anomalie_verifiee_par: null } }),
+    ]).then(([a, b, c]) => { compteurs.aVerifier = a + b + c; }));
+  }
+
+  // Tournées en retard (Étape 3 F7) : parties un jour d'avant et pas rentrées
+  if (aLaPermission(profil, 'tournees.suivi')) {
+    taches.push(db.Tournee.count({ where: { statut: 'partie', date_tournee: { [Op.lt]: aujourdhui() } } })
+      .then(n => { compteurs.tourneesEnRetard = n; }));
   }
 
   if (idUser && aLaPermission(profil, 'caisse.cloturer')) {

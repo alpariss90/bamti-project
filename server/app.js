@@ -8,6 +8,7 @@ var logger = require('morgan');
 // ── API Mobile : routes JWT ───────────────────────────────────────────────────
 const mobileAuthRoutes = require('./routes/api/auth');
 const mobileDataRoutes = require('./routes/api/mobile');
+const scanRoutes = require('./routes/api/scan');
 
 // 🔗 Import des modèles et initialisation Sequelize
 require('./models'); // <--- Cela lance la synchro automatiquement
@@ -106,6 +107,8 @@ app.use((req, res, next) => {
 // ── Routes API Mobile (JWT — sans session, sans contrôle de profil) ───────────────────
 app.use('/api/mobile/auth', mobileAuthRoutes);
 app.use('/api/mobile',      mobileDataRoutes);
+// Application de scan (Étape 2) : usine et gestionnaire, jeton « scan » (middleware/authScan.js)
+app.use('/api/scan',        scanRoutes);
 
 app.use('/login', loginRoutes);
 app.use('/', autorise('accueil'), indexRouter);
@@ -141,9 +144,13 @@ app.use('/cartes', autorise('cartes'), carteRouter);
 app.use('/membres', autorise('membres'), membreRouter);
 app.use('/retrait', autorise('stock.scanner'), retraitRouter);
 app.use('/bons', autorise('stock.bons'), bonRouter);
-app.use('/pertes', autorise('stock.perte'), perteRouter);
-app.use('/inventaires', autorise('stock.inventaire'), inventaireRouter);
+app.use('/pertes', autorise('stock.pertes'), perteRouter);
+app.use('/inventaires', autorise('stock.inventaires'), inventaireRouter);
 app.use('/journees-revendeur', autorise('journees_revendeur'), journeeRevendeurRouter);
+// Suivi des tournées de livraison (Étape 3, fonctionnalité 7)
+app.use('/tournees', autorise('tournees.suivi'), require('./routes/tournees'));
+// Lire une carte à la caisse (Étape 4, fonctionnalité 2)
+app.use('/caisse-cartes', autorise('cartes.lire'), require('./routes/carteCaisse'));
 
 // catch 404 and forward to error handler
 /*app.use(function(req, res, next) {

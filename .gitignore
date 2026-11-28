@@ -42,3 +42,8 @@ coverage/
  android
  revendeur/android/
  server/backups/*
+
+# Clés de signature des APK de production (usine, revendeur) : jamais dans Git
+keystore.properties
+*.jks
+*.keystore

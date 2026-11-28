@@ -24,6 +24,11 @@ module.exports = function authJwt(req, res, next) {
 
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
+    // Routes de l'application revendeur : jeton d'un revendeur seulement (un jeton de l'application de scan,
+    // usine / gestionnaire, est refusé ici — et inversement dans middleware/authScan.js)
+    if (decoded.profil !== 'revendeur' || decoded.app === 'scan') {
+      return res.status(403).json({ success: false, message: 'Accès réservé aux revendeurs.' });
+    }
     req.apiUser = decoded; // { id, nom, login, profil, iat, exp }
     enregistrerActivite(decoded.id, 'mobile');
     next();

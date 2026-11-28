@@ -48,6 +48,9 @@ const CarteModel = require('./carte')(sequelize, DataTypes);
 const JourneeRevendeurModel = require('./journee_revendeur')(sequelize, DataTypes);
 const ChargementRevendeurModel = require('./chargement_revendeur')(sequelize, DataTypes);
 const RetourRevendeurModel = require('./retour_revendeur')(sequelize, DataTypes);
+const TourneeModel = require('./tournee')(sequelize, DataTypes);
+const TourneeLigneModel = require('./tournee_ligne')(sequelize, DataTypes);
+const CarteMouvementModel = require('./carte_mouvement')(sequelize, DataTypes);
 //relations entre les tables
 ClientModel.hasMany(VenteModel, { foreignKey: 'id_client', onDelete: 'CASCADE' });
 VenteModel.belongsTo(ClientModel, { foreignKey: 'id_client' });
@@ -135,6 +138,17 @@ ChargementRevendeurModel.belongsTo(BonEnlevementModel, { foreignKey: 'id_bon', a
 JourneeRevendeurModel.hasOne(RetourRevendeurModel, { foreignKey: 'id_journee', as: 'retour', constraints: false });
 RetourRevendeurModel.belongsTo(JourneeRevendeurModel, { foreignKey: 'id_journee', as: 'journee', constraints: false });
 
+// Tournées de livraison (services/tournees.js) : feuille -> lignes -> bons
+TourneeModel.hasMany(TourneeLigneModel, { foreignKey: 'id_tournee', as: 'lignes', constraints: false });
+TourneeLigneModel.belongsTo(TourneeModel, { foreignKey: 'id_tournee', as: 'tournee', constraints: false });
+TourneeLigneModel.belongsTo(BonEnlevementModel, { foreignKey: 'id_bon', as: 'bon', constraints: false });
+MouvementStockModel.belongsTo(TourneeModel, { foreignKey: 'id_tournee', as: 'tournee', constraints: false });
+
+// Relevé des cartes (services/carteComptes.js)
+CarteModel.hasMany(CarteMouvementModel, { foreignKey: 'id_carte', as: 'mouvements', constraints: false });
+CarteMouvementModel.belongsTo(CarteModel, { foreignKey: 'id_carte', as: 'carte', constraints: false });
+CarteMouvementModel.belongsTo(UserModel, { foreignKey: 'id_user', as: 'auteur', constraints: false });
+
 
 // Synchronisation automatique
 /*sequelize.sync({ alter: true }) 
@@ -190,4 +204,7 @@ module.exports = {
   JourneeRevendeur: JourneeRevendeurModel,
   ChargementRevendeur: ChargementRevendeurModel,
   RetourRevendeur: RetourRevendeurModel,
+  Tournee: TourneeModel,
+  TourneeLigne: TourneeLigneModel,
+  CarteMouvement: CarteMouvementModel,
 };

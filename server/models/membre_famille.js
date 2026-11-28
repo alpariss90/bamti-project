@@ -32,10 +32,14 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.INTEGER,
       allowNull: true
     },
-    plafond_annee: {
+    // Étape 4 (décision du 2026-11-27) : jour, SEMAINE, mois — la semaine remplace l'année
+    plafond_semaine: {
       type: DataTypes.INTEGER,
       allowNull: true
-    }
+    },
+    // Dernière modification des plafonds (Étape 4 F3) : quand et par qui (admin)
+    plafonds_modifies_le: { type: DataTypes.DATE, allowNull: true },
+    plafonds_modifies_par: { type: DataTypes.INTEGER, allowNull: true }
   }, {
     tableName: 'membres_famille',
     timestamps: true

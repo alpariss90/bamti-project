@@ -253,6 +253,8 @@ exports.redevableprint = async (req, res) => {
 // Livreur d'une vente : obligatoire si livrée, toujours vide si usine.
 // Renvoie { livreur } ou { erreur }.
 function livreurVente(type_vente, livreurSaisi) {
+  // « carte » (chargement d'une carte client) se fait seulement depuis « Lire une carte » (Étape 4 F7)
+  if (type_vente !== 'livrer' && type_vente !== 'usine') return { erreur: 'Type de vente inconnu (livrée ou usine).' };
   if (type_vente !== 'livrer') return { livreur: null };
   const livreur = String(livreurSaisi || '').trim().slice(0, 100);
   if (!livreur) return { erreur: 'Le nom du livreur est obligatoire pour une vente livrée.' };
@@ -457,6 +459,10 @@ exports.annuler = async (req, res) => {
     if (!vente) {
       await t.rollback();
       return redirectWithMessage(req, res, 'Vente introuvable.', 'danger');
+    }
+    if (vente.type_vente === 'carte') {
+      await t.rollback();
+      return redirectWithMessage(req, res, 'Ceci est un chargement de carte client : il ne s’annule pas depuis la page des ventes.', 'danger');
     }
 
     // Stock réel : une vente dont des sachets sont déjà sortis ne s'annule pas (sinon sachets partis

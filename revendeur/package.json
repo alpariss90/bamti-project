@@ -10,7 +10,8 @@
     "test:e2e": "cypress run",
     "test:unit": "vitest",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "apk": "node scripts/apk.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.3.1",

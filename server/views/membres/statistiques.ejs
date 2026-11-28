@@ -1,0 +1,69 @@
+<%- include('../partials/header') %>
+<%# Statistiques de la famille (Étape 4, fonctionnalité 6) — membreController.statistiques, services/statsFamille.js %>
+<% const fmt = n => new Intl.NumberFormat('fr-FR').format(n); %>
+<div class="container-fluid no-margin-top">
+  <div class="card shadow-sm mt-0">
+    <div class="card-header text-white" style="background: #b4500f;">
+      <h4 class="mb-0 text-center">Statistiques de la famille</h4>
+    </div>
+    <div class="card-body">
+      <% if (message && message.text) { %><div class="alert alert-<%= message.type || 'info' %> no-print"><%= message.text %></div><% } %>
+      <%- include('_stats_periode', { action: '/membres/statistiques' }) %>
+
+      <h5 class="mt-3 mb-1" id="libellePeriode">Période : <%= periode.libelle %></h5>
+      <p class="small text-muted mb-3">« Donnés » = sachets des bons imprimés à la caisse (c'est ce que comptent les plafonds). Les bons annulés ne comptent pas. Valeur estimée au prix de <%= fmt(prix) %> F le sachet, à titre indicatif : la famille ne paie pas.</p>
+
+      <% if (!lignes.length) { %>
+        <div class="alert alert-info">Aucun membre de la famille.</div>
+      <% } else { %>
+        <div class="table-responsive">
+          <table class="table table-bordered table-hover align-middle" id="statsFamille">
+            <thead class="table-light">
+              <tr>
+                <th>Membre</th>
+                <th class="text-end">Bons</th>
+                <th class="text-end">Donnés</th>
+                <th class="text-end">Remis par l'usine</th>
+                <th class="text-end">Reste à remettre</th>
+                <th class="text-end">Exceptions</th>
+                <th class="text-end">Plafond du mois</th>
+                <th class="text-end">Valeur estimée</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% lignes.forEach(l => { const m = l.membre; %>
+                <tr data-membre="<%= m.id %>">
+                  <td>
+                    <a href="/membres/statistiques/<%= m.id %>?<%= requete %>"><%= [m.nom, m.prenom].filter(Boolean).join(' ') %></a>
+                    <% if (!m.actif) { %><span class="badge bg-secondary ms-1" data-desactive="1">désactivé</span><% } %>
+                  </td>
+                  <td class="text-end"><%= fmt(l.nbBons) %></td>
+                  <td class="text-end fw-bold" data-donnes="<%= l.donnes %>"><%= fmt(l.donnes) %></td>
+                  <td class="text-end" data-remis="<%= l.remis %>"><%= fmt(l.remis) %></td>
+                  <td class="text-end" data-reste="<%= l.resteARemettre %>"><%= fmt(l.resteARemettre) %></td>
+                  <td class="text-end" data-exceptions="<%= l.exceptions %>"><%= l.exceptions ? `+${fmt(l.exceptions)}` : '—' %></td>
+                  <td class="text-end"><%= m.plafond_mois === null || m.plafond_mois === undefined ? '—' : fmt(m.plafond_mois) %></td>
+                  <td class="text-end text-nowrap"><%= fmt(l.valeur) %> F</td>
+                </tr>
+              <% }) %>
+            </tbody>
+            <tfoot class="table-secondary fw-bold">
+              <tr id="totalFamille" data-donnes="<%= total.donnes %>" data-valeur="<%= total.valeur %>">
+                <td>Total famille</td>
+                <td class="text-end"><%= fmt(total.nbBons) %></td>
+                <td class="text-end"><%= fmt(total.donnes) %></td>
+                <td class="text-end"><%= fmt(total.remis) %></td>
+                <td class="text-end"><%= fmt(total.resteARemettre) %></td>
+                <td class="text-end"><%= total.exceptions ? `+${fmt(total.exceptions)}` : '—' %></td>
+                <td></td>
+                <td class="text-end text-nowrap"><%= fmt(total.valeur) %> F</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <p class="small text-muted no-print mb-0">Cliquez sur un membre pour voir ses bons et ses exceptions de la période.</p>
+      <% } %>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

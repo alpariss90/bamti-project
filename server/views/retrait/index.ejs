@@ -68,7 +68,7 @@
         <% } else if (bon.origine_type === 'revendeur') { %>
           <% const cr = chargementRevendeur; %>
           <% if (cr && cr.statut === 'validee' && peutChargerRevendeur) { %>
-            <%# Chargement du revendeur : en totalité, le magasinier ne modifie pas les quantités %>
+            <%# Chargement du revendeur : en totalité, l’usine ne modifie pas les quantités %>
             <form action="/journees-revendeur/charger" method="POST" class="border rounded p-3 bg-light d-flex flex-wrap align-items-center gap-3"
                   onsubmit="this.querySelector('button').disabled = true;">
               <input type="hidden" name="code" value="<%= bon.code %>">

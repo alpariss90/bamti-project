@@ -121,6 +121,7 @@
     </div>
 
     <div class="card-body">
+      <% if (typeof peut === 'function' && peut('stock_sachet.produire')) { %>
       <form id="entreeForm" action="/stock-sachet/create" method="POST" class="row g-3 align-items-end">
         <div class="col-md-3">
           <label for="quantite" class="form-label fw-semibold"><i class="bi bi-stack me-1 text-primary"></i>Quantité produite</label>
@@ -143,6 +144,9 @@
           </button>
         </div>
       </form>
+      <% } else { %>
+      <p class="text-muted small mb-0" id="consultationSeule">Consultation : la production est enregistrée par l'usine.</p>
+      <% } %>
     </div>
   </div>
 

@@ -18,10 +18,41 @@ async function bonsParReservation(reservations) {
   if (!ids.length) return {};
   const bons = await BonEnlevement.findAll({
     where: { origine_type: 'reservation', origine_id: { [Op.in]: ids } },
-    attributes: ['origine_id', 'code', 'quantite_due', 'quantite_enlevee', 'statut'],
+    attributes: ['id', 'origine_id', 'code', 'quantite_due', 'quantite_enlevee', 'statut'],
     raw: true,
   });
   return Object.fromEntries(bons.map(b => [b.origine_id, b]));
+}
+
+// Feuilles de tournée (Étape 3, fonctionnalité 4, après la bascule) : pour chaque réservation affichée, peut-elle
+// être cochée ? { id_reservation: { cochable, raison } } ; une réservation part sur une feuille si elle a un bon avec
+// un reste et n'est pas déjà sur une feuille non rentrée.
+async function etatsTournee(reservations, bons) {
+  if (!STOCK.bonsActifs) return {};
+  const { tourneesEnCours } = require('./tourneeController');
+  const enCours = await tourneesEnCours(Object.values(bons).map(b => b.id));
+  const STATUT = { preparee: 'pas encore partie', partie: 'partie' };
+  return Object.fromEntries(reservations.map(r => {
+    const bon = bons[r.id];
+    let raison = '';
+    if (r.is_livre) raison = 'Livrée';
+    else if (!bon) raison = 'Sans bon d’enlèvement';
+    else if (enCours[bon.id]) raison = `Sur la feuille n° ${stockEau.formaterCode(enCours[bon.id].code)} (${STATUT[enCours[bon.id].statut]})`;
+    else if (!['ouvert', 'partiel'].includes(bon.statut) || bon.quantite_due - bon.quantite_enlevee <= 0) raison = 'Plus rien à livrer';
+    return [r.id, { cochable: !raison, raison }];
+  }));
+}
+
+// Variables communes des pages avec feuille de tournée
+async function varsTournee(req, reservations, bons, avecFeuilles) {
+  const tourneeController = require('./tourneeController');
+  return {
+    bonsActifs: STOCK.bonsActifs,
+    etats: await etatsTournee(reservations, bons),
+    feuilles: STOCK.bonsActifs && avecFeuilles ? await tourneeController.feuillesDuJour('reservation') : [],
+    formaterCode: stockEau.formaterCode,
+    peutAnnulerFeuille: require('../middleware/autorise').peut(req, 'tournees.annuler'),
+  };
 }
 
 function today() {
@@ -220,17 +251,20 @@ exports.jour = async (req, res) => {
         order: [['date_livraison', 'ASC']],
       }),
     ]);
+    const bons = await bonsParReservation([...duJour, ...enRetard]);
     res.render('reservations/jour', renderVars(req, {
       duJour,
       enRetard,
-      bons: await bonsParReservation([...duJour, ...enRetard]),
+      bons,
       aujourdhui,
       pageTitle: 'Réservations du jour',
+      ...(await varsTournee(req, [...duJour, ...enRetard], bons, true)),
     }));
   } catch (err) {
     console.error('[Reservation] jour :', err);
     res.render('reservations/jour', renderVars(req, {
       duJour: [], enRetard: [], aujourdhui: today(),
+      bonsActifs: false, etats: {}, feuilles: [],
       pageTitle: 'Réservations du jour',
       error: err.message,
     }));
@@ -244,15 +278,18 @@ exports.nonLivrees = async (req, res) => {
       where: { is_livre: false },
       order: [['date_livraison', 'ASC']],
     });
+    const bons = await bonsParReservation(reservations);
     res.render('reservations/non-livrees', renderVars(req, {
       reservations,
-      bons: await bonsParReservation(reservations),
+      bons,
       pageTitle: 'Réservations non livrées',
+      ...(await varsTournee(req, reservations, bons, false)),
     }));
   } catch (err) {
     console.error('[Reservation] non-livrees :', err);
     res.render('reservations/non-livrees', renderVars(req, {
       reservations: [],
+      bonsActifs: false, etats: {}, feuilles: [],
       pageTitle: 'Réservations non livrées',
       error: err.message,
     }));

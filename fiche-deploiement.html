@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiche Déploiement BAMTI</title>
+<!-- Fiche du déploiement global (serveur, « BAMTI Usine », application revendeur) — à imprimer (A4) et à cocher.
+     Résumé de la procédure « DÉPLOIEMENT GLOBAL » de server/commandes.txt, qui reste la référence détaillée.
+     Les cases cochées à l'écran sont gardées dans ce navigateur (bouton « Tout décocher » pour recommencer). -->
+<style>
+  :root {
+    --bleu: #0d4c8b; --vert: #1b7a3d; --orange: #b4500f; --texte: #14213d; --doux: #4b5a70; --bord: #d9e2ee;
+    --bleu-fond: #e8f2fc; --vert-fond: #e7f5ec; --orange-fond: #fdf1e4; --rouge: #c2353e; --rouge-fond: #fdecee;
+    --gris-fond: #f4f6f9;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #eef2f7; color: var(--texte); font: 12.5px/1.35 "Segoe UI", Arial, sans-serif; }
+  .barre { display: flex; gap: 8px; justify-content: center; padding: 10px; }
+  .barre button { font: inherit; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--bleu); background: #fff; color: var(--bleu); cursor: pointer; }
+  .barre button.principal { background: var(--bleu); color: #fff; }
+  .page { width: 210mm; margin: 0 auto 12px; padding: 11mm 12mm; background: #fff; }
+  header { background: linear-gradient(90deg, var(--bleu), var(--orange)); color: #fff; border-radius: 12px; padding: 11px 16px; }
+  header h1 { margin: 0; font-size: 22px; }
+  header p { margin: 2px 0 0; font-size: 12.5px; opacity: .92; }
+  .regle { margin: 10px 0; padding: 8px 12px; border: 3px solid var(--rouge); border-radius: 12px; text-align: center;
+           font-size: 15px; font-weight: 800; color: var(--rouge); }
+  .infos { display: flex; gap: 14px; flex-wrap: wrap; margin: 8px 0 10px; font-size: 12px; color: var(--doux); }
+  .infos span { border-bottom: 1px dotted var(--doux); min-width: 120px; display: inline-block; }
+  section { border: 1.5px solid var(--bord); border-radius: 12px; padding: 9px 12px; margin-bottom: 9px; break-inside: avoid; }
+  section h2 { margin: 0 0 6px; font-size: 14.5px; display: flex; align-items: center; gap: 8px; }
+  .num { flex: none; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; color: #fff; display: grid; place-items: center; font-size: 12px; }
+  .avant { background: var(--gris-fond); } .avant h2 { color: var(--texte); } .avant .num { background: var(--doux); }
+  .veille { background: var(--orange-fond); border-color: #f0c9a6; } .veille h2 { color: var(--orange); } .veille .num { background: var(--orange); }
+  .jour { background: var(--bleu-fond); border-color: #b9d4ef; } .jour h2 { color: var(--bleu); } .jour .num { background: var(--bleu); }
+  .premier { background: var(--vert-fond); border-color: #b5dcc2; } .premier h2 { color: var(--vert); } .premier .num { background: var(--vert); }
+  .rouge { background: var(--rouge-fond); border-color: #f2c3c7; } .rouge h2 { color: var(--rouge); } .rouge .num { background: var(--rouge); }
+  ul.cases { list-style: none; margin: 0; padding: 0; }
+  ul.cases li { display: flex; gap: 7px; align-items: flex-start; margin: 3px 0; }
+  ul.cases input { flex: none; width: 15px; height: 15px; margin: 1px 0 0; accent-color: var(--bleu); }
+  ul.cases label { cursor: pointer; }
+  ul.cases li.fait label { color: var(--doux); text-decoration: line-through; }
+  .sous { font-size: 11.5px; color: var(--doux); display: block; }
+  code { font: 11.5px Consolas, "Courier New", monospace; background: #fff; border: 1px solid var(--bord); border-radius: 4px; padding: 0 4px; white-space: nowrap; }
+  .attention { color: var(--rouge); font-weight: 700; }
+  .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .deux section { margin-bottom: 0; }
+  .saut { break-before: page; }
+  footer { margin-top: 8px; text-align: center; color: var(--doux); font-size: 11.5px; }
+  @media print {
+    body { background: #fff; }
+    .barre { display: none; }
+    .page { margin: 0; width: auto; padding: 0; }
+    header, .num, section { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    ul.cases li.fait label { text-decoration: none; color: inherit; }
+  }
+  @page { size: A4; margin: 9mm; }
+  @media screen and (max-width: 800px) {
+    .page { width: auto; padding: 16px; }
+    .deux { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="barre">
+  <button type="button" class="principal" onclick="window.print()">Imprimer</button>
+  <button type="button" id="toutDecocher">Tout décocher</button>
+</div>
+
+<div class="page">
+  <header>
+    <h1>BAMTI — Déploiement global</h1>
+    <p>Serveur (stock réel, tournées, tickets, cartes) · application « BAMTI Usine » · application revendeur — tout ensemble, le même jour</p>
+  </header>
+
+  <div class="regle">Sauvegarde AVANT tout. Ne rien saisir sur le nouveau système tant que « verifierBase » ne dit pas « Tout est en place ».</div>
+
+  <div class="infos">
+    <div>Date du déploiement : <span>&nbsp;</span></div>
+    <div>Responsable : <span>&nbsp;</span></div>
+    <div>Détail de chaque point : <code>server/commandes.txt</code> → « DÉPLOIEMENT GLOBAL »</div>
+  </div>
+
+  <section class="avant">
+    <h2><span class="num">A</span> Les jours d'avant — préparer</h2>
+    <ul class="cases">
+      <li><input type="checkbox" id="a1"><label for="a1"><strong>Code commité</strong> sur la branche principale (serveur, usine, revendeur).</label></li>
+      <li><input type="checkbox" id="a2"><label for="a2"><strong>Clé de signature « BAMTI Usine »</strong> créée (<code>bamti-usine.jks</code> + <code>keystore.properties</code>) et <strong>deux copies sûres</strong> avec les mots de passe.
+        <span class="sous">Sans cette clé, plus aucune mise à jour ne s'installe par-dessus. Jamais dans Git.</span></label></li>
+      <li><input type="checkbox" id="a3"><label for="a3"><strong>Clé de signature revendeur</strong> créée (<code>bamti-revendeur.jks</code> + <code>keystore.properties</code>) et deux copies sûres.</label></li>
+      <li><input type="checkbox" id="a4"><label for="a4"><strong>APK de production</strong> fabriquées : <code>npm run apk</code> dans <code>usine/</code> puis dans <code>revendeur/</code> (supprimer <code>.env.local</code> avant ; serveur en https) ; committer <code>android/app/build.gradle</code>.</label></li>
+      <li><input type="checkbox" id="a5"><label for="a5"><strong>Serveur de production</strong> : <code>.env</code> avec <code>JWT_SECRET</code> (clé secrète) et <code>RAPPORT_TIMEZONE=Africa/Niamey</code> ; heure du serveur réglée automatiquement.</label></li>
+      <li><input type="checkbox" id="a6"><label for="a6"><strong>À confirmer avec le patron</strong> : prix de la « valeur estimée » des Statistiques famille (<code>config/constantes.js</code>, 350 F).</label></li>
+      <li><input type="checkbox" id="a7"><label for="a7"><strong>Formation faite</strong> : revendeurs · usine (« BAMTI Usine ») · caissière (tournées, tickets, cartes) · livreurs (feuille de tournée) · gestionnaire / admin (validation, suivi, À vérifier, plafonds, exceptions).</label></li>
+      <li><input type="checkbox" id="a8"><label for="a8"><strong>Fiches imprimées</strong> : <code>usine/fiche-usine.html</code> (usine) · <code>server/fiche-caisse.html</code> et <code>server/fiche-cartes.html</code> (caisse).</label></li>
+      <li><input type="checkbox" id="a9"><label for="a9"><strong>Matériel essayé</strong> : lecteur de cartes AQ-2210 sur le PC de la caisse · impression A5 (bons, reçus) · tablettes de l'usine en <strong>date et heure automatiques</strong>.</label></li>
+    </ul>
+  </section>
+
+  <section class="veille">
+    <h2><span class="num">B</span> La veille</h2>
+    <ul class="cases">
+      <li><input type="checkbox" id="b1"><label for="b1"><strong>Revendeurs</strong> : chacun appuie sur « Synchroniser » avec l'<strong>ancienne</strong> application jusqu'à ce qu'il ne lui reste rien.
+        <span class="sous">Le nouveau serveur refuse l'ancienne façon d'envoyer : ce qui n'est pas envoyé la veille serait perdu.</span></label></li>
+      <li><input type="checkbox" id="b2"><label for="b2"><strong>Inventaire initial</strong> préparé : compter les sachets à l'usine (point de départ du nouveau stock).</label></li>
+      <li><input type="checkbox" id="b3"><label for="b3">Prévenir l'équipe : à partir de demain, <strong>aucun sachet ne sort sans scan</strong>.</label></li>
+    </ul>
+  </section>
+
+  <section class="jour saut">
+    <h2><span class="num">C</span> Le jour J — dans cet ordre</h2>
+    <ul class="cases">
+      <li><input type="checkbox" id="c1"><label for="c1"><strong>1. Sauvegarde</strong> de la base de production (<code>mysqldump</code>) et copie du fichier <strong>hors du serveur</strong>.</label></li>
+      <li><input type="checkbox" id="c2"><label for="c2"><strong>2. Contrôle</strong> depuis <code>server/</code> : <code>node scripts/verifierBase.js</code> → noter ce qui manque ; comparer l'heure affichée avec une montre.</label></li>
+      <li><input type="checkbox" id="c3"><label for="c3"><strong>3. SQL</strong> : exécuter les sections manquantes de <code>commandes.txt</code>, dans l'ordre de la liste (points a à p ; une section déjà passée se saute).
+        <span class="sous">Ne pas exécuter en production : la création de bamti_test, la vue situation_detail_vente, les requêtes de contrôle.</span></label></li>
+      <li><input type="checkbox" id="c4"><label for="c4"><strong>4. Recontrôle</strong> : <code>node scripts/verifierBase.js</code> doit répondre <strong>« Tout est en place »</strong>. <span class="attention">Sinon : on s'arrête là.</span></label></li>
+      <li><input type="checkbox" id="c5"><label for="c5"><strong>5. Code serveur</strong> déployé, puis <code>npm install</code> (nouvelle dépendance bwip-js).</label></li>
+      <li><input type="checkbox" id="c6"><label for="c6"><strong>6. Réglages</strong> : <code>config/stock.js</code> → <code>bonsActifs: false</code> pour l'instant ; <code>config/caisse.js</code> (DATE_DEBUT, destinataires) ; redémarrer (<code>pm2 restart …</code>).</label></li>
+      <li><input type="checkbox" id="c7"><label for="c7"><strong>7. Comptes « usine »</strong> créés sur le web (Utilisateurs) : <strong>une personne = un compte</strong>.</label></li>
+      <li><input type="checkbox" id="c8"><label for="c8"><strong>8. Inventaire initial</strong> saisi (comptage de la veille).</label></li>
+      <li><input type="checkbox" id="c9"><label for="c9"><strong>9. Bascule</strong> : <code>config/stock.js</code> → <code>bonsActifs: true</code>, redémarrer, puis <strong>une seule fois</strong> : <code>node scripts/bascule.js</code>
+        <span class="sous">Donne un bon aux commandes en attente, réservations non livrées et tickets non livrés. Noter le compte rendu (« Bons créés : … »). Le relancer ne crée rien de plus.</span></label></li>
+      <li><input type="checkbox" id="c10"><label for="c10"><strong>10. Cartes</strong> : membres de la famille créés, cartes imprimées, <strong>plafonds réglés</strong> (sans plafond : refusé) ; cartes des clients prépayés imprimées (jamais la carte d'« Anonyme »).</label></li>
+      <li><input type="checkbox" id="c11"><label for="c11"><strong>11. Contrôle des cartes</strong> (lecture seule) : <code>node scripts/controleCartes.js</code> → « Tout est en ordre ».</label></li>
+      <li><input type="checkbox" id="c12"><label for="c12"><strong>12. Tablettes de l'usine</strong> : heure automatique → installer « BAMTI Usine » → 1re connexion <strong>avec Internet</strong> → autoriser la caméra.</label></li>
+      <li><input type="checkbox" id="c13"><label for="c13"><strong>13. Téléphones des revendeurs</strong> (après la synchronisation de la veille) : <strong>désinstaller l'ancienne</strong> application → installer la nouvelle → se reconnecter avec Internet.
+        <span class="sous">Nouvelle clé : l'ancienne application ne peut pas être remplacée par-dessus. Les mises à jour suivantes, si.</span></label></li>
+      <li><input type="checkbox" id="c14"><label for="c14"><strong>14. Anciennes ventes en attente</strong> : Revendeurs → Suivi des revendeurs → « Anciennes données — En attente de validation » → l'admin valide chaque ligne.</label></li>
+    </ul>
+  </section>
+
+  <section class="premier">
+    <h2><span class="num">D</span> Le premier jour — vérifier que tout tourne</h2>
+    <div class="deux">
+      <section>
+        <h2>Revendeurs et usine</h2>
+        <ul class="cases">
+          <li><input type="checkbox" id="d1"><label for="d1">Demande du revendeur → validation + bonus (web) → <strong>chargement</strong> scanné à l'usine.</label></li>
+          <li><input type="checkbox" id="d2"><label for="d2">Ventes limitées au chargé → clôture avec remise → Caisse → Recevoir.</label></li>
+          <li><input type="checkbox" id="d3"><label for="d3"><strong>Retour du soir</strong> à l'usine → Suivi des revendeurs, Dettes, À vérifier.</label></li>
+          <li><input type="checkbox" id="d4"><label for="d4">« BAMTI Usine » : scan du QR d'un reçu de vente → retrait ; le bon et le stock bougent sur le web.</label></li>
+          <li><input type="checkbox" id="d5"><label for="d5">Essai <strong>sans réseau</strong> (bandeau orange) puis retour du réseau (« Envoyé »).</label></li>
+          <li><input type="checkbox" id="d6"><label for="d6">Production, perte, inventaire depuis la tablette → page « À vérifier » (admin).</label></li>
+        </ul>
+      </section>
+      <section>
+        <h2>Caisse : tournées, tickets, cartes</h2>
+        <ul class="cases">
+          <li><input type="checkbox" id="d7"><label for="d7"><strong>Commande</strong> : feuille de tournée (QR) → chargement → retour → Tournées : rentrée → « Valider ».</label></li>
+          <li><input type="checkbox" id="d8"><label for="d8"><strong>Réservation</strong> : feuille → chargement → retour → « livrée » toute seule.</label></li>
+          <li><input type="checkbox" id="d9"><label for="d9"><strong>Ticket</strong> : « Remettre le bon » → scan usine → LIVRE → le soir « Effectuer vente ».</label></li>
+          <li><input type="checkbox" id="d10"><label for="d10"><strong>Carte famille</strong> : lire → doter → bon → scan à l'usine.</label></li>
+          <li><input type="checkbox" id="d11"><label for="d11"><strong>Carte client</strong> : charger (reçu) → retirer (bon : ancien solde → reste) → relevé.</label></li>
+          <li><input type="checkbox" id="d12"><label for="d12">Le soir : pastille <strong>Tournées à 0</strong> ; argent des cartes dans la clôture du caissier.</label></li>
+        </ul>
+      </section>
+    </div>
+  </section>
+
+  <div class="deux">
+    <section class="avant">
+      <h2><span class="num">E</span> Les premières semaines</h2>
+      <ul class="cases">
+        <li><input type="checkbox" id="e1"><label for="e1"><strong>Inventaire chaque semaine</strong> (comparer le compté et le stock du système).</label></li>
+        <li><input type="checkbox" id="e2"><label for="e2">Page « À vérifier » (admin) regardée chaque jour.</label></li>
+        <li><input type="checkbox" id="e3"><label for="e3">Bons non soldés anciens (orange / rouge) : appeler les clients.</label></li>
+        <li><input type="checkbox" id="e4"><label for="e4"><code>node scripts/controleCartes.js</code> de temps en temps.</label></li>
+      </ul>
+    </section>
+    <section class="rouge">
+      <h2><span class="num">!</span> Retour arrière (problème grave le jour même)</h2>
+      <ul class="cases">
+        <li><input type="checkbox" id="f1"><label for="f1">Remettre l'ancien code serveur et l'ancienne APK, puis restaurer la <strong>sauvegarde du point C1</strong>.</label></li>
+        <li><input type="checkbox" id="f2"><label for="f2"><span class="attention">Tout ce qui a été saisi depuis est perdu</span> (ventes, paiements, journées) : le noter sur papier <strong>avant</strong> de restaurer.</label></li>
+        <li><input type="checkbox" id="f3"><label for="f3">Pour défaire une seule modification : « Retour arrière » de la section SQL concernée.</label></li>
+      </ul>
+    </section>
+  </div>
+
+  <footer>Entreprise BAMTI — fiche du déploiement global · référence détaillée : server/commandes.txt</footer>
+</div>
+
+<script>
+  // Cases cochées gardées dans ce navigateur (sans effet si le stockage est bloqué)
+  const CLE = 'bamti-fiche-deploiement';
+  const lire = () => { try { return JSON.parse(localStorage.getItem(CLE)) || {}; } catch (e) { return {}; } };
+  const ecrire = etat => { try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch (e) { /* stockage indisponible */ } };
+  const etat = lire();
+  document.querySelectorAll('ul.cases input[type=checkbox]').forEach(c => {
+    c.checked = !!etat[c.id];
+    c.closest('li').classList.toggle('fait', c.checked);
+    c.addEventListener('change', () => {
+      etat[c.id] = c.checked;
+      c.closest('li').classList.toggle('fait', c.checked);
+      ecrire(etat);
+    });
+  });
+  document.getElementById('toutDecocher').addEventListener('click', () => {
+    if (!confirm('Décocher toutes les cases ?')) return;
+    document.querySelectorAll('ul.cases input[type=checkbox]').forEach(c => { c.checked = false; c.closest('li').classList.remove('fait'); });
+    ecrire({});
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bon d'enlèvement — ticket n° <%= ticket.id %></title>
+<%# Bon remis par la caissière à la personne envoyée par le client (Étape 3, fonctionnalité 8) —
+    ticketController.ficheBon. L'usine scanne le QR dans « BAMTI Usine » et remet les sachets. %>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 Arial, Helvetica, sans-serif; color: #111; background: #eef1f5; }
+  .barre { display: flex; gap: 8px; justify-content: center; padding: 10px; }
+  .barre a, .barre button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid #0a7fc9; background: #fff; color: #0a7fc9; text-decoration: none; cursor: pointer; }
+  .barre button { background: #0a7fc9; color: #fff; }
+  .page { width: 148mm; margin: 0 auto 16px; padding: 10mm; background: #fff; }
+  .entete { text-align: center; border-bottom: 2px solid #111; padding-bottom: 6px; margin-bottom: 10px; }
+  .entete h1 { margin: 0; font-size: 18px; }
+  .entete p { margin: 2px 0 0; font-size: 12px; }
+  .bloc { display: flex; gap: 14px; align-items: center; }
+  .qr { width: 42mm; height: 42mm; flex: none; padding: 3mm; background: #fff; }
+  .qr svg { width: 100%; height: 100%; }
+  .numero { font-size: 22px; font-weight: 800; letter-spacing: 2px; }
+  .quantite { font-size: 30px; font-weight: 800; margin: 4px 0; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { border: 1px solid #777; padding: 6px; text-align: left; }
+  th { width: 38%; background: #eef1f5; }
+  .consigne { font-size: 12px; margin-top: 10px; }
+  .signatures { display: flex; justify-content: space-between; margin-top: 22px; font-size: 12px; }
+  .signatures div { width: 45%; border-top: 1px solid #555; padding-top: 4px; }
+  @media print { body { background: #fff; } .barre { display: none; } .page { margin: 0; width: auto; padding: 0; } th { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+  @page { size: A5; margin: 8mm; }
+</style>
+</head>
+<body>
+  <div class="barre">
+    <a href="/tickets/index">← Retour aux tickets</a>
+    <button type="button" onclick="window.print()">Imprimer</button>
+  </div>
+  <div class="page" data-bon="<%= bon.code %>">
+    <div class="entete">
+      <h1>Entreprise BAMTI — Bon d'enlèvement</h1>
+      <p>Ticket n° <%= ticket.id %> · à présenter à l'usine</p>
+    </div>
+    <div class="bloc">
+      <div class="qr"><%- qr %></div>
+      <div>
+        <div class="numero">N° <%= codeAffiche %></div>
+        <div class="quantite"><%= ticket.quantite %> sachets</div>
+        <div>Client : <strong><%= client %></strong></div>
+      </div>
+    </div>
+    <table>
+      <tr><th>Personne envoyée</th><td><%= ticket.nom_chauffeur %></td></tr>
+      <tr><th>Voiture</th><td><%= ticket.marque_voiture %></td></tr>
+      <tr><th>Bon remis</th><td><%= ticket.date_remise_bon ? new Date(ticket.date_remise_bon).toLocaleString('fr-FR', { timeZone: 'Africa/Niamey', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—' %><%= remisPar ? ` par ${remisPar}` : '' %></td></tr>
+    </table>
+    <p class="consigne">L'usine scanne le QR et remet les sachets. Aucun sachet ne sort sans scan.</p>
+    <div class="signatures">
+      <div>Caisse :</div>
+      <div>Usine :</div>
+    </div>
+  </div>
+  <script>
+    if (new URLSearchParams(location.search).get('imprimer') === '1') window.addEventListener('load', () => window.print());
+  </script>
+</body>
+</html>

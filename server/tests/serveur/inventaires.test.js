@@ -156,7 +156,7 @@ describe('rappel hebdomadaire', () => {
 });
 
 describe('droits et accès', () => {
-  test.each(['admin', 'gestionnaire'])('%s ouvre la page', async (profil) => {
+  test.each(['admin', 'gestionnaire', 'usine'])('%s ouvre la page', async (profil) => {
     const u = await connecterWeb(profil);
     expect((await u.agent.get('/inventaires/index')).status).toBe(200);
   });

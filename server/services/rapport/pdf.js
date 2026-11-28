@@ -14,6 +14,7 @@ const TEMPLATE_PATH = path.join(__dirname, '..', '..', 'public', 'modeldoc', 'ra
 const LIBELLES = {
   livrer: 'Livraison',
   usine: 'Usine',
+  carte: 'Chargement carte',
   total: 'Paiement total',
   echellonner: 'Paiement échelonné'
 };

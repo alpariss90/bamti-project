@@ -64,14 +64,18 @@ function statutSelon(bon) {
   return bon.quantite_enlevee >= bon.quantite_due ? 'solde' : 'partiel';
 }
 
-// 10 chiffres tirés au hasard, impossibles à deviner, uniques en base
+// 10 chiffres tirés au hasard, impossibles à deviner, uniques en base parmi les bons ET les tournées
+// (Étape 3 : le QR d'une feuille de tournée a le même format ; l'application reconnaît « bon » ou « tournée »)
 async function genererCode(transaction) {
   for (let essai = 0; essai < 5; essai++) {
     const code = String(crypto.randomInt(0, 1e10)).padStart(10, '0');
-    const existe = await BonEnlevement.count({ where: { code }, transaction });
-    if (!existe) return code;
+    const [bons, tournees] = await Promise.all([
+      BonEnlevement.count({ where: { code }, transaction }),
+      db.Tournee ? db.Tournee.count({ where: { code }, transaction }) : 0,
+    ]);
+    if (!bons && !tournees) return code;
   }
-  throw new Error('Impossible de générer un code de bon unique.');
+  throw new Error('Impossible de générer un code unique.');
 }
 
 // =======================
@@ -122,6 +126,9 @@ async function chargerBonVerrouille({ id_bon, code }, t) {
 }
 
 // Mouvement déjà reçu (même uuid) : renvoyé tel quel, jamais compté deux fois
+// Pourquoi un bon est clôturé : journée du revendeur terminée, commande terminée (Étape 3)
+const raisonCloture = bon => (bon.origine_type === 'commande' ? 'commande terminée' : 'journée du revendeur terminée');
+
 async function mouvementExistant(uuid, t) {
   return uuid ? MouvementStock.findOne({ where: { uuid }, transaction: t }) : null;
 }
@@ -175,8 +182,9 @@ async function cloturerBon(idBon, transaction) {
 // accepterDepassement : synchronisation d'opérations faites hors ligne — les sachets sont déjà partis,
 // on enregistre quand même mais le mouvement est marqué en anomalie pour vérification.
 // chargementRevendeur : un bon de revendeur ne se retire que par le chargement (services/journeeRevendeur.js),
-// en totalité : le magasinier ne modifie pas la quantité.
-async function enlever({ id_bon, code, quantite, id_user, source = 'web', uuid, date_operation, accepterDepassement = false, chargementRevendeur = false }, transaction) {
+// en totalité : l’usine ne modifie pas la quantité.
+// id_tournee : retrait fait au départ d'une tournée (services/tournees.js)
+async function enlever({ id_bon, code, quantite, id_user, source = 'web', uuid, date_operation, accepterDepassement = false, chargementRevendeur = false, id_tournee = null }, transaction) {
   if (!entierPositif(quantite)) throw new ErreurStock('La quantité à enlever doit être un nombre entier positif.');
   const q = Number(quantite);
 
@@ -199,7 +207,7 @@ async function enlever({ id_bon, code, quantite, id_user, source = 'web', uuid, 
       if (!accepterDepassement) throw new ErreurStock('Ce bon est annulé : aucun sachet ne peut être remis.');
       anomalie = true;
     } else if (bon.statut === 'cloture') {
-      if (!accepterDepassement) throw new ErreurStock('Ce bon est clôturé (journée du revendeur terminée) : aucun sachet ne peut être remis.');
+      if (!accepterDepassement) throw new ErreurStock(`Ce bon est clôturé (${raisonCloture(bon)}) : aucun sachet ne peut être remis.`);
       anomalie = true;
     } else if (reste === 0) {
       if (!accepterDepassement) throw new ErreurStock(`Ce bon a déjà été entièrement retiré${await dernierEnlevement(bon, t)}.`);
@@ -212,12 +220,15 @@ async function enlever({ id_bon, code, quantite, id_user, source = 'web', uuid, 
     bon.quantite_enlevee += q;
     bon.statut = statutSelon(bon);
     await bon.save({ transaction: t });
+    // Ticket (Étape 3 F8) : « LIVRE » quand son bon est entièrement retiré (ou de nouveau « BON REMIS » après un retour)
+    await require('./ticketsBons').majApresMouvement(bon, t);
 
     const mouvement = await MouvementStock.create({
       uuid: uuid || crypto.randomUUID(),
       type: 'enlevement',
       quantite: -q,
       id_bon: bon.id,
+      id_tournee,
       id_user,
       source,
       date_operation: date_operation || new Date(),
@@ -231,7 +242,8 @@ async function enlever({ id_bon, code, quantite, id_user, source = 'web', uuid, 
 // Sachets ramenés à l'usine sur un bon : ils rentrent en stock et le bon retrouve son reste.
 // Quantité au plus égale à ce qui a été enlevé sur ce bon.
 // retourRevendeur : sur un bon de revendeur, seul le retour du soir (services/journeeRevendeur.js) remet des sachets.
-async function retourner({ id_bon, code, quantite, id_user, source = 'web', uuid, date_operation, motif, accepterDepassement = false, retourRevendeur = false }, transaction) {
+// id_tournee : retour d'une tournée (services/tournees.js)
+async function retourner({ id_bon, code, quantite, id_user, source = 'web', uuid, date_operation, motif, accepterDepassement = false, retourRevendeur = false, id_tournee = null }, transaction) {
   if (!entierPositif(quantite)) throw new ErreurStock('La quantité ramenée doit être un nombre entier positif.');
   const q = Number(quantite);
 
@@ -242,7 +254,7 @@ async function retourner({ id_bon, code, quantite, id_user, source = 'web', uuid
     const bon = await chargerBonVerrouille({ id_bon, code }, t);
     let anomalie = false;
     if (bon.statut === 'cloture' && !accepterDepassement) {
-      throw new ErreurStock('Ce bon est clôturé (journée du revendeur terminée) : plus aucun retour possible.');
+      throw new ErreurStock(`Ce bon est clôturé (${raisonCloture(bon)}) : plus aucun retour possible.`);
     }
     if (bon.origine_type === 'revendeur' && !retourRevendeur) {
       throw new ErreurStock('Les sachets d’un revendeur se ramènent par le retour du soir (page « Revendeurs du jour »).');
@@ -257,12 +269,15 @@ async function retourner({ id_bon, code, quantite, id_user, source = 'web', uuid
     bon.quantite_enlevee -= q;
     bon.statut = statutSelon(bon);
     await bon.save({ transaction: t });
+    // Ticket (Étape 3 F8) : « LIVRE » quand son bon est entièrement retiré (ou de nouveau « BON REMIS » après un retour)
+    await require('./ticketsBons').majApresMouvement(bon, t);
 
     const mouvement = await MouvementStock.create({
       uuid: uuid || crypto.randomUUID(),
       type: 'retour',
       quantite: q,
       id_bon: bon.id,
+      id_tournee,
       id_user,
       source,
       date_operation: date_operation || new Date(),
@@ -440,6 +455,7 @@ module.exports = {
   formaterCode,
   codeBonValide,
   qrCodeSVG,
+  genererCode,
   resteBon,
   creerBon,
   trouverBon,

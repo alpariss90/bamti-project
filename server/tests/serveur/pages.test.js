@@ -63,14 +63,14 @@ const PAGES = [
   ['/membres/index', 'membres'],
   ['/retrait/index', 'stock.scanner'],
   ['/bons/index', 'stock.bons'],
-  ['/pertes/index', 'stock.perte'],
-  ['/inventaires/index', 'stock.inventaire'],
+  ['/pertes/index', 'stock.pertes'],
+  ['/inventaires/index', 'stock.inventaires'],
   ['/journees-revendeur/index', 'journees_revendeur'],
   ['/revendeurs/dettes', 'revendeurs'],
   ['/revendeurs/verifier', 'revendeurs.verifier'],
 ];
 
-const PROFILS = ['admin', 'gestionnaire', 'caissier', 'visualisation', 'magasinier', 'revendeur'];
+const PROFILS = ['admin', 'gestionnaire', 'caissier', 'visualisation', 'magasinier', 'usine', 'revendeur'];
 
 // Toutes les pages web passent d'abord par autorise('accueil') (app.use('/') dans app.js)
 const autorise = (profil, permission) =>

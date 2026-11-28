@@ -30,7 +30,10 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.DATE,
       allowNull: true,
       defaultValue: null
-    }
+    },
+    // Étape 3 F8 (après la bascule) : bon remis par la caissière à la personne envoyée par le client
+    date_remise_bon: { type: DataTypes.DATE, allowNull: true },
+    id_user_remise: { type: DataTypes.INTEGER, allowNull: true }
   }, {
     tableName: 'tickets',
     timestamps: true

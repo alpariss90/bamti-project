@@ -2,6 +2,8 @@
 //const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim() || 'http://10.98.13.204:3300';
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim() || 'https://eau.bam-ti.com';
 
+export const MESSAGE_SANS_CONNEXION = 'Impossible de joindre le serveur : vérifiez votre connexion Internet.';
+
 export class ApiError extends Error {
   status: number;
 
@@ -24,10 +26,16 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     headers.set('Authorization', `Bearer ${options.token}`);
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch (_erreurReseau) {
+    // Pas de réseau, ou serveur injoignable (le navigateur dirait seulement « Failed to fetch »)
+    throw new ApiError(MESSAGE_SANS_CONNEXION, 0);
+  }
 
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {

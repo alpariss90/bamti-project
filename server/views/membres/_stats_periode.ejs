@@ -1,0 +1,41 @@
+<%# Choix de la période des statistiques de la famille (Étape 4 F6) — inclus par statistiques.ejs et statistiques_membre.ejs.
+    Variables : action (URL du formulaire), periode, choix, erreur. %>
+<style>
+  @media print {
+    #page-topbar, .app-menu, .navbar-menu, .vertical-overlay, footer, .footer, .no-print, #back-to-top { display: none !important; }
+    .main-content { margin-left: 0 !important; }
+    .page-content { padding: 0 !important; }
+    body { background: #fff !important; }
+    .card { box-shadow: none !important; border: 0 !important; }
+    a { color: inherit !important; text-decoration: none !important; }
+  }
+</style>
+<form method="GET" action="<%= action %>" class="row g-2 align-items-end no-print" id="formPeriode">
+  <div class="col-auto">
+    <label class="form-label mb-0 small">Période</label>
+    <select name="periode" class="form-select" id="choixPeriode">
+      <% Object.entries(choix).forEach(([k, libelle]) => { %>
+        <option value="<%= k %>" <%= periode.choix === k ? 'selected' : '' %>><%= libelle %></option>
+      <% }) %>
+    </select>
+  </div>
+  <div class="col-auto dates-libres">
+    <label class="form-label mb-0 small">Du</label>
+    <input type="date" name="du" class="form-control" value="<%= periode.choix === 'libre' ? periode.debut : '' %>">
+  </div>
+  <div class="col-auto dates-libres">
+    <label class="form-label mb-0 small">Au</label>
+    <input type="date" name="au" class="form-control" value="<%= periode.choix === 'libre' ? periode.fin : '' %>">
+  </div>
+  <div class="col-auto"><button class="btn btn-primary" type="submit"><i class="bi bi-funnel"></i> Afficher</button></div>
+  <div class="col-auto ms-auto"><button class="btn btn-outline-secondary" type="button" onclick="window.print()"><i class="bi bi-printer"></i> Imprimer</button></div>
+</form>
+<% if (erreur) { %><div class="alert alert-danger mt-2 mb-0 no-print" data-erreur="1"><%= erreur %> Le mois en cours est affiché.</div><% } %>
+<script>
+  (() => {
+    const choix = document.getElementById('choixPeriode');
+    const maj = () => document.querySelectorAll('.dates-libres').forEach(e => { e.style.display = choix.value === 'libre' ? '' : 'none'; });
+    choix.addEventListener('change', maj);
+    maj();
+  })();
+</script>

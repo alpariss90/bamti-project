@@ -1,12 +1,39 @@
 // Suivi des revendeurs (Étape 1 bis, fonctionnalité 9) : journées (chiffres, remise, retour), dettes en sachets,
-// vérifications par l'admin (anomalies de retour, clôtures de secours).
+// vérifications par l'admin (anomalies de retour, clôtures de secours ; Étape 2 F9 : anomalies de l'application
+// « BAMTI Usine » — opérations faites hors ligne acceptées mais en conflit, ou reçues plus de 24 h après le scan).
 // Le remboursement des dettes est en suspens (à décider avec le patron) : on les enregistre et on les affiche.
 const { Op, QueryTypes } = require('sequelize');
 const db = require('../models');
 const jr = require('../services/journeeRevendeur');
 const { aujourdhui, ajouterJours } = require('../services/rapport/periode');
 
-const { sequelize, User, JourneeRevendeur, ChargementRevendeur, RetourRevendeur, CaisseJournee, CaisseRemise, CaisseRemiseLigne } = db;
+const { sequelize, User, JourneeRevendeur, ChargementRevendeur, RetourRevendeur, CaisseJournee, CaisseRemise, CaisseRemiseLigne, MouvementStock, BonEnlevement } = db;
+const stockEau = require('../services/stockEau');
+
+// Anomalies de l'application : seulement les opérations venues du téléphone (les retours du soir des revendeurs
+// ont leur propre partie). Non vérifiée après 48 h : « En retard » (décision du 2026-11-26).
+const DELAI_VERIFICATION_MS = 48 * 3600 * 1000;
+const anomaliesApplication = verifiees => ({
+  anomalie: true, source: 'mobile', anomalie_verifiee_par: verifiees ? { [Op.ne]: null } : null,
+});
+const inclureBon = [
+  { model: BonEnlevement, as: 'bon', attributes: ['id', 'code', 'origine_type', 'origine_id', 'beneficiaire', 'quantite_due', 'quantite_enlevee', 'statut'] },
+  { model: User, as: 'auteur', attributes: ['nom', 'login'] },
+];
+
+// Autres retraits des mêmes bons (comprendre un doublon) : { id_bon: [mouvements] }
+async function retraitsDesBons(operations) {
+  const ids = [...new Set(operations.map(o => o.id_bon).filter(Boolean))];
+  if (!ids.length) return {};
+  const retraits = await MouvementStock.findAll({
+    where: { id_bon: { [Op.in]: ids }, type: 'enlevement' },
+    include: [{ model: User, as: 'auteur', attributes: ['nom', 'login'] }],
+    order: [['date_operation', 'ASC']],
+  });
+  const parBon = {};
+  for (const r of retraits) (parBon[r.id_bon] = parBon[r.id_bon] || []).push(r);
+  return parBon;
+}
 
 const estDate = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
 const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
@@ -137,21 +164,28 @@ exports.dettesRevendeur = async (req, res) => {
 exports.aVerifier = async (req, res) => {
   try {
     const inclureJournee = [{ model: JourneeRevendeur, as: 'journee', include: [{ model: User, as: 'revendeur', attributes: ['nom'] }] }];
-    const [anomalies, secours, anomaliesVues, secoursVus] = await Promise.all([
+    const [anomalies, secours, anomaliesVues, secoursVus, operations, operationsVues] = await Promise.all([
       RetourRevendeur.findAll({ where: { anomalie: true, anomalie_verifiee_par: null }, include: inclureJournee, order: [['createdAt', 'ASC']] }),
       JourneeRevendeur.findAll({ where: { cloture_par: 'gestionnaire', secours_verifie_par: null }, include: [{ model: User, as: 'revendeur', attributes: ['nom'] }], order: [['date_cloture', 'ASC']] }),
       RetourRevendeur.findAll({ where: { anomalie: true, anomalie_verifiee_par: { [Op.ne]: null } }, include: inclureJournee, order: [['anomalie_verifiee_le', 'DESC']], limit: 20 }),
       JourneeRevendeur.findAll({ where: { cloture_par: 'gestionnaire', secours_verifie_par: { [Op.ne]: null } }, include: [{ model: User, as: 'revendeur', attributes: ['nom'] }], order: [['secours_verifie_le', 'DESC']], limit: 20 }),
+      MouvementStock.findAll({ where: anomaliesApplication(false), include: inclureBon, order: [['createdAt', 'ASC']] }),
+      MouvementStock.findAll({ where: anomaliesApplication(true), include: inclureBon, order: [['anomalie_verifiee_le', 'DESC']], limit: 20 }),
     ]);
+    const retraits = await retraitsDesBons(operations);
+    const maintenant = Date.now();
+    const enRetard = Object.fromEntries(operations.map(o => [o.id, maintenant - new Date(o.createdAt).getTime() > DELAI_VERIFICATION_MS]));
     const noms = await nomsUtilisateurs([
       ...anomalies.map(a => a.id_user), ...anomaliesVues.map(a => a.anomalie_verifiee_par),
       ...secours.map(j => j.id_user_cloture), ...secoursVus.map(j => j.secours_verifie_par), ...secoursVus.map(j => j.id_user_cloture),
+      ...operationsVues.map(o => o.anomalie_verifiee_par),
     ]);
     const remises = {};
     for (const j of [...secours, ...secoursVus]) remises[j.id] = await remiseDe(j.id_caisse_journee);
     res.render('revendeurs/verifier', {
-      pageTitle: 'À vérifier — revendeurs',
+      pageTitle: 'À vérifier',
       anomalies, secours, anomaliesVues, secoursVus, noms, remises,
+      operations, operationsVues, retraits, enRetard, formaterCode: stockEau.formaterCode,
       message: req.flash('message')[0] || null,
     });
   } catch (err) {
@@ -175,6 +209,18 @@ exports.verifierAnomalie = async (req, res) => {
   if (r.anomalie_verifiee_par) return retourVerifier(req, res, 'Cette anomalie a déjà été vérifiée.', 'warning');
   await r.update({ anomalie_verifiee_par: req.session.user.id, anomalie_verifiee_le: new Date(), anomalie_commentaire: commentaire.slice(0, 500) });
   return retourVerifier(req, res, 'Anomalie marquée comme vérifiée.', 'success');
+};
+
+// ── POST /revendeurs/verifier/operation/:id : anomalie de l'application, commentaire (obligatoire) ──
+// Ne corrige rien : le stock est déjà juste (les sachets sont partis) ; une correction passe par les outils existants.
+exports.verifierOperation = async (req, res) => {
+  const commentaire = String(req.body.commentaire || '').trim();
+  if (!commentaire) return retourVerifier(req, res, 'Indiquez ce que vous avez constaté (commentaire obligatoire).', 'danger');
+  const m = await MouvementStock.findByPk(Number(req.params.id) || 0);
+  if (!m || !m.anomalie || m.source !== 'mobile') return retourVerifier(req, res, 'Anomalie introuvable.', 'danger');
+  if (m.anomalie_verifiee_par) return retourVerifier(req, res, 'Cette anomalie a déjà été vérifiée.', 'warning');
+  await m.update({ anomalie_verifiee_par: req.session.user.id, anomalie_verifiee_le: new Date(), anomalie_commentaire: commentaire.slice(0, 500) });
+  return retourVerifier(req, res, 'Anomalie de l’application marquée comme vérifiée.', 'success');
 };
 
 // ── POST /revendeurs/verifier/secours/:id : commentaire (obligatoire) ───────────────

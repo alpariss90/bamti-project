@@ -1,5 +1,5 @@
 // Page « Revendeurs du jour » (Étape 1 bis, fonctionnalité 3) : tous les revendeurs et l'avancement de leur journée ;
-// validation des demandes (admin, gestionnaire), demande de secours et chargement (gestionnaire, magasinier).
+// validation des demandes (admin, gestionnaire), demande de secours (gestionnaire, usine), chargement et retour du soir (usine seule).
 // Règles : services/journeeRevendeur.js. Droits : journees_revendeur.* (config/permissions.js).
 const { Op } = require('sequelize');
 const db = require('../models');
@@ -147,7 +147,7 @@ exports.annuler = async (req, res) => {
   }
 };
 
-// ── POST /journees-revendeur/demande : id_revendeur, quantite (gestionnaire, magasinier : secours) ──
+// ── POST /journees-revendeur/demande : id_revendeur, quantite (gestionnaire, usine : secours) ──
 exports.demande = async (req, res) => {
   try {
     await jr.demander({ id_revendeur: req.body.id_revendeur, quantite: req.body.quantite, source: 'web', id_user: req.session.user.id });
@@ -157,7 +157,7 @@ exports.demande = async (req, res) => {
   }
 };
 
-// ── POST /journees-revendeur/charger : id_chargement ou code (gestionnaire, magasinier) ───────
+// ── POST /journees-revendeur/charger : id_chargement ou code (usine) ───────
 exports.charger = async (req, res) => {
   try {
     const c = await jr.charger({
@@ -173,7 +173,7 @@ exports.charger = async (req, res) => {
   }
 };
 
-// ── Retour du soir (gestionnaire, magasinier) ────────────────────────────────────
+// ── Retour du soir (usine) ────────────────────────────────────
 
 const dateFR = d => String(d).slice(0, 10).split('-').reverse().join('/');
 

@@ -9,17 +9,20 @@ const { calculerStock } = require('../../controllers/stockSachetController');
 const { Vente, StockSachetEntree } = db;
 
 let admin;
+let usine;
 let client;
 
 beforeEach(async () => {
   await viderBase();
   admin = await connecterWeb('admin');
+  usine = await connecterWeb('usine');
   client = await creerClient();
 });
 
 afterAll(fermer);
 
-const produire = (quantite) => admin.agent.post('/stock-sachet/create').type('form')
+// La production est enregistrée par l'usine (le gestionnaire en secours ; l'admin consulte)
+const produire = (quantite) => usine.agent.post('/stock-sachet/create').type('form')
   .send({ quantite, date_production: aujourdhui(), observation: 'test' });
 
 test('production enregistrée : le stock augmente', async () => {

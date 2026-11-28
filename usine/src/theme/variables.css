@@ -1,0 +1,302 @@
+/* ═════════════════════════════════════════════════════════════════════════════
+   Thème « BAMTI Usine » — couleurs tirées du logo BAM.TI :
+   bleu eau (cercle du logo), indigo (personnages), ciel (reflet). Thème clair uniquement :
+   l'application est utilisée à l'usine, en plein jour.
+   ═════════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* Marque */
+  --bamti-bleu: #0a7fc9;
+  --bamti-bleu-fonce: #075d96;
+  --bamti-indigo: #2e3192;
+  --bamti-ciel: #4fc3f7;
+  --bamti-degrade: linear-gradient(135deg, #2e3192 0%, #0a7fc9 55%, #29a9e8 100%);
+  /* Dégradé horizontal : identique de haut en bas, donc sans couture entre l'en-tête et le bandeau */
+  --bamti-degrade-horizontal: linear-gradient(90deg, #2e3192 0%, #0a7fc9 60%, #29a9e8 100%);
+
+  /* Surfaces */
+  --bamti-fond: #f3f6fa;
+  --bamti-carte: #ffffff;
+  --bamti-bord: #e3e9f1;
+  --bamti-texte: #14213d;
+  --bamti-texte-doux: #64748b;
+  --bamti-ombre: 0 6px 20px rgba(20, 33, 61, 0.07), 0 1px 3px rgba(20, 33, 61, 0.06);
+  --bamti-ombre-forte: 0 12px 32px rgba(46, 49, 146, 0.18);
+  --bamti-rayon: 18px;
+
+  /* Couleurs Ionic */
+  --ion-color-primary: #0a7fc9;
+  --ion-color-primary-rgb: 10, 127, 201;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-contrast-rgb: 255, 255, 255;
+  --ion-color-primary-shade: #0970b1;
+  --ion-color-primary-tint: #238cce;
+
+  --ion-color-secondary: #2e3192;
+  --ion-color-secondary-rgb: 46, 49, 146;
+  --ion-color-secondary-contrast: #ffffff;
+  --ion-color-secondary-contrast-rgb: 255, 255, 255;
+  --ion-color-secondary-shade: #282b80;
+  --ion-color-secondary-tint: #43469d;
+
+  --ion-color-tertiary: #4fc3f7;
+  --ion-color-tertiary-rgb: 79, 195, 247;
+  --ion-color-tertiary-contrast: #0b2a3d;
+  --ion-color-tertiary-contrast-rgb: 11, 42, 61;
+  --ion-color-tertiary-shade: #46acd9;
+  --ion-color-tertiary-tint: #61c9f8;
+
+  --ion-color-success: #16a36a;
+  --ion-color-success-rgb: 22, 163, 106;
+  --ion-color-success-contrast: #ffffff;
+  --ion-color-success-contrast-rgb: 255, 255, 255;
+  --ion-color-success-shade: #13905d;
+  --ion-color-success-tint: #2dac79;
+
+  --ion-color-warning: #e8a20c;
+  --ion-color-warning-rgb: 232, 162, 12;
+  --ion-color-warning-contrast: #1f1500;
+  --ion-color-warning-contrast-rgb: 31, 21, 0;
+  --ion-color-warning-shade: #cc8f0b;
+  --ion-color-warning-tint: #eaab24;
+
+  --ion-color-danger: #dc3c46;
+  --ion-color-danger-rgb: 220, 60, 70;
+  --ion-color-danger-contrast: #ffffff;
+  --ion-color-danger-contrast-rgb: 255, 255, 255;
+  --ion-color-danger-shade: #c2353e;
+  --ion-color-danger-tint: #e05059;
+
+  --ion-color-medium: #64748b;
+  --ion-color-medium-rgb: 100, 116, 139;
+  --ion-color-medium-contrast: #ffffff;
+  --ion-color-medium-contrast-rgb: 255, 255, 255;
+  --ion-color-medium-shade: #58667a;
+  --ion-color-medium-tint: #748297;
+
+  --ion-color-light: #f3f6fa;
+  --ion-color-light-rgb: 243, 246, 250;
+  --ion-color-light-contrast: #14213d;
+  --ion-color-light-contrast-rgb: 20, 33, 61;
+  --ion-color-light-shade: #d6d8dc;
+  --ion-color-light-tint: #f4f7fb;
+
+  --ion-background-color: var(--bamti-fond);
+  --ion-background-color-rgb: 243, 246, 250;
+  --ion-text-color: var(--bamti-texte);
+  --ion-text-color-rgb: 20, 33, 61;
+  --ion-font-family: 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --ion-item-background: transparent;
+  --ion-toolbar-background: var(--bamti-fond);
+  --ion-tab-bar-background: #ffffff;
+  --ion-tab-bar-color: #8a97ab;
+  --ion-tab-bar-color-selected: var(--bamti-bleu);
+  --ion-border-color: var(--bamti-bord);
+}
+
+body {
+  background: var(--bamti-fond);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── En-tête de marque (dégradé du logo) ─────────────────────────────────────── */
+ion-toolbar.barre-marque {
+  --background: var(--bamti-degrade-horizontal);
+  --color: #ffffff;
+  --border-width: 0;
+  --border-style: none;
+  --border-color: transparent;
+  --min-height: 60px;
+}
+ion-toolbar.barre-marque ion-title {
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+ion-header.entete-marque,
+ion-header.entete-marque ion-toolbar {
+  box-shadow: none;
+  border: 0;
+}
+ion-header.entete-marque::after {
+  display: none;
+}
+
+/* Bandeau courbe sous l'en-tête (contenu des écrans) */
+.bandeau {
+  background: var(--bamti-degrade-horizontal);
+  color: #ffffff;
+  margin: 0 0 -46px;
+  padding: 8px 20px 62px;
+  border-radius: 0 0 28px 28px;
+}
+.bandeau h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+.bandeau p {
+  margin: 4px 0 0;
+  opacity: 0.85;
+  font-size: 0.92rem;
+}
+
+/* ── Cartes ───────────────────────────────────────────────────────────────── */
+.carte {
+  background: var(--bamti-carte);
+  border-radius: var(--bamti-rayon);
+  box-shadow: var(--bamti-ombre);
+  padding: 18px;
+  margin: 0 16px 16px;
+  position: relative;
+}
+.carte-titre {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--bamti-texte-doux);
+}
+.carte-titre ion-icon {
+  font-size: 1.1rem;
+  color: var(--bamti-bleu);
+}
+
+/* Pastille d'icône colorée */
+.pastille {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-size: 1.35rem;
+}
+.pastille.bleu {
+  background: rgba(10, 127, 201, 0.12);
+  color: var(--bamti-bleu);
+}
+.pastille.indigo {
+  background: rgba(46, 49, 146, 0.1);
+  color: var(--bamti-indigo);
+}
+.pastille.vert {
+  background: rgba(22, 163, 106, 0.12);
+  color: var(--ion-color-success);
+}
+.pastille.orange {
+  background: rgba(232, 162, 12, 0.14);
+  color: var(--ion-color-warning-shade);
+}
+.pastille.rouge {
+  background: rgba(220, 60, 70, 0.12);
+  color: var(--ion-color-danger);
+}
+
+/* Messages */
+.message {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 0.92rem;
+  line-height: 1.35;
+  margin: 12px 0;
+}
+.message ion-icon {
+  font-size: 1.2rem;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.message.erreur {
+  background: #fdecee;
+  color: #a82a33;
+}
+.message.succes {
+  background: #e7f7f0;
+  color: #0f7a4f;
+}
+.message.attention {
+  background: #fff6e2;
+  color: #8a5d00;
+}
+.message.info {
+  background: #e8f3fb;
+  color: #0b5d92;
+}
+
+/* Champs de saisie */
+/* Champs de saisie (à utiliser avec fill="outline") */
+ion-input.champ {
+  --background: #f7f9fc;
+  --border-color: var(--bamti-bord);
+  --border-radius: 14px;
+  --highlight-color-focused: var(--bamti-bleu);
+  --padding-start: 14px;
+  --padding-end: 14px;
+  margin-bottom: 14px;
+  font-size: 1rem;
+}
+
+/* Boutons */
+ion-button.bouton-principal {
+  --background: var(--bamti-degrade);
+  --background-activated: var(--bamti-bleu-fonce);
+  --border-radius: 14px;
+  --box-shadow: var(--bamti-ombre-forte);
+  --padding-top: 16px;
+  --padding-bottom: 16px;
+  height: 54px;
+  font-weight: 700;
+  font-size: 1rem;
+  letter-spacing: 0.2px;
+  text-transform: none;
+}
+ion-button.bouton-secondaire {
+  --border-radius: 14px;
+  --border-width: 1.5px;
+  height: 50px;
+  font-weight: 600;
+  text-transform: none;
+}
+
+/* ── Barre d'onglets ─────────────────────────────────────────────────────── */
+ion-tab-bar {
+  --border: 0;
+  height: 66px;
+  padding-bottom: 4px;
+  box-shadow: 0 -6px 20px rgba(20, 33, 61, 0.08);
+}
+ion-tab-button {
+  --ripple-color: var(--bamti-bleu);
+  font-weight: 600;
+}
+ion-tab-button ion-icon {
+  font-size: 1.45rem;
+  margin-bottom: 2px;
+}
+ion-tab-button.tab-selected ion-icon {
+  background: rgba(10, 127, 201, 0.12);
+  border-radius: 12px;
+  padding: 3px 14px;
+}
+ion-tab-button ion-label {
+  font-size: 0.72rem;
+}
+
+/* ── Lecteur de QR (services/lecteurQR.ts) ───────────────────────────────────
+   La caméra s'affiche DERRIÈRE l'application. Pendant la lecture, tout est caché
+   et transparent, sauf le cadre de visée. */
+body.lecteur-actif {
+  visibility: hidden;
+  background: transparent;
+  --background: transparent;
+  --ion-background-color: transparent;
+}
+body.lecteur-actif .cadre-lecteur {
+  visibility: visible;
+}

@@ -6,12 +6,13 @@ const STOCK = require('../../config/stock');
 
 const { BonEnlevement, MouvementStock, Vente } = db;
 
-let gestionnaire;
+// L'écran Retrait est réservé au profil « usine » (décision du patron, 2026-11-26)
+let usine;
 let client;
 
 beforeEach(async () => {
   await viderBase();
-  gestionnaire = await connecterWeb('gestionnaire');
+  usine = await connecterWeb('usine');
   client = await creerClient();
 });
 
@@ -21,7 +22,7 @@ afterAll(fermer);
 
 // Bon d'une vente de 100 sachets (sans passer par l'écran de vente)
 function creerBon(quantite = 100) {
-  return stockEau.creerBon({ origine_type: 'vente', origine_id: 1, id_client: client.id, beneficiaire: 'Ali Moussa', quantite, id_user: gestionnaire.user.id });
+  return stockEau.creerBon({ origine_type: 'vente', origine_id: 1, id_client: client.id, beneficiaire: 'Ali Moussa', quantite, id_user: usine.user.id });
 }
 
 function enlever(agent, champs) {
@@ -32,12 +33,12 @@ function enlever(agent, champs) {
 const enAzerty = code => code.split('').map(c => '&é"\'(-è_çà'['1234567890'.indexOf(c)]).join('');
 
 describe('droits', () => {
-  test.each(['admin', 'gestionnaire', 'magasinier'])('%s ouvre la page', async (profil) => {
+  test.each(['usine'])('%s ouvre la page', async (profil) => {
     const u = await connecterWeb(profil);
     expect((await u.agent.get('/retrait/index')).status).toBe(200);
   });
 
-  test.each(['caissier', 'visualisation'])('%s est refusé', async (profil) => {
+  test.each(['admin', 'gestionnaire', 'magasinier', 'caissier', 'visualisation'])('%s est refusé', async (profil) => {
     const u = await connecterWeb(profil);
     const res = await u.agent.get('/retrait/index');
     expect(res.status).toBe(302);
@@ -48,9 +49,9 @@ describe('droits', () => {
 
   test('lien du menu affiché seulement quand le stock réel est activé', async () => {
     STOCK.bonsActifs = false;
-    expect((await gestionnaire.agent.get('/')).text).not.toContain('href="/retrait/index"');
+    expect((await usine.agent.get('/')).text).not.toContain('href="/retrait/index"');
     STOCK.bonsActifs = true;
-    expect((await gestionnaire.agent.get('/')).text).toContain('href="/retrait/index"');
+    expect((await usine.agent.get('/')).text).toContain('href="/retrait/index"');
   });
 });
 
@@ -62,7 +63,7 @@ describe('recherche du bon', () => {
     ['lecteur en AZERTY', c => enAzerty(c)],
   ])('%s : le bon est trouvé', async (_libelle, transformer) => {
     const bon = await creerBon();
-    const page = await gestionnaire.agent.get('/retrait/index').query({ code: transformer(bon.code) });
+    const page = await usine.agent.get('/retrait/index').query({ code: transformer(bon.code) });
     expect(page.status).toBe(200);
     expect(page.text).toContain(stockEau.formaterCode(bon.code));
     expect(page.text).toContain('Ali Moussa');
@@ -70,7 +71,7 @@ describe('recherche du bon', () => {
   });
 
   test('code inconnu', async () => {
-    const page = await gestionnaire.agent.get('/retrait/index').query({ code: '1111111111' });
+    const page = await usine.agent.get('/retrait/index').query({ code: '1111111111' });
     expect(page.text).toContain('Bon introuvable');
   });
 });
@@ -79,30 +80,30 @@ describe('retrait', () => {
   test('retrait partiel : bon « partiel », mouvement web, stock physique en baisse', async () => {
     const bon = await creerBon();
     const avant = (await stockEau.calculerStocks()).physique;
-    const res = await enlever(gestionnaire.agent, { code: bon.code, quantite: 30 });
+    const res = await enlever(usine.agent, { code: bon.code, quantite: 30 });
     expect(res.headers.location).toBe(`/retrait/index?code=${bon.code}`);
     await bon.reload();
     expect(bon).toMatchObject({ quantite_enlevee: 30, statut: 'partiel' });
     const m = await MouvementStock.findOne();
-    expect(m).toMatchObject({ type: 'enlevement', quantite: -30, source: 'web', id_user: gestionnaire.user.id, id_bon: bon.id });
+    expect(m).toMatchObject({ type: 'enlevement', quantite: -30, source: 'web', id_user: usine.user.id, id_bon: bon.id });
     expect((await stockEau.calculerStocks()).physique).toBe(avant - 30);
   });
 
   test('retrait du reste : bon soldé, la page refuse un nouveau retrait', async () => {
     const bon = await creerBon();
-    await enlever(gestionnaire.agent, { code: bon.code, quantite: 100 });
+    await enlever(usine.agent, { code: bon.code, quantite: 100 });
     await bon.reload();
     expect(bon.statut).toBe('solde');
-    const page = await gestionnaire.agent.get('/retrait/index').query({ code: bon.code });
+    const page = await usine.agent.get('/retrait/index').query({ code: bon.code });
     expect(page.text).toContain('déjà été entièrement retiré');
     expect(page.text).not.toContain('Remettre les sachets');
-    await enlever(gestionnaire.agent, { code: bon.code, quantite: 1 });
+    await enlever(usine.agent, { code: bon.code, quantite: 1 });
     expect(await MouvementStock.count()).toBe(1);
   });
 
   test('plus que le reste : refusé', async () => {
     const bon = await creerBon();
-    await enlever(gestionnaire.agent, { code: bon.code, quantite: 101 });
+    await enlever(usine.agent, { code: bon.code, quantite: 101 });
     await bon.reload();
     expect(bon.quantite_enlevee).toBe(0);
     expect(await MouvementStock.count()).toBe(0);
@@ -110,22 +111,22 @@ describe('retrait', () => {
 
   test.each([['zéro', 0], ['négatif', -5], ['décimal', 2.5], ['vide', '']])('quantité %s : refusée', async (_l, quantite) => {
     const bon = await creerBon();
-    await enlever(gestionnaire.agent, { code: bon.code, quantite });
+    await enlever(usine.agent, { code: bon.code, quantite });
     expect(await MouvementStock.count()).toBe(0);
   });
 
   test('bon annulé : refusé', async () => {
     const bon = await creerBon();
     await stockEau.annulerBon(bon.id);
-    await enlever(gestionnaire.agent, { code: bon.code, quantite: 10 });
+    await enlever(usine.agent, { code: bon.code, quantite: 10 });
     expect(await MouvementStock.count()).toBe(0);
   });
 
   test('formulaire envoyé deux fois (même uuid) : compté une seule fois', async () => {
     const bon = await creerBon();
     const uuid = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
-    await enlever(gestionnaire.agent, { code: bon.code, quantite: 30, uuid });
-    await enlever(gestionnaire.agent, { code: bon.code, quantite: 30, uuid });
+    await enlever(usine.agent, { code: bon.code, quantite: 30, uuid });
+    await enlever(usine.agent, { code: bon.code, quantite: 30, uuid });
     await bon.reload();
     expect(bon.quantite_enlevee).toBe(30);
     expect(await MouvementStock.count()).toBe(1);
@@ -134,16 +135,16 @@ describe('retrait', () => {
   test('la page propose un uuid différent à chaque affichage', async () => {
     const bon = await creerBon();
     const extraire = html => (html.match(/name="uuid" value="([0-9a-f-]{36})"/) || [])[1];
-    const a = extraire((await gestionnaire.agent.get('/retrait/index').query({ code: bon.code })).text);
-    const b = extraire((await gestionnaire.agent.get('/retrait/index').query({ code: bon.code })).text);
+    const a = extraire((await usine.agent.get('/retrait/index').query({ code: bon.code })).text);
+    const b = extraire((await usine.agent.get('/retrait/index').query({ code: bon.code })).text);
     expect(a).toBeTruthy();
     expect(a).not.toBe(b);
   });
 
   test('« Mes retraits du jour » liste le retrait', async () => {
     const bon = await creerBon();
-    await enlever(gestionnaire.agent, { code: bon.code, quantite: 30 });
-    const page = await gestionnaire.agent.get('/retrait/index');
+    await enlever(usine.agent, { code: bon.code, quantite: 30 });
+    const page = await usine.agent.get('/retrait/index');
     expect(page.text).toContain('Mes retraits du jour');
     expect(page.text).toContain(`/retrait/index?code=${bon.code}`);
   });
@@ -152,9 +153,9 @@ describe('retrait', () => {
 describe('retour', () => {
   test('retour : le bon retrouve son reste, le stock remonte', async () => {
     const bon = await creerBon();
-    await enlever(gestionnaire.agent, { code: bon.code, quantite: 100 });
+    await enlever(usine.agent, { code: bon.code, quantite: 100 });
     const avant = (await stockEau.calculerStocks()).physique;
-    await gestionnaire.agent.post('/retrait/retour').type('form').send({ code: bon.code, quantite: 40, motif: 'client absent' });
+    await usine.agent.post('/retrait/retour').type('form').send({ code: bon.code, quantite: 40, motif: 'client absent' });
     await bon.reload();
     expect(bon).toMatchObject({ quantite_enlevee: 60, statut: 'partiel' });
     const retour = await MouvementStock.findOne({ where: { type: 'retour' } });
@@ -164,8 +165,8 @@ describe('retour', () => {
 
   test('retour supérieur à ce qui a été retiré : refusé', async () => {
     const bon = await creerBon();
-    await enlever(gestionnaire.agent, { code: bon.code, quantite: 20 });
-    await gestionnaire.agent.post('/retrait/retour').type('form').send({ code: bon.code, quantite: 21 });
+    await enlever(usine.agent, { code: bon.code, quantite: 20 });
+    await usine.agent.post('/retrait/retour').type('form').send({ code: bon.code, quantite: 21 });
     await bon.reload();
     expect(bon.quantite_enlevee).toBe(20);
     expect(await MouvementStock.count({ where: { type: 'retour' } })).toBe(0);
@@ -182,11 +183,11 @@ describe('enchaînement complet avec une vente', () => {
     const vente = await Vente.findOne();
     const bon = await BonEnlevement.findOne({ where: { origine_type: 'vente', origine_id: vente.id } });
 
-    await enlever(gestionnaire.agent, { code: bon.code, quantite: 50 });
+    await enlever(usine.agent, { code: bon.code, quantite: 50 });
     await admin.agent.post(`/ventes/annuler/${vente.id}`).type('form').send({ observation: 'erreur' });
     expect(await Vente.count()).toBe(1);
 
-    await admin.agent.post('/retrait/retour').type('form').send({ code: bon.code, quantite: 50 });
+    await usine.agent.post('/retrait/retour').type('form').send({ code: bon.code, quantite: 50 });
     await admin.agent.post(`/ventes/annuler/${vente.id}`).type('form').send({ observation: 'erreur' });
     expect(await Vente.count()).toBe(0);
     await bon.reload();

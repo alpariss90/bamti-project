@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= titre %> n° <%= codeAffiche %></title>
+<%# Feuille de tournée à imprimer (Étape 3, fonctionnalité 3) — controllers/tourneeController.js.
+    QR de la tournée : l'usine le scanne au départ (chargement) et au retour (« BAMTI Usine »). %>
+<%
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
+  const dateFR = d => String(d).slice(0, 10).split('-').reverse().join('/');
+  const STATUT = { preparee: 'Préparée', partie: 'Partie', rentree: 'Rentrée', annulee: 'ANNULÉE' };
+%>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.35 Arial, Helvetica, sans-serif; color: #111; background: #eef1f5; }
+  .barre { display: flex; gap: 8px; justify-content: center; padding: 10px; }
+  .barre a, .barre button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid #0a7fc9; background: #fff; color: #0a7fc9; text-decoration: none; cursor: pointer; }
+  .barre button { background: #0a7fc9; color: #fff; }
+  .page { width: 210mm; margin: 0 auto 16px; padding: 10mm; background: #fff; }
+  .entete { display: flex; gap: 16px; align-items: center; border-bottom: 2px solid #111; padding-bottom: 8px; margin-bottom: 10px; }
+  /* Marge blanche autour du QR : indispensable pour une lecture fiable */
+  .qr { width: 40mm; height: 40mm; flex: none; padding: 3mm; background: #fff; }
+  .qr svg { width: 100%; height: 100%; }
+  .infos h1 { margin: 0 0 4px; font-size: 19px; }
+  .numero { font-size: 22px; font-weight: 800; letter-spacing: 2px; }
+  .infos div { margin: 2px 0; }
+  .annulee { color: #c2353e; font-weight: 800; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #555; padding: 6px 5px; vertical-align: top; }
+  th { background: #e9edf2; font-size: 12px; text-align: left; }
+  .n { text-align: right; white-space: nowrap; }
+  .vide { width: 18mm; }
+  .signature { width: 32mm; }
+  tfoot td { font-weight: 700; }
+  .consigne { margin-top: 10px; font-size: 12px; color: #333; }
+  .signatures { display: flex; justify-content: space-between; margin-top: 18px; font-size: 12px; }
+  .signatures div { width: 45%; border-top: 1px solid #555; padding-top: 4px; }
+  @media print {
+    body { background: #fff; }
+    .barre { display: none; }
+    .page { margin: 0; width: auto; padding: 0; }
+    th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+  @page { size: A4; margin: 10mm; }
+</style>
+</head>
+<body>
+  <div class="barre">
+    <a href="<%= retour %>">← Retour</a>
+    <button type="button" onclick="window.print()">Imprimer</button>
+  </div>
+
+  <div class="page" data-tournee="<%= tournee.code %>">
+    <div class="entete">
+      <div class="qr"><%- qr %></div>
+      <div class="infos">
+        <h1><%= titre %></h1>
+        <div class="numero">N° <%= codeAffiche %></div>
+        <div>Date : <strong><%= dateFR(tournee.date_tournee) %></strong>
+          · Statut : <span class="<%= tournee.statut === 'annulee' ? 'annulee' : '' %>"><%= STATUT[tournee.statut] || tournee.statut %></span></div>
+        <div>Chauffeur : <strong><%= tournee.livreur %></strong>
+          <% if (tournee.immatriculation) { %> · Véhicule : <strong><%= tournee.immatriculation %></strong><% } %></div>
+      </div>
+    </div>
+
+    <table id="lignesFeuille">
+      <thead>
+        <tr>
+          <th>#</th><th>Client</th><th>Téléphone</th><% if (estReservation) { %><th>Adresse</th><% } %><th class="n">À livrer</th>
+          <% if (estReservation) { %><th>Paiement</th><% } else { %><th class="n">PU (F)</th><th class="n">Montant (F)</th><% } %>
+          <th class="vide">Livré</th><th class="signature">Signature du client</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% lignes.forEach((l, i) => { %>
+          <tr>
+            <td><%= i + 1 %></td>
+            <td><strong><%= l.client %></strong><% if (l.reference) { %><br><small><%= l.reference %></small><% } %></td>
+            <td><%= l.telephone || '-' %></td>
+            <% if (estReservation) { %><td><%= l.adresse || '-' %></td><% } %>
+            <td class="n"><%= fmt(l.quantite) %></td>
+            <% if (estReservation) { %><td><strong>Payé</strong></td><% } else { %>
+            <td class="n"><%= fmt(l.prix) %></td>
+            <td class="n"><%= fmt(l.montant) %></td><% } %>
+            <td></td>
+            <td></td>
+          </tr>
+        <% }) %>
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="<%= estReservation ? 4 : 3 %>" class="n">Total (<%= lignes.length %> client<%= lignes.length > 1 ? 's' : '' %>)</td>
+          <td class="n"><%= fmt(totalQuantite) %></td>
+          <% if (estReservation) { %><td>Déjà payé</td><% } else { %>
+          <td></td>
+          <td class="n"><%= fmt(totalMontant) %></td><% } %>
+          <td></td><td></td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <p class="consigne">
+      Départ : l'usine scanne le QR et charge les sachets. Pendant la tournée : notez dans « Livré » ce que chaque client a reçu.
+      Retour : l'usine rescanne le QR et saisit ce qui revient, ligne par ligne.
+    </p>
+    <div class="signatures">
+      <div>Chargement (usine) :</div>
+      <div>Retour (usine) :</div>
+    </div>
+  </div>
+
+  <script>
+    // Première ouverture après la création : impression directe
+    if (new URLSearchParams(location.search).get('imprimer') === '1') window.addEventListener('load', () => window.print());
+  </script>
+</body>
+</html>

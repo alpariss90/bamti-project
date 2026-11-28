@@ -36,6 +36,7 @@
         <strong>Comptez quand rien ne bouge</strong> (aucun retrait, aucune production), par exemple en fin de journée, magasin fermé.
         Saisissez le nombre de sachets comptés : le logiciel vous montrera ensuite l'écart avec son calcul, avant d'enregistrer.
       </p>
+      <% if (typeof peut === 'function' && peut('stock.inventaire')) { %>
       <form action="/inventaires/verifier" method="POST" class="row g-2 align-items-end" autocomplete="off">
         <div class="col-md-3">
           <label for="stock_compte" class="form-label fw-bold">Sachets comptés</label>
@@ -49,6 +50,9 @@
           <button type="submit" class="btn btn-primary btn-lg w-100"><i class="bi bi-arrow-right-circle"></i> Comparer</button>
         </div>
       </form>
+      <% } else { %>
+      <p class="text-muted small mb-0" id="consultationSeule">Consultation : l'inventaire est fait par l'usine.</p>
+      <% } %>
     </div>
   </div>
 

@@ -12,7 +12,7 @@
 
             <ion-menu-toggle :auto-hide="false">
               <ion-item router-link="/home" router-direction="root">
-                <ion-label>Accueil</ion-label>
+                <ion-label>Ma journée</ion-label>
               </ion-item>
             </ion-menu-toggle>
             <ion-menu-toggle :auto-hide="false">
@@ -46,6 +46,8 @@
               <ion-icon v-else :icon="syncOutline" slot="start" />
               <ion-label>{{ syncing ? 'Synchronisation...' : `Synchroniser (${pendingCount})` }}</ion-label>
             </ion-item>
+            <!-- Envoi automatique (services/envoiAuto.ts) : état discret, sans fenêtre -->
+            <div class="etat-envoi" :class="classeEtatEnvoi" data-test="etat-envoi">{{ texteEtatEnvoi }}</div>
           <!--   <ion-item button color="danger" @click="cleanLocalData">
               <ion-label>Clean local (DEV)</ion-label>
             </ion-item> -->
@@ -85,19 +87,40 @@ import {
 } from '@ionic/vue';
 import { cloudDownloadOutline, lockClosedOutline, syncOutline } from 'ionicons/icons';
 import { useRouter } from 'vue-router';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { authStore } from '@/stores/auth';
 import { dataStore } from '@/stores/dataStore';
+import { creerEnvoiAuto, etatEnvoi, noterEchecEnvoi, noterResultatEnvoi } from '@/services/envoiAuto';
 
 const router = useRouter();
 const pendingCount = computed(() => dataStore.getPendingCount());
 const syncing = ref(false);
 
+// Envoi automatique : actif seulement quand le revendeur est connecté
+const envoiAuto = creerEnvoiAuto({ getToken: () => authStore.state.token });
+
+const texteEtatEnvoi = computed(() => {
+  if (etatEnvoi.enCours) return 'Envoi en cours…';
+  if (etatEnvoi.erreur) return `⚠ Envoi impossible : ${etatEnvoi.erreur}`;
+  if (pendingCount.value > 0) return `⏳ ${pendingCount.value} en attente d'envoi`;
+  return etatEnvoi.dernierEnvoi ? `✓ Tout est envoyé — dernier envoi ${etatEnvoi.dernierEnvoi}` : '✓ Tout est envoyé';
+});
+const classeEtatEnvoi = computed(() => (etatEnvoi.erreur ? 'erreur' : pendingCount.value > 0 ? 'attente' : 'ok'));
+
 onMounted(async () => {
   await dataStore.hydrate();
+  if (authStore.state.isAuthenticated) envoiAuto.demarrer();
 });
 
+watch(
+  () => authStore.state.isAuthenticated,
+  (connecte) => (connecte ? envoiAuto.demarrer() : envoiAuto.arreter())
+);
+
+onUnmounted(() => envoiAuto.arreter());
+
 async function logout(): Promise<void> {
+  envoiAuto.arreter();
   authStore.logout();
   await router.replace('/login');
 }
@@ -111,6 +134,7 @@ async function syncData(): Promise<void> {
   syncing.value = true;
   try {
     const result = await dataStore.syncPendingData(authStore.state.token);
+    noterResultatEnvoi(result);
     let message = '';
     if (result.errors.length) {
       message = `Synchronisation partielle: ${result.synced} element(s) traite(s).`;
@@ -122,6 +146,7 @@ async function syncData(): Promise<void> {
     }
     window.alert(message);
   } catch (error) {
+    noterEchecEnvoi(error);
     window.alert(error instanceof Error ? error.message : 'Erreur de synchronisation.');
   } finally {
     syncing.value = false;
@@ -145,6 +170,15 @@ function cleanLocalData(): void {
   align-items: center;
   padding: 20px 16px 8px;
 }
+
+.etat-envoi {
+  padding: 2px 16px 8px 56px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.etat-envoi.ok { color: var(--ion-color-success, #2dd36f); }
+.etat-envoi.attente { color: var(--ion-color-medium, #92949c); }
+.etat-envoi.erreur { color: var(--ion-color-warning-shade, #b26a00); font-weight: 600; }
 
 .menu-logo-img {
   width: 90px;

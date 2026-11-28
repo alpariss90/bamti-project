@@ -11,8 +11,10 @@ module.exports = (sequelize, DataTypes) => {
       allowNull: true,
       unique: true
     },
+    // « carte » : chargement d'une carte client (Étape 4 F7) — payée, sans bon ni sortie de stock (les sachets
+    // sortent au retrait avec la carte)
     type_vente: {
-      type: DataTypes.ENUM('livrer', 'usine'),
+      type: DataTypes.ENUM('livrer', 'usine', 'carte'),
       allowNull: false
     },
     quantite: {

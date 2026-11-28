@@ -68,6 +68,8 @@
               <th>Prénom</th>
               <th>Téléphone</th>
               <th>Carte</th>
+              <th>Plafonds (jour / semaine / mois)</th>
+              <th>Pris / reste</th>
               <th>État</th>
               <th class="text-end">Actions</th>
             </tr>
@@ -90,6 +92,24 @@
                     <span class="text-muted small">Aucune</span>
                   <% } %>
                 </td>
+                <% const sit = situations[m.id]; const pl = v => (v === null || v === undefined ? '—' : v); %>
+                <td data-plafonds="<%= m.id %>">
+                  <span class="text-nowrap"><%= pl(m.plafond_jour) %> / <%= pl(m.plafond_semaine) %> / <%= pl(m.plafond_mois) %></span>
+                  <% if (m.plafonds_modifies_le) { %>
+                    <div class="small text-muted text-nowrap">Modifiés le <%= new Date(m.plafonds_modifies_le).toLocaleDateString('fr-FR', { timeZone: 'Africa/Niamey' }) %><%= auteurs[m.plafonds_modifies_par] ? ` par ${auteurs[m.plafonds_modifies_par]}` : '' %></div>
+                  <% } %>
+                </td>
+                <td class="small" data-situation="<%= m.id %>">
+                  <% if (!sit) { %>—
+                  <% } else if (sit.sansPlafond) { %><span class="badge bg-warning text-dark" data-non-regle="1">Non réglé</span>
+                  <% } else { %>
+                    <% [['jour', 'J'], ['semaine', 'S'], ['mois', 'M']].forEach(([k, l]) => { const per = sit.periodes[k]; if (per.plafond !== null) { %>
+                      <div class="text-nowrap"><%= l %> : <%= per.pris %> pris<%= per.exceptions ? ` (+${per.exceptions} exc.)` : '' %>, reste <strong><%= per.reste %></strong></div>
+                    <% } }) %>
+                    <% if (sit.raison) { %><span class="badge bg-danger" data-bloque="1" title="<%= sit.raison %>">Bloqué</span>
+                    <% } else { %><span class="badge bg-success" data-autorise="<%= sit.autorise %>">Peut prendre <%= sit.autorise %></span><% } %>
+                  <% } %>
+                </td>
                 <td>
                   <% if (m.actif) { %><span class="badge bg-success">Actif</span><% } else { %><span class="badge bg-secondary">Désactivé</span><% } %>
                 </td>
@@ -99,6 +119,14 @@
                     <ul class="dropdown-menu dropdown-menu-end">
                       <% if (m.actif) { %>
                         <li><a class="dropdown-item" href="#" onclick='editMembre(<%- JSON.stringify({ id: m.id, nom: m.nom, prenom: m.prenom, telephone: m.telephone }) %>); return false;'>Modifier</a></li>
+                        <li><a class="dropdown-item" href="#" data-action="plafonds"
+                               onclick='ouvrirPlafonds(<%- JSON.stringify({ id: m.id, nom: nomMembre, jour: m.plafond_jour, semaine: m.plafond_semaine, mois: m.plafond_mois }) %>); return false;'>
+                          <i class="bi bi-sliders"></i> Plafonds (jour / semaine / mois)</a></li>
+                        <% if (numeroCarte) { %>
+                          <li><a class="dropdown-item" href="#" data-action="exception"
+                                 onclick='ouvrirException(<%- JSON.stringify({ id: m.id, nom: nomMembre, max: Math.max(m.plafond_jour || 0, m.plafond_semaine || 0, m.plafond_mois || 0), historique: exceptions[m.id] || [] }).replace(/</g, "\\u003c").replace(/'/g, "\\u0027") %>); return false;'>
+                            <i class="bi bi-shield-plus"></i> Accorder une exception</a></li>
+                        <% } %>
                         <li>
                           <a class="dropdown-item" href="#" onclick="imprimerCartes([<%= m.id %>]); return false;">
                             <i class="bi bi-credit-card-2-front"></i> <%= numeroCarte ? 'Imprimer la carte' : 'Générer et imprimer la carte' %>
@@ -137,7 +165,107 @@
   </div>
 </div>
 
+<!-- Plafonds d'un membre (Étape 4, fonctionnalité 3) : vide = pas de plafond sur la période -->
+<div class="modal fade" id="plafondsModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <form class="modal-content" id="plafondsForm" method="POST">
+      <div class="modal-header bg-warning">
+        <h5 class="modal-title"><i class="bi bi-sliders me-1"></i> Plafonds de <span id="plafondsNom"></span></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small text-muted">Nombre de sachets au plus. Vide = pas de plafond sur cette période. Sans aucun plafond, la carte est refusée à la caisse. Effet immédiat (ce qui a déjà été pris reste compté).</p>
+        <div class="row g-2">
+          <div class="col-4"><label class="form-label">Par jour</label><input type="number" min="1" class="form-control" name="plafond_jour" id="plafondJour"></div>
+          <div class="col-4"><label class="form-label">Par semaine</label><input type="number" min="1" class="form-control" name="plafond_semaine" id="plafondSemaine"></div>
+          <div class="col-4"><label class="form-label">Par mois</label><input type="number" min="1" class="form-control" name="plafond_mois" id="plafondMois"></div>
+        </div>
+        <div class="form-text">La semaine va du lundi au dimanche. Jour ≤ semaine ≤ mois.</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+        <button type="submit" class="btn btn-warning">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Exception d'un membre (Étape 4, fonctionnalité 5) : quantité en plus pour aujourd'hui, la semaine et le mois en cours -->
+<div class="modal fade" id="exceptionModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title"><i class="bi bi-shield-plus me-1"></i> Exception pour <span id="exceptionNom"></span></h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small text-muted">Sachets en plus, comptés aujourd'hui, cette semaine et ce mois (ils s'ajoutent aux plafonds). Le motif est obligatoire.</p>
+        <form id="exceptionForm" method="POST" class="row g-2 align-items-end">
+          <div class="col-3"><label class="form-label">Sachets en plus</label><input type="number" min="1" class="form-control" name="quantite" id="exceptionQuantite" required></div>
+          <div class="col"><label class="form-label">Motif</label><input type="text" class="form-control" name="motif" required maxlength="255" placeholder="Ex. : invités, cérémonie"></div>
+          <div class="col-auto"><button type="submit" class="btn btn-danger">Accorder</button></div>
+        </form>
+        <h6 class="mt-4">Dernières exceptions</h6>
+        <div id="exceptionHistorique"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
+  let maxException = 0;
+  function ouvrirException(m) {
+    const form = document.getElementById('exceptionForm');
+    form.action = `/membres/exception/${m.id}`;
+    form.reset();
+    maxException = m.max;
+    document.getElementById('exceptionNom').textContent = m.nom;
+    const zone = document.getElementById('exceptionHistorique');
+    zone.innerHTML = '';
+    if (!m.historique.length) {
+      zone.innerHTML = '<p class="small text-muted mb-0">Aucune exception pour l\'instant.</p>';
+    } else {
+      const table = document.createElement('table');
+      table.className = 'table table-sm mb-0';
+      table.innerHTML = '<thead class="table-light"><tr><th>Date</th><th class="text-end">Sachets</th><th>Motif</th><th>Par</th><th></th></tr></thead><tbody></tbody>';
+      m.historique.forEach(e => {
+        const tr = document.createElement('tr');
+        if (e.annulee) tr.className = 'text-muted';
+        [e.date, `+${e.quantite}`, e.motif, e.par || ''].forEach((v, i) => {
+          const td = document.createElement('td');
+          td.textContent = v;
+          if (i === 1) td.className = 'text-end';
+          tr.appendChild(td);
+        });
+        const td = document.createElement('td');
+        if (e.annulee) {
+          td.className = 'small';
+          td.textContent = e.annulee;
+        } else {
+          td.innerHTML = '<form method="POST" class="d-inline-flex gap-1"><input type="text" name="motif" class="form-control form-control-sm" placeholder="Motif" required maxlength="255"><button class="btn btn-sm btn-outline-danger" type="submit">Annuler</button></form>';
+          td.querySelector('form').action = `/membres/exception/annuler/${e.id}`;
+        }
+        tr.appendChild(td);
+        table.querySelector('tbody').appendChild(tr);
+      });
+      zone.appendChild(table);
+    }
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('exceptionModal')).show();
+  }
+  document.getElementById('exceptionForm').addEventListener('submit', ev => {
+    const q = Number(document.getElementById('exceptionQuantite').value);
+    if (maxException > 0 && q > maxException && !confirm(`${q} sachets, c'est plus que le plus grand plafond du membre (${maxException}). Confirmer l'exception ?`)) ev.preventDefault();
+  });
+
+  function ouvrirPlafonds(m) {
+    document.getElementById('plafondsForm').action = `/membres/plafonds/${m.id}`;
+    document.getElementById('plafondsNom').textContent = m.nom;
+    document.getElementById('plafondJour').value = m.jour ?? '';
+    document.getElementById('plafondSemaine').value = m.semaine ?? '';
+    document.getElementById('plafondMois').value = m.mois ?? '';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('plafondsModal')).show();
+  }
+
   const membreForm = document.getElementById('membreForm');
   const submitText = document.getElementById('submitText');
   const formStatus = document.getElementById('formStatus');

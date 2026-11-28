@@ -105,12 +105,25 @@
             </tr>
           </thead>
           <tbody>
-            <% commandes.forEach((commande, index) => { %>
-              <tr>
+            <% commandes.forEach((commande, index) => {
+                 // Étape 3 F2 : commande avec bon d'enlèvement (après la bascule) — livré, feuille en cours, livreurs
+                 const l = livraisons[commande.id];
+                 const bloque = l && commande.statut === 'en attente'
+                   ? (l.tourneeActive
+                       ? `Sur la feuille n° ${formaterCode(l.tourneeActive.code)} (${l.tourneeActive.statut === 'partie' ? 'partie, pas encore rentrée' : 'pas encore partie'})`
+                       : (l.livre <= 0 ? 'Rien n’a encore été livré' : ''))
+                   : ''; %>
+              <tr data-commande="<%= commande.id %>">
                 <th scope="row"><%= index + 1 %></th>
                 <td><%= commande.Client ? commande.Client.nom + ' ' + commande.Client.prenom : '-' %></td>
                  <td><%= commande.telephone || '-' %></td>
-                <td><%= commande.quantite %></td>
+                <td>
+                  <%= commande.quantite %>
+                  <% if (l) { %>
+                    <div class="small text-muted text-nowrap" data-bon="<%= l.code %>">Bon <%= formaterCode(l.code) %></div>
+                    <div class="small text-nowrap">Livré : <strong><%= l.livre %></strong><% if (commande.statut === 'en attente') { %> · reste <%= l.reste %><% } %></div>
+                  <% } %>
+                </td>
                 <td>
                   <% if (commande.statut === 'en attente') { %>
                     <span class="badge bg-warning text-dark">En attente</span>
@@ -126,18 +139,23 @@
                 <td class="text-end">
                   <% if (commande.statut === 'en attente') { %>
                   <div class="d-flex gap-1">
+                    <% if (bloque) { %>
+                      <span class="small text-muted align-self-center" data-bloque="1"><%= bloque %></span>
+                    <% } else { %>
                     <button class="btn btn-sm btn-outline-warning"
                       data-id="<%= commande.id %>"
                       data-client="<%= commande.Client ? commande.Client.nom + ' ' + (commande.Client.prenom || '') : '' %>"
                       data-quantite="<%= commande.quantite %>"
-                      data-total="<%= commande.quantite * commande.prix_unitaire %>"
+                      data-total="<%= (l ? l.livre : commande.quantite) * commande.prix_unitaire %>"
+                      <% if (l) { %>data-bon="1" data-livre="<%= l.livre %>" data-livreur="<%= l.livreurs.join(' / ') %>"<% } %>
                       onclick="ouvrirValidation(this)">
                       <i class="bi bi-check2-circle"></i> Valider
                     </button>
-                    <% if (peut('commandes.gerer')) { %>
+                    <% } %>
+                    <% if (peut('commandes.gerer') && (!l || (l.livre === 0 && !l.tourneeActive))) { %>
                     <button class="btn btn-sm btn-outline-danger"
-                      onclick='showSnackbar(<%= commande.id %>, "<%= commande.Client ? commande.Client.nom : "" %>")'>
-                      <i class="bi bi-trash"></i> Supprimer
+                      onclick='showSnackbar(<%= commande.id %>, "<%= commande.Client ? commande.Client.nom : "" %>", <%= l ? "true" : "false" %>)'>
+                      <i class="bi bi-<%= l ? 'x-circle' : 'trash' %>"></i> <%= l ? 'Annuler' : 'Supprimer' %>
                     </button>
                     <% } %>
                   </div>
@@ -174,7 +192,7 @@
       </div>
       <div class="modal-body">
         <p class="mb-3" id="validationResume"></p>
-        <div class="mb-3">
+        <div class="mb-3" id="groupeLivreur">
           <label for="livreur" class="form-label">Livreur <span class="text-danger">*</span></label>
           <input type="text" class="form-control" id="livreur" name="livreur" maxlength="100" required placeholder="Nom du livreur">
         </div>
@@ -298,8 +316,10 @@
   const snackbarForm = document.getElementById('snackbarForm');
 
 
-  function showSnackbar(id, clientName) {
-    snackbarMessage.innerHTML = `Supprimer la commande du client "<strong>${clientName}</strong>" ?`;
+  function showSnackbar(id, clientName, avecBon) {
+    snackbarMessage.innerHTML = avecBon
+      ? `Annuler la commande du client "<strong>${clientName}</strong>" (et son bon d’enlèvement) ?`
+      : `Supprimer la commande du client "<strong>${clientName}</strong>" ?`;
     snackbarForm.action = `/commandes/delete/${id}`;
     snackbar.classList.add('show');
   }
@@ -319,6 +339,21 @@
     nom.textContent = client || 'Client';
     resume.append(nom, ` — ${quantite} sachet(s)`);
 
+    // Commande avec bon (Étape 3) : vente du livré, livreur repris des tournées, reste abandonné
+    const avecBon = btn.dataset.bon === '1';
+    const livreurInput = document.getElementById('livreur');
+    document.getElementById('groupeLivreur').hidden = avecBon;
+    livreurInput.required = !avecBon;
+    if (avecBon) {
+      const livre = Number(btn.dataset.livre) || 0;
+      const info = document.createElement('div');
+      info.className = 'mt-2 small';
+      info.textContent = `Livré : ${livre} sachet(s)`
+        + (livre < Number(quantite) ? ` — le reste (${Number(quantite) - livre}) sera abandonné` : '')
+        + ` · Livreur : ${btn.dataset.livreur || 'retrait à l’usine'}`;
+      resume.append(info);
+    }
+
     // Date de paiement : aujourd'hui par défaut, jamais dans le futur ; montant reçu : au plus le total (0 si rien payé)
     const aujourdhui = new Date().toLocaleDateString('en-CA');
     const datePaiement = document.getElementById('date_paiement');
@@ -331,7 +366,7 @@
 
     const modalEl = document.getElementById('validationModal');
     bootstrap.Modal.getOrCreateInstance(modalEl).show();
-    modalEl.addEventListener('shown.bs.modal', () => document.getElementById('livreur').focus(), { once: true });
+    modalEl.addEventListener('shown.bs.modal', () => document.getElementById(avecBon ? 'montant_recu' : 'livreur').focus(), { once: true });
   }
 
   function hideSnackbar() {
