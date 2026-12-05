@@ -14,6 +14,9 @@
     const l = livraisons[c.id];
     if (!bonsActifs) return { cochable: true };
     if (!l) return { cochable: false, raison: 'Sans bon d’enlèvement' };
+    // Commandes livrées par les revendeurs (F3) : prise par un revendeur → pas de tournée
+    const r = revendeurs[c.id];
+    if (r && r.prise) return { cochable: false, raison: `Prise par ${r.priseParNom} (revendeur)`, l, prise: r };
     if (l.tourneeActive) return { cochable: false, raison: `Sur la feuille n° ${formaterCode(l.tourneeActive.code)} (${STATUT_FEUILLE[l.tourneeActive.statut]})`, l };
     if (c.statut !== 'en attente' || l.reste <= 0) return { cochable: false, raison: c.statut === 'annulée' ? 'Annulée' : 'Plus rien à livrer', l };
     return { cochable: true, l };
@@ -75,7 +78,12 @@
                   <td class="fw-semibold"><%= c.Client ? c.Client.nom + ' ' + c.Client.prenom : '-' %></td>
                   <td><%= c.telephone || '-' %></td>
                   <td><%= e.l && e.l.reste < c.quantite ? `${e.l.reste} (sur ${c.quantite})` : c.quantite %>
-                    <% if (e.raison) { %><div class="small text-muted" data-raison="1"><%= e.raison %></div><% } %></td>
+                    <% if (e.raison) { %><div class="small text-muted" data-raison="1"><%= e.raison %></div><% } %>
+                    <% if (e.prise && peut('commandes.gerer')) { %>
+                      <button type="button" class="btn btn-sm btn-outline-warning py-0 mt-1" data-liberer="<%= c.id %>"
+                        onclick='ouvrirLiberation(<%= c.id %>, <%- JSON.stringify(c.Client ? c.Client.nom + " " + (c.Client.prenom || "") : "") %>, <%- JSON.stringify(e.prise.priseParNom || "") %>)'>
+                        <i class="bi bi-unlock"></i> Libérer</button>
+                    <% } %></td>
                   <td><%= fmt(c.prix_unitaire) %></td>
                   <td class="fw-semibold"><%= fmt(c.quantite * c.prix_unitaire) %></td>
                   <td>
@@ -147,7 +155,12 @@
                   <td class="fw-semibold"><%= c.Client ? c.Client.nom + ' ' + c.Client.prenom : '-' %></td>
                   <td><%= c.telephone || '-' %></td>
                   <td><%= e.l && e.l.reste < c.quantite ? `${e.l.reste} (sur ${c.quantite})` : c.quantite %>
-                    <% if (e.raison) { %><div class="small text-muted" data-raison="1"><%= e.raison %></div><% } %></td>
+                    <% if (e.raison) { %><div class="small text-muted" data-raison="1"><%= e.raison %></div><% } %>
+                    <% if (e.prise && peut('commandes.gerer')) { %>
+                      <button type="button" class="btn btn-sm btn-outline-warning py-0 mt-1" data-liberer="<%= c.id %>"
+                        onclick='ouvrirLiberation(<%= c.id %>, <%- JSON.stringify(c.Client ? c.Client.nom + " " + (c.Client.prenom || "") : "") %>, <%- JSON.stringify(e.prise.priseParNom || "") %>)'>
+                        <i class="bi bi-unlock"></i> Libérer</button>
+                    <% } %></td>
                   <td><%= fmt(c.prix_unitaire) %></td>
                   <td class="fw-semibold"><%= fmt(c.quantite * c.prix_unitaire) %></td>
                   <td><%= fmtDate(c.date_commande) %></td>
@@ -434,5 +447,7 @@ function imprimerSelectionRetard(chauffeur, immatriculation) {
   buildPrintWindow('Commandes en retard sélectionnées', clone.outerHTML, chauffeur, immatriculation);
 }
 </script>
+
+<%- include('_liberer', { retour: 'jour' }) %>
 
 <%- include('../partials/footer') %>

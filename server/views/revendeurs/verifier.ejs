@@ -101,7 +101,49 @@
         </table>
       <% } else { %><p class="text-muted">Aucune opération de l'application à vérifier.</p><% } %>
 
-      <% if (anomaliesVues.length || secoursVus.length || operationsVues.length) { %>
+      <h5 class="mt-4">Commandes livrées après leur libération <span class="badge bg-warning text-dark" id="nbLivraisons"><%= livraisons.length %></span></h5>
+      <p class="small text-muted">Un revendeur a livré une commande (sans réseau) alors qu'elle venait d'être libérée (par le gestionnaire ou
+        à une clôture). La livraison a été acceptée : ses sachets sont partis et la vente est à son nom. Vérifiez avec lui et avec le client,
+        puis « Marquer vérifiée ».</p>
+      <% if (livraisons.length) { %>
+        <table class="table table-sm table-bordered align-middle" id="tableLivraisons">
+          <thead class="table-light"><tr><th>Commande</th><th>Client</th><th>Revendeur</th><th>Reçue le</th><th>Quantité</th><th style="width:30%">Vérification</th></tr></thead>
+          <tbody>
+            <% livraisons.forEach(l => { const c = l.commande; %>
+              <tr data-livraison="<%= l.id %>">
+                <td>Commande n° <%= l.id_commande %></td>
+                <td><%= c && c.Client ? [c.Client.nom, c.Client.prenom].filter(Boolean).join(' ') : '-' %></td>
+                <td><%= auteur(l.revendeur) %></td>
+                <td class="small text-nowrap"><%= dateHeure(l.date_action) %></td>
+                <td><%= fmt(l.quantite || 0) %></td>
+                <td><%- formulaire(`/revendeurs/verifier/livraison/${l.id}`) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      <% } else { %><p class="text-muted">Aucune livraison de commande à vérifier.</p><% } %>
+
+      <h5 class="mt-4">Envois forcés par le gestionnaire <span class="badge bg-warning text-dark" id="nbEnvoisForces"><%= envoisForces.length %></span></h5>
+      <p class="small text-muted">Ventes de l'application revendeur refusées par le serveur puis acceptées à la main (« Envois refusés ») :
+        reste à vendre insuffisant ou livraison de commande. Vérifiez avec le revendeur, puis « Marquer vérifiée ».</p>
+      <% if (envoisForces.length) { %>
+        <table class="table table-sm table-bordered align-middle" id="tableEnvoisForces">
+          <thead class="table-light"><tr><th>Vente</th><th>Revendeur</th><th>Motif du refus</th><th>Forcée par</th><th style="width:30%">Vérification</th></tr></thead>
+          <tbody>
+            <% envoisForces.forEach(e => { const c = contenuEnvoi(e); %>
+              <tr data-envoi-force="<%= e.id %>">
+                <td class="small"><%= fmt(Number(c.quantite) || 0) %> sachets × <%= fmt(Number(c.prix_unitaire) || 0) %> F, du <%= dateFR(c.date_vente || '') %></td>
+                <td><%= auteur(e.revendeur) %></td>
+                <td class="small"><%= e.motif %></td>
+                <td class="small"><%= auteur(e.decideur) %><br><%= dateHeure(e.decide_le) %></td>
+                <td><%- formulaire(`/revendeurs/verifier/envoi/${e.id}`) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      <% } else { %><p class="text-muted">Aucun envoi forcé à vérifier.</p><% } %>
+
+      <% if (anomaliesVues.length || secoursVus.length || operationsVues.length || livraisonsVues.length || envoisForcesVus.length) { %>
         <details class="mt-4">
           <summary class="fw-semibold">Historique des vérifications (20 dernières de chaque sorte)</summary>
           <table class="table table-sm mt-2" id="historiqueVerifications">
@@ -115,6 +157,14 @@
                 <tr><td>Application : <%= (TYPE_OP[o.type] || o.type).toLowerCase() %> de <%= fmt(Math.abs(o.quantite)) %><%= o.bon ? ` (bon ${formaterCode(o.bon.code)})` : '' %></td>
                   <td><%= dateHeure(o.date_operation) %></td><td><%= auteur(o.auteur) %></td>
                   <td><%= noms[o.anomalie_verifiee_par] || '-' %></td><td><%= dateHeure(o.anomalie_verifiee_le) %></td><td><%= o.anomalie_commentaire %></td></tr>
+              <% }) %>
+              <% envoisForcesVus.forEach(e => { %>
+                <tr><td>Envoi forcé par <%= auteur(e.decideur) %></td><td><%= dateHeure(e.decide_le) %></td><td><%= auteur(e.revendeur) %></td>
+                  <td><%= noms[e.verifie_par] || '-' %></td><td><%= dateHeure(e.verifie_le) %></td><td><%= e.verifie_commentaire %></td></tr>
+              <% }) %>
+              <% livraisonsVues.forEach(l => { %>
+                <tr><td>Commande n° <%= l.id_commande %> livrée après sa libération</td><td><%= dateHeure(l.date_action) %></td><td><%= auteur(l.revendeur) %></td>
+                  <td><%= noms[l.anomalie_verifiee_par] || '-' %></td><td><%= dateHeure(l.anomalie_verifiee_le) %></td><td><%= l.anomalie_commentaire %></td></tr>
               <% }) %>
               <% secoursVus.forEach(j => { %>
                 <tr><td>Clôture de secours</td><td><%= dateFR(j.date_journee) %></td><td><%= j.revendeur ? j.revendeur.nom : '?' %></td>

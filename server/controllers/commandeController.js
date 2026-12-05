@@ -8,12 +8,20 @@ const { ID_CLIENT_ANONYME } = require('../config/constantes');
 const STOCK = require('../config/stock');
 const stockEau = require('../services/stockEau');
 const commandesBons = require('../services/commandesBons');
+const commandesRevendeur = require('../services/commandesRevendeur');
 
 // Stock d'eau d'une commande (Étape 3, fonctionnalité 2 ; règles dans services/commandesBons.js) :
 //  - avant la bascule (bonsActifs: false) : les sachets sortent du stock à la validation, comme avant ;
 //  - après : un bon à la création ; les sachets sortent au départ de la tournée ; la validation crée la vente du
 //    LIVRÉ et clôture le bon. Une commande sans bon (créée avant la bascule) garde l'ancien fonctionnement.
-const estErreurMetier = err => err instanceof commandesBons.ErreurCommande || err instanceof stockEau.ErreurStock;
+const estErreurMetier = err => err instanceof commandesBons.ErreurCommande || err instanceof stockEau.ErreurStock
+  || err instanceof commandesRevendeur.ErreurPrise;
+
+// Commande prise en charge par un revendeur : ni modification, ni annulation, ni validation tant qu'elle n'est pas libérée
+async function refuserSiPrise(idCommande, t) {
+  const message = await commandesRevendeur.messageSiPrise(await Commande.findByPk(idCommande, { transaction: t, lock: t.LOCK.UPDATE }), t);
+  if (message) throw new commandesRevendeur.ErreurPrise(message);
+}
 
 //  Fonction utilitaire pour rediriger avec message flash
 function redirectWithMessage(req, res, msg, type = 'success', path = '/commandes/index') {
@@ -43,6 +51,8 @@ exports.list = async (req, res) => {
 
     // Livraison des commandes qui ont un bon (livré, feuille en cours, livreurs)
     const livraisons = await commandesBons.livraisonsDesCommandes(commandes.map(c => c.id));
+    // Commandes livrées par les revendeurs (F3) : prise par qui, livrée par un revendeur + paiement, historique
+    const revendeurs = await commandesRevendeur.infosDesCommandes(commandes);
 
     // Récupérer tous les clients pour le formulaire de sélection
     const clients = await Client.findAll({
@@ -54,6 +64,7 @@ exports.list = async (req, res) => {
       commandes,
       clients,
       livraisons,
+      revendeurs,
       formaterCode: stockEau.formaterCode,
       idClientAnonyme: ID_CLIENT_ANONYME,
       message: req.flash('message')[0] || null,
@@ -108,6 +119,7 @@ exports.createOrUpdate = async (req, res) => {
 
       // Avec un bon : seulement tant que rien n'est parti ; le bon suit la nouvelle quantité et le client
       await sequelize.transaction(async t => {
+        await refuserSiPrise(commande.id, t);
         const bon = await commandesBons.bonDeCommande(commande.id, t, true);
         if (bon) {
           if (commande.statut !== 'en attente') throw new commandesBons.ErreurCommande('Cette commande est terminée ou annulée : elle ne peut plus être modifiée.');
@@ -152,6 +164,7 @@ exports.delete = async (req, res) => {
 
     // Avec un bon : annulation (commande « annulée », bon annulé), seulement tant que rien n'est parti
     const annulee = await sequelize.transaction(async t => {
+      await refuserSiPrise(commande.id, t);
       const bon = await commandesBons.bonDeCommande(commande.id, t, true);
       if (!bon) return false;
       if (commande.statut !== 'en attente') throw new commandesBons.ErreurCommande('Cette commande est déjà terminée ou annulée.');
@@ -203,6 +216,7 @@ exports.jour = async (req, res) => {
     const bonsActifs = STOCK.bonsActifs;
     const livraisons = bonsActifs ? await commandesBons.livraisonsDesCommandes([...duJour, ...enRetard].map(c => c.id)) : {};
     const feuilles = bonsActifs ? await require('./tourneeController').feuillesDuJour('commande') : [];
+    const revendeurs = await commandesRevendeur.infosDesCommandes([...duJour, ...enRetard]);
 
     res.render('commandes/jour', {
       duJour,
@@ -210,6 +224,7 @@ exports.jour = async (req, res) => {
       aujourdhui,
       bonsActifs,
       livraisons,
+      revendeurs,
       feuilles,
       formaterCode: stockEau.formaterCode,
       message: req.flash('message')[0] || null,
@@ -242,6 +257,12 @@ exports.valider = async (req, res) => {
     if (commande.statut !== 'en attente') {
       await t.rollback();
       return redirectWithMessage(req, res, 'Cette commande est déjà terminée ou annulée.', 'danger');
+    }
+
+    const messagePrise = await commandesRevendeur.messageSiPrise(commande, t);
+    if (messagePrise) {
+      await t.rollback();
+      return redirectWithMessage(req, res, messagePrise, 'danger');
     }
 
     // Avec un bon : vente du LIVRÉ, livreur des tournées ; le reste non livré est abandonné (bon clôturé)
@@ -320,5 +341,17 @@ exports.valider = async (req, res) => {
     await t.rollback();
     console.error('Erreur lors de la validation de la commande :', err);
     return redirectWithMessage(req, res, 'Erreur lors de la validation de la commande.', 'danger');
+  }
+};
+
+// ── POST /commandes/liberer/:id : libérer une prise en charge par un revendeur (admin, gestionnaire ; motif) ──
+exports.liberer = async (req, res) => {
+  try {
+    await commandesRevendeur.liberer({ id_commande: req.params.id, motif: req.body.motif, id_user: req.session.user.id });
+    return redirectWithMessage(req, res, `Commande #${req.params.id} libérée : elle peut partir dans une tournée ou être prise par un autre revendeur.`, 'success', req.body.retour === 'jour' ? '/commandes/jour' : '/commandes/index');
+  } catch (err) {
+    if (err instanceof commandesRevendeur.ErreurPrise) return redirectWithMessage(req, res, err.message, 'danger', req.body.retour === 'jour' ? '/commandes/jour' : '/commandes/index');
+    console.error('Erreur lors de la libération de la commande :', err);
+    return redirectWithMessage(req, res, 'Erreur lors de la libération de la commande.', 'danger');
   }
 };

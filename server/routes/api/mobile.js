@@ -45,6 +45,13 @@ router.post('/journee/cloturer',          authJwt, journee.cloturer);
 router.post('/journee/remise/annuler',    authJwt, journee.annulerRemise);
 router.post('/journee/remise/renvoyer',   authJwt, journee.renvoyerRemise);
 
+// Commandes livrées par les revendeurs (F1) : liste, prendre en charge, renoncer (Internet obligatoire)
+// Règles : services/commandesRevendeur.js
+const commandesMobile = require('../../controllers/mobileCommandesController');
+router.get('/commandes',                  authJwt, commandesMobile.liste);
+router.post('/commandes/:id/prendre',     authJwt, commandesMobile.prendre);
+router.post('/commandes/:id/renoncer',    authJwt, commandesMobile.renoncer);
+
 // ── Synchronisation des données offline → serveur ─────────────────────────────
 router.post('/sync',              authJwt, ctrl.sync);
 

@@ -1,7 +1,18 @@
 import { apiRequest } from '@/services/http';
-import type { BootstrapResponse, SyncPayload, SyncResponse, RecetteResponse, EtatJourneeResponse } from '@/types/data';
+import type { BootstrapResponse, SyncPayload, SyncResponse, RecetteResponse, EtatJourneeResponse, CommandesResponse } from '@/types/data';
 
 export const mobileDataService = {
+  // ── Commandes livrées par les revendeurs (Internet obligatoire) ──
+  commandes(token: string): Promise<CommandesResponse> {
+    return apiRequest<CommandesResponse>('/api/mobile/commandes', { method: 'GET', token });
+  },
+  prendreCommande(token: string, id: number): Promise<CommandesResponse> {
+    return apiRequest<CommandesResponse>(`/api/mobile/commandes/${id}/prendre`, { method: 'POST', token });
+  },
+  renoncerCommande(token: string, id: number): Promise<CommandesResponse> {
+    return apiRequest<CommandesResponse>(`/api/mobile/commandes/${id}/renoncer`, { method: 'POST', token });
+  },
+
   bootstrap(token: string): Promise<BootstrapResponse> {
     return apiRequest<BootstrapResponse>('/api/mobile/bootstrap', {
       method: 'GET',

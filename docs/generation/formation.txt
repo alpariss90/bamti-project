@@ -1,0 +1,222 @@
+@titre Guide de formation rapide
+@soustitre L'essentiel par poste : caissière, gestionnaire, administrateur, usine, revendeur, magasinier
+@meta Version 1 — novembre 2026
+@meta Pour le détail de chaque écran : voir le « Guide utilisateur »
+
+# À lire par tout le monde
+
+## La règle d'or
+
+!> **Aucun sachet ne sort de l'usine sans scan.** La caisse vend et imprime un **bon d'enlèvement** (QR + numéro de 10 chiffres). L'usine scanne ce bon et remet les sachets. C'est à ce moment-là que le stock baisse.
+
+## Cinq règles pour tout le monde
+
+1. **Une personne = un compte.** Ne donnez jamais votre mot de passe : chaque opération porte votre nom.
+2. **Déconnectez-vous** à chaque pause et en fin de journée.
+3. **Une vente ne se modifie pas et ne se supprime pas.** En cas d'erreur, l'administrateur l'annule, puis on la refait.
+4. **L'argent reste chez vous** tant que la personne à qui vous le remettez n'a pas cliqué sur **« Reçu »**.
+5. **Lisez les messages** : ils disent toujours quoi faire. En cas de doute, appelez le gestionnaire.
+
+## Qui lit quelle partie de ce guide
+
+|~ 30 | 70 |
+| Votre poste | Partie à lire |
+|---|---|
+| Caissière | Caissière |
+| Gestionnaire | Gestionnaire (et Caissière : il peut tout faire à la place de la caissière) |
+| Administrateur (patron) | Administrateur |
+| Agent de l'usine | Usine |
+| Revendeur | Revendeur |
+| Magasinier | Magasinier |
+
+# Caissière
+
+**Votre outil :** le site de gestion, sur l'ordinateur de la caisse, avec le lecteur de cartes et l'imprimante.
+
+## Votre journée
+
+1. Connectez-vous au site.
+2. Vendez, imprimez les reçus, donnez la **copie client** (avec QR) au client.
+3. Préparez les **feuilles de tournée** des livreurs (commandes et réservations).
+4. Quand la personne d'un **ticket** arrive : vérifiez-la, puis **« Remettre le bon »**.
+5. Servez les **cartes** (famille et clients prépayés).
+6. Le soir : **clôturez votre caisse** et remettez l'argent au gestionnaire ou à l'administrateur.
+
+## Les gestes essentiels
+
+|~ 32 | 68 |
+| Je veux… | Où cliquer |
+|---|---|
+| Faire une vente | Menu **Ventes** → remplir « Client », « Type de vente » (« Usine » ou « Livrée » + nom du livreur), « Qté », « Prix unitaire » → **« Ajouter »** → **« Imprimer le reçu »**. Donnez la copie client (avec QR), gardez la copie caissier. |
+| Un client de passage | Choisissez le client **« Anonyme »**. |
+| Faire une réservation | Menu **Réservations** → **« Faire une réservation »**. Elle est payée tout de suite. |
+| Préparer la tournée des commandes | **Commandes → Commandes du jour** → cochez ce que le livreur emporte → **« Imprimer la feuille de tournée »** → « Nom du chauffeur », « Immatriculation du véhicule » → **« Imprimer »**. Donnez la feuille au livreur. |
+| Préparer la tournée des réservations | **Réservations → Réservations du jour** (ou « Non livrées ») → même chose. |
+| Feuille abîmée à l'impression | Dans « Feuilles de tournée d'aujourd'hui », **« Réimprimer »** (même QR). Ne refaites pas une nouvelle feuille. |
+| Remettre le bon d'un ticket | **Tickets** → ligne « NON LIVRE » → « Actions » → **« Remettre le bon »**. **Vérifiez le nom de la personne et la voiture** avant de valider. |
+| Servir une carte | **Caisse → Lire une carte** → scannez la carte (voir la fiche « Cartes »). |
+| Clôturer ma caisse (soir) | **Caisse → Ma caisse** → comptez l'argent → « Montant remis (F) » → « À qui » → **« Clôturer »**. Puis remettez l'argent en main propre. |
+
+## Les cartes en 4 gestes
+
+|~ 30 | 70 |
+| Carte | Ce qu'il faut faire |
+|---|---|
+| **Famille** (orange) | La fiche affiche « Peut prendre N » : tapez la quantité → **« Doter et imprimer le bon »**. « Bloqué » : on ne sert pas (seul l'administrateur accorde une exception). |
+| **Client** : charger | Le client paie d'avance : sachets + prix → **« Encaisser et charger »** → encaissez → donnez le reçu. |
+| **Client** : retirer | Vérifiez le nom affiché → quantité → **« Retirer et imprimer le bon »**. |
+| **Client** : relevé | Bouton **« Relevé »** sur la fiche → **Imprimer**. |
+
+!> **Jamais :** charger la carte du client « Anonyme » (c'est refusé), servir sans carte, remettre le bon d'un ticket sans vérifier la personne et la voiture, refaire une feuille de tournée au lieu de la réimprimer.
+
+## En cas de problème
+
+|~ 40 | 60 |
+| Problème | Que faire |
+|---|---|
+| Erreur dans une vente | Demandez à l'administrateur de l'annuler, puis refaites-la. |
+| « Votre journée du … est déjà clôturée » | Vous ne pouvez plus encaisser à cette date : voyez le gestionnaire. |
+| Ma remise est « Refusée » | Lisez le motif, corrigez, puis renvoyez depuis **Caisse → Ma caisse**. |
+| Carte perdue par un client | Prévenez l'administrateur : il la remplace (le solde passe sur la nouvelle carte). |
+
+✓> Affichez à la caisse les fiches **fiche-caisse.html** et **fiche-cartes.html** (dossier server du projet).
+
+# Gestionnaire
+
+**Vos outils :** le site de gestion, et l'application « BAMTI Usine » en secours (production, pertes, inventaire). Vous pouvez faire **tout ce que fait la caissière** quand il y a du monde à la caisse.
+
+## Votre journée
+
+1. **Le matin :** validez les demandes des revendeurs (**Revendeurs → Revendeurs du jour**).
+2. **Pendant la journée :** aidez la caisse, ouvrez les **tickets**, suivez les **tournées** et le **stock**.
+3. **Le soir :** recevez les remises d'argent (**Caisse → À recevoir**), validez les **commandes livrées**, faites la **vente des tickets** livrés, clôturez votre propre caisse.
+
+## Les gestes essentiels
+
+|~ 32 | 68 |
+| Je veux… | Où cliquer |
+|---|---|
+| Valider la demande d'un revendeur | **Revendeurs → Revendeurs du jour** → **« Valider »** → « Sachets à charger » + « Bonus » → valider. Un bon est créé : l'usine pourra charger. |
+| Pas assez de stock pour un revendeur | Même page : **modifiez** le bon (quantité plus petite), puis revalidez. |
+| Revendeur sans téléphone le soir | **Revendeurs du jour** → **« Clôture de secours »** (motif obligatoire). |
+| Recevoir l'argent | **Caisse → À recevoir** → comptez → **« Reçu »** (s'il manque de l'argent : **« Refuser »** + motif). Où est l'argent : **Caisse → Suivi**. |
+| Ouvrir un ticket | **Tickets** → « Client », « Quantité », « Nom chauffeur », « Marque voiture » → **« Ajouter »**. La caissière remettra le bon. |
+| Vente d'un ticket livré (soir) | **Tickets** → « Actions » → **« Effectuer vente »** → date et montant reçu. |
+| Valider une commande livrée (soir) | **Commandes → Gestion des commandes** → **« Valider »** sur la commande (après le retour de la tournée). |
+| Suivre les tournées | **Stocks → Sachets → Tournées** (pastille = en retard ; départ et retour **en secours** si la tablette est en panne). |
+| Bons jamais retirés | **Stocks → Sachets → Bons non soldés** (orange après 7 jours, rouge après 30 : appelez le client). |
+| Un revendeur ne peut pas clôturer (« vente refusée ») | **Revendeurs → Envois refusés** → **« Forcer l'acceptation »** (sachets vraiment partis) ou **« Rejeter »** + motif. |
+| Un revendeur a pris une commande mais ne vient pas | **Commandes du jour** (ou Gestion des commandes) → **« Libérer »** + motif, puis prévenez-le. |
+
+!> **Jamais :** recevoir une remise (« Reçu ») sans avoir compté l'argent ; valider une commande avant le retour de sa tournée.
+
+# Administrateur (patron)
+
+**Votre outil :** le site de gestion. Vous voyez tout. Certaines actions vous sont **réservées**.
+
+## Ce que vous seul pouvez faire
+
+|~ 32 | 68 |
+| Action | Où cliquer |
+|---|---|
+| Créer un compte, changer un profil, désactiver | **Utilisateurs → Utilisateurs**. Une personne = un compte. |
+| Annuler une vente | **Ventes → Nouvelle vente / liste** → **« Annuler »** sur la ligne (impossible si des sachets ont déjà été retirés : faire d'abord le retour à l'usine). |
+| Membres de la famille et plafonds | **Paramètres → Membres de la famille** → **« Plafonds »** (jour / semaine / mois). **Sans plafond, la carte est refusée.** |
+| Accorder une exception à un membre | Même page → **« Accorder une exception »** (quantité + motif), ou depuis la fiche de sa carte à la caisse. |
+| Statistiques de la famille | **Paramètres → Statistiques famille** → période → **Imprimer**. |
+| Annuler un chargement de carte client | Fiche de la carte ou **Relevé** → **« Annuler »** sur le chargement (rendre l'argent au client). |
+| Remplacer une carte perdue | **Paramètres → Clients** (ou Membres) → « Actions » → **« Remplacer la carte »**. |
+| Vérifier les anomalies | **Revendeurs → À vérifier** : retours avec surplus, clôtures de secours, opérations de l'usine en conflit → **« Marquer vérifiée »**. |
+| Annuler une perte | **Stocks → Sachets → Pertes et casse** → annuler (motif). |
+| Anciennes données des revendeurs | **Revendeurs → Suivi des revendeurs** → « Anciennes données — En attente de validation ». |
+| Paie | **Paie** → Salaires de base, Avances & retenues, Salaires. |
+| Sauvegardes et rapports | **Système → Sauvegardes**, **Système → Rapports d'activité**. |
+
+## Chaque soir, cinq minutes
+
+1. **Caisse → À recevoir** : recevez les remises qui vous sont adressées.
+2. **Revendeurs → À vérifier** : regardez les anomalies.
+3. **Revendeurs → Dettes revendeurs** : suivez les dettes en sachets.
+4. Le menu affiche « Disponible » : **en rouge**, on a vendu plus que le stock.
+5. Chaque semaine : demandez un **inventaire** à l'usine.
+
+# Usine
+
+**Votre outil :** l'application « BAMTI Usine » sur la tablette.
+
+✓> Affichez à l'usine la fiche **fiche-usine.html** (dossier usine du projet).
+
+## Votre journée
+
+1. **Connectez-vous** (Internet obligatoire), déclarez la **production** de la nuit (onglet **Stock** → **Production**).
+2. **Chargez les revendeurs** validés et les **tournées** (onglet **Livraisons**).
+3. Toute la journée : **scannez les bons** des clients et remettez les sachets.
+4. **Déclarez les pertes** dès qu'elles arrivent.
+5. **Le soir :** retour du soir des revendeurs, retour des tournées. **Déconnectez-vous.**
+
+## Les gestes essentiels
+
+|~ 32 | 68 |
+| Je veux… | Où toucher |
+|---|---|
+| Servir un client | Onglet **Scanner** → **« Scanner le QR du bon »** → **« Retirer des sachets »** → **« Remettre »**. |
+| QR abîmé | Onglet **Scanner** → tapez le numéro (10 chiffres) → **« Valider le numéro »**. |
+| Erreur de remise | Sur le bon → **« Ramener des sachets »** + motif. |
+| Charger un revendeur | **Livraisons → Revendeurs** → scannez son bon ou **« Charger »** → comptez → **« Charger N sachets »**. **Tout, sans rien changer.** |
+| Retour du soir d'un revendeur | **Livraisons → Revendeurs → Retours à faire → « Retour »** → comptez d'abord → tapez ce qu'il ramène → **« Enregistrer le retour »**. |
+| Départ d'une tournée | Scannez la feuille → baissez une ligne s'il manque du stock → **« Charger N sachets »**. |
+| Retour d'une tournée | Rescannez la feuille → tapez ce qui **revient** pour chaque client (ou « Tout a été livré ») → **« Enregistrer le retour »**. |
+| Production / pertes / inventaire | Onglet **Stock** → la tuile correspondante. |
+
+!> **Jamais :** remettre des sachets sans scan ; remettre sur un bon « Annulé » ou « Soldé » ; charger un revendeur à moitié (le gestionnaire doit d'abord modifier son bon) ; déclarer des sachets abîmés en « retour » (c'est une **perte**) ; travailler sous le nom d'un collègue.
+
+## Sans réseau
+
+- **Possible :** servir un bon déjà connu de la tablette, ramener, production, pertes. Un bandeau orange compte ce qui attend : tout part tout seul quand le réseau revient.
+- **Impossible :** se connecter, revendeurs, tournées, inventaire. Attendez le réseau.
+- **« Attention, double remise ? »** : vérifiez avant de donner. Écran **« Réglez la date et l'heure »** : Paramètres → Date et heure → **Réglage automatique**.
+
+# Revendeur
+
+**Votre outil :** l'application « BAMTI Revendeur » sur votre téléphone.
+
+## Votre journée
+
+1. **Le matin, avec Internet :** ouvrez **« Ma journée »** → tapez la quantité → **« Envoyer ma demande »**.
+2. Attendez **« Demande validée »** (le gestionnaire valide). Un **QR code** s'affiche.
+3. À l'usine, montrez le QR : on vous charge **tout** (avec le bonus). « Reste à vendre » s'affiche.
+4. **Vendez** : **« Liste des clients »** → **« Vente »** sur le client → quantité, prix, paiement → **« Enregistrer vente »**. Ça marche sans réseau.
+5. **Le soir, arrivé à l'usine, avec Internet :** **« Ma journée »** → **« Clôturer ma journée »** → choisissez à qui vous remettez l'argent → **« Clôturer ma journée »** → **remettez l'argent**.
+6. Rendez à l'usine les sachets non vendus : l'usine les compte.
+
+## Les gestes essentiels
+
+|~ 32 | 68 |
+| Je veux… | Où toucher |
+|---|---|
+| Ajouter un client | **« Liste des clients »** → cherchez-le d'abord → **« Ajouter un client »** → Nom, Prénom → **« Enregistrer »**. |
+| Paiement en plusieurs fois | À la vente : **« Echelonner »** + « Montant verse ». |
+| Un client paie sa dette | **« Liste des ventes »** → **« Voir paiements »** → **« Ajouter un paiement »**. |
+| Envoyer maintenant | Menu → **« Synchroniser »**. Vérifiez « ✓ Tout est envoyé ». |
+| Ma remise est refusée | **« Ma journée »** → **« Renvoyer l'argent »**. |
+| Livrer une commande du bureau | Menu **« Commandes à livrer »** → **« Je prends en charge »** (Internet) → chez le client **« Livrée »** → « Payé tout / une partie / Pas payé ». Elle se livre avec **vos** sachets. |
+
+!> **Jamais :** clôturer avant d'être arrivé à l'usine (après, plus de vente) ; désinstaller l'application ou vider ses données tant que tout n'est pas envoyé ; prêter votre téléphone à un autre revendeur ; donner votre mot de passe.
+
+> **Une vente ne se modifie pas.** Vérifiez le client, la quantité et le prix avant **« Enregistrer vente »**. Une vente refusée par le serveur bloque la clôture : appelez le gestionnaire.
+
+# Magasinier
+
+**Votre outil :** le site de gestion. Vous gérez les **matières** (rouleaux de sachets « SACHET PURE WATER » et emballage) et le **matériel**. Les sachets d'eau sont gérés par l'usine.
+
+|~ 32 | 68 |
+| Je veux… | Où cliquer |
+|---|---|
+| Enregistrer un achat, une utilisation ou un rebus de matière | **Matières → Gestion** → « Type Matière » (« SACHET PURE WATER » ou « EMBALLAGE »), « Type Mouvement » (« Achat », « Utilisation », « Rebus »), « Prix Unitaire » (achat seulement), « Quantité en KG », « Date », « Observation » → **« Enregistrer »**. |
+| Valider un mouvement | **Matières → Non validées** → menu ▾ de la ligne → **« Valider »**. Un mouvement validé ne se modifie plus. |
+| Corriger un mouvement pas encore validé | Menu ▾ de la ligne → **« Modifier »** ou **« Supprimer »**. |
+| Chercher des mouvements | **Matières → Filtrage** → type, dates → **« Filtrer »** (mouvements validés seulement). |
+| Entrée, sortie, rebut de matériel | **Matériel → Entrée** / **Sortie** / **Rebut**. |
+| Voir le stock de matériel | **Matériel → Gestion** et **Statistiques**. |
+
+> Un mouvement de matière ne compte dans le stock qu'une fois **validé**. En haut de la page, le stock de « SACHET PURE WATER » et d'« EMBALLAGE » passe en **rouge** sous le seuil critique : prévenez le gestionnaire pour racheter.

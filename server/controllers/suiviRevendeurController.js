@@ -172,6 +172,12 @@ exports.aVerifier = async (req, res) => {
       MouvementStock.findAll({ where: anomaliesApplication(false), include: inclureBon, order: [['createdAt', 'ASC']] }),
       MouvementStock.findAll({ where: anomaliesApplication(true), include: inclureBon, order: [['anomalie_verifiee_le', 'DESC']], limit: 20 }),
     ]);
+    // Commandes livrées par un revendeur après leur libération (commandes livrées par les revendeurs, F2)
+    const commandesRevendeur = require('../services/commandesRevendeur');
+    const [livraisons, livraisonsVues] = await Promise.all([commandesRevendeur.livraisonsAVerifier(false), commandesRevendeur.livraisonsAVerifier(true)]);
+    // Envois de l'application revendeur forcés par le gestionnaire (correction G1, F2)
+    const envois = require('../services/envoisRefuses');
+    const [envoisForces, envoisForcesVus] = await Promise.all([envois.forcesAVerifier(false), envois.forcesAVerifier(true)]);
     const retraits = await retraitsDesBons(operations);
     const maintenant = Date.now();
     const enRetard = Object.fromEntries(operations.map(o => [o.id, maintenant - new Date(o.createdAt).getTime() > DELAI_VERIFICATION_MS]));
@@ -179,6 +185,8 @@ exports.aVerifier = async (req, res) => {
       ...anomalies.map(a => a.id_user), ...anomaliesVues.map(a => a.anomalie_verifiee_par),
       ...secours.map(j => j.id_user_cloture), ...secoursVus.map(j => j.secours_verifie_par), ...secoursVus.map(j => j.id_user_cloture),
       ...operationsVues.map(o => o.anomalie_verifiee_par),
+      ...livraisonsVues.map(l => l.anomalie_verifiee_par),
+      ...envoisForcesVus.map(e => e.verifie_par),
     ]);
     const remises = {};
     for (const j of [...secours, ...secoursVus]) remises[j.id] = await remiseDe(j.id_caisse_journee);
@@ -186,6 +194,7 @@ exports.aVerifier = async (req, res) => {
       pageTitle: 'À vérifier',
       anomalies, secours, anomaliesVues, secoursVus, noms, remises,
       operations, operationsVues, retraits, enRetard, formaterCode: stockEau.formaterCode,
+      livraisons, livraisonsVues, envoisForces, envoisForcesVus, contenuEnvoi: envois.contenuDe,
       message: req.flash('message')[0] || null,
     });
   } catch (err) {
@@ -209,6 +218,17 @@ exports.verifierAnomalie = async (req, res) => {
   if (r.anomalie_verifiee_par) return retourVerifier(req, res, 'Cette anomalie a déjà été vérifiée.', 'warning');
   await r.update({ anomalie_verifiee_par: req.session.user.id, anomalie_verifiee_le: new Date(), anomalie_commentaire: commentaire.slice(0, 500) });
   return retourVerifier(req, res, 'Anomalie marquée comme vérifiée.', 'success');
+};
+
+// ── POST /revendeurs/verifier/livraison/:id : commande livrée après sa libération, commentaire (obligatoire) ──
+exports.verifierLivraison = async (req, res) => {
+  const commentaire = String(req.body.commentaire || '').trim();
+  if (!commentaire) return retourVerifier(req, res, 'Écrivez ce que vous avez constaté.', 'danger');
+  const l = await db.CommandePrise.findByPk(Number(req.params.id) || 0);
+  if (!l || l.action !== 'livree' || !l.anomalie) return retourVerifier(req, res, 'Anomalie introuvable.', 'danger');
+  if (l.anomalie_verifiee_par) return retourVerifier(req, res, 'Cette anomalie a déjà été vérifiée.', 'warning');
+  await l.update({ anomalie_verifiee_par: req.session.user.id, anomalie_verifiee_le: new Date(), anomalie_commentaire: commentaire.slice(0, 500) });
+  return retourVerifier(req, res, 'Livraison vérifiée.', 'success');
 };
 
 // ── POST /revendeurs/verifier/operation/:id : anomalie de l'application, commentaire (obligatoire) ──
@@ -238,3 +258,63 @@ module.exports.lignesSuivi = lignesSuivi;
 module.exports.revendeursActifs = revendeursActifs;
 module.exports.periode = periode;
 module.exports.fmt = fmt;
+
+// ── Envois refusés de l'application revendeur (correction G1, fonctionnalité 2) : gestionnaire, admin ──────────
+const envoisRefuses = require('../services/envoisRefuses');
+
+function retourEnvois(req, res, text, type) {
+  req.flash('message', { text, type });
+  return res.redirect('/revendeurs/envois-refuses');
+}
+
+// GET /revendeurs/envois-refuses
+exports.envoisRefuses = async (req, res) => {
+  try {
+    const { attente, decides } = await envoisRefuses.pourLaPage();
+    res.render('revendeurs/envois_refuses', {
+      pageTitle: 'Envois refusés',
+      attente, decides,
+      message: req.flash('message')[0] || null,
+    });
+  } catch (err) {
+    console.error('[Revendeurs] envoisRefuses :', err);
+    req.flash('message', { text: 'Erreur lors du chargement des envois refusés.', type: 'danger' });
+    return res.redirect('/revendeurs/index');
+  }
+};
+
+// POST /revendeurs/envois-refuses/:id/forcer
+exports.forcerEnvoi = async (req, res) => {
+  try {
+    await envoisRefuses.forcer({ id: req.params.id, id_user: req.session.user.id });
+    return retourEnvois(req, res, 'Envoi accepté (forcé) : il compte dans la journée du revendeur. L’administrateur le vérifiera (« À vérifier »).', 'success');
+  } catch (err) {
+    if (err instanceof envoisRefuses.ErreurEnvoi) return retourEnvois(req, res, err.message, 'danger');
+    console.error('[Revendeurs] forcerEnvoi :', err);
+    return retourEnvois(req, res, 'Erreur lors de l’acceptation de l’envoi.', 'danger');
+  }
+};
+
+// POST /revendeurs/envois-refuses/:id/rejeter : motif
+exports.rejeterEnvoi = async (req, res) => {
+  try {
+    await envoisRefuses.rejeter({ id: req.params.id, motif: req.body.motif, id_user: req.session.user.id });
+    return retourEnvois(req, res, 'Envoi rejeté : il sera retiré du téléphone du revendeur au prochain envoi.', 'success');
+  } catch (err) {
+    if (err instanceof envoisRefuses.ErreurEnvoi) return retourEnvois(req, res, err.message, 'danger');
+    console.error('[Revendeurs] rejeterEnvoi :', err);
+    return retourEnvois(req, res, 'Erreur lors du rejet de l’envoi.', 'danger');
+  }
+};
+
+// POST /revendeurs/verifier/envoi/:id : envoi forcé vérifié par l'admin (commentaire obligatoire)
+exports.verifierEnvoiForce = async (req, res) => {
+  try {
+    await envoisRefuses.marquerForceVerifie({ id: req.params.id, commentaire: req.body.commentaire, id_user: req.session.user.id });
+    return retourVerifier(req, res, 'Envoi forcé vérifié.', 'success');
+  } catch (err) {
+    if (err instanceof envoisRefuses.ErreurEnvoi) return retourVerifier(req, res, err.message, 'danger');
+    console.error('[Revendeurs] verifierEnvoiForce :', err);
+    return retourVerifier(req, res, 'Erreur lors de la vérification.', 'danger');
+  }
+};

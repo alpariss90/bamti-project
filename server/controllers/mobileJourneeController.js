@@ -79,6 +79,8 @@ async function etatDuJour(revendeur, date = aujourdhui()) {
     charge: e.charge,
     vendu: e.vendu,
     reste_a_vendre: e.resteAVendre,
+    // Sachets réservés par les commandes prises en charge (déjà déduits du reste à vendre)
+    reserve_commandes: e.reserve,
     ventes_ouvertes: e.ouverte && e.estCharge,
     encaisse: await jr.encaisseDuJour(revendeur.id, date),
     journee_a_cloturer: oubliee ? { date: oubliee.date_journee } : null,

@@ -69,6 +69,8 @@ module.exports = {
   'cartes.doter':             ['admin', 'gestionnaire', 'caissier'],
   // Annuler un bon de carte pas encore remis à l'usine (Étape 4 F4)
   // Charger une carte client (vente payée + crédit en sachets, Étape 4 F7)
+  // Envois refusés de l'application revendeur : voir, forcer, rejeter (correction G1, fonctionnalité 2)
+  'revendeurs.envois':        ['admin', 'gestionnaire'],
   'cartes.charger':           ['admin', 'gestionnaire', 'caissier'],
   // Retirer avec une carte client (débit + bon d'enlèvement, Étape 4 F8)
   'cartes.retirer':           ['admin', 'gestionnaire', 'caissier'],

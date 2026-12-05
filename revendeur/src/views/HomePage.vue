@@ -26,6 +26,20 @@
         </ion-card-content>
       </ion-card>
 
+      <!-- Correction G1 : envois refusés qui attendent le gestionnaire, et alertes du jour (rejets) -->
+      <ion-card v-if="refusees > 0" color="danger" data-test="envois-refuses">
+        <ion-card-content>
+          <p><strong>{{ refusees }} vente(s) ou versement(s) refusé(s)</strong> attend(ent) la décision du gestionnaire.</p>
+          <p>Vous ne pourrez pas clôturer avant. Appelez le gestionnaire (voir « Liste des ventes » pour le motif).</p>
+        </ion-card-content>
+      </ion-card>
+      <ion-card v-if="alertesDuJour.length" data-test="alertes">
+        <ion-card-header><ion-card-subtitle>Mes alertes du jour</ion-card-subtitle></ion-card-header>
+        <ion-card-content>
+          <p v-for="a in alertesDuJour" :key="a.id" class="refus">{{ a.texte }}</p>
+        </ion-card-content>
+      </ion-card>
+
       <ion-card v-if="!etat">
         <ion-card-content>
           <p>État de la journée inconnu. Connectez-vous à Internet puis tirez l'écran vers le bas pour actualiser.</p>
@@ -99,6 +113,8 @@
           <ion-card-header>
             <ion-card-subtitle>Chargé : {{ etat.charge }} sachets (+ {{ etat.chargement.bonus }} de bonus)</ion-card-subtitle>
             <ion-card-title class="reste">Reste à vendre : {{ decision.reste }} / {{ etat.charge }}</ion-card-title>
+            <p v-if="reserveCommandes > 0" class="aide" data-test="reserve-commandes">En plus, {{ reserveCommandes }} sachet(s) réservé(s) pour vos commandes à livrer
+              (<router-link to="/commandes">Commandes à livrer</router-link>).</p>
           </ion-card-header>
           <ion-card-content>
             <p>Vendu aujourd'hui : <strong>{{ venduJour }}</strong> sachets</p>
@@ -158,16 +174,30 @@ import { useNetworkStatus } from '@/composables/useNetworkStatus';
 import { authStore } from '@/stores/auth';
 import { dataStore } from '@/stores/dataStore';
 import { journeeStore } from '@/stores/journeeStore';
+import { alertesStore } from '@/stores/alertesStore';
 import { MESSAGE_SANS_CONNEXION } from '@/services/http';
 
 const router = useRouter();
 const { isOnline } = useNetworkStatus();
 const etat = computed(() => journeeStore.state.etat);
 const decision = computed(() => journeeStore.decisionVente(authStore.state.user?.id));
+// Sachets réservés par les commandes prises en charge (commandes livrées par les revendeurs)
+const reserveCommandes = computed(() => journeeStore.reserveCommandes(authStore.state.user?.id));
 // Vendu et encaissé calculés sur le téléphone : toujours à jour, même hors ligne
 const venduJour = computed(() => journeeStore.venduDuJour(authStore.state.user?.id, etat.value?.date));
 const encaisseJour = computed(() => journeeStore.encaisseDuJour(authStore.state.user?.id, etat.value?.date));
 const quantite = ref<number | null>(null);
+// Correction G1 : refus en attente de décision, alertes de rejet
+const refusees = computed(() => dataStore.getRefuseesCount());
+const alertesDuJour = computed(() => alertesStore.duJour());
+
+// Rejets pas encore lus : affichés une fois, puis gardés dans « Mes alertes du jour »
+function montrerAlertes(): void {
+  const nonLues = alertesStore.nonLues();
+  if (!nonLues.length) return;
+  window.alert(nonLues.map((a) => a.texte).join('\n\n'));
+  alertesStore.marquerLues();
+}
 const occupe = ref(false);
 let minuterie: ReturnType<typeof setInterval> | null = null;
 
@@ -266,6 +296,12 @@ onIonViewWillEnter(async () => {
     }
   }
   await actualiser();
+  // Demander la décision du gestionnaire sur les envois refusés (ils partent avec l'envoi habituel)
+  if (isOnline.value && authStore.state.token && dataStore.getPendingCount() > 0) {
+    await dataStore.syncPendingData(authStore.state.token, { exclureClientsSansVente: true }).catch(() => undefined);
+  }
+  alertesStore.hydrate();
+  montrerAlertes();
   surveiller();
 });
 

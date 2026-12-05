@@ -130,6 +130,59 @@
     </div>
   </div>
 
+  <!-- Relevés de salaire du mois : un relevé imprimable par agent (crédits, gratifications, retenues, jours non payés) -->
+  <% const fmtF = n => new Intl.NumberFormat('fr-FR').format(n) + ' F'; const p = releves.periode; %>
+  <div class="card shadow-sm mt-3 mb-3" id="relevesMois">
+    <div class="card-header bg-light d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <h5 class="mb-0 fw-bold"><i class="bi bi-receipt"></i> Relevés du mois</h5>
+      <form method="GET" action="/personnel_avance/index" class="d-flex flex-wrap align-items-center gap-2">
+        <select name="mois_releve" class="form-select form-select-sm w-auto">
+          <% for (let m = 1; m <= 12; m++) { %><option value="<%= m %>" <%= p && p.mois === m ? 'selected' : '' %>><%= moisFr[m] %></option><% } %>
+        </select>
+        <input type="number" name="annee_releve" class="form-control form-control-sm" style="width: 100px;" value="<%= p ? p.annee : '' %>" min="2000" max="2100">
+        <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-funnel"></i> Afficher</button>
+        <% if (p && releves.releves.length) { %>
+          <a class="btn btn-sm btn-outline-dark" target="_blank" href="/personnel_avance/releves?mois=<%= p.mois %>&annee=<%= p.annee %>" id="imprimerTous"><i class="bi bi-printer"></i> Imprimer tous les relevés</a>
+        <% } %>
+      </form>
+    </div>
+    <div class="card-body">
+      <% if (erreurReleve) { %><div class="alert alert-danger py-2" data-erreur-releve="1"><%= erreurReleve %> Le mois en cours est affiché.</div><% } %>
+      <p class="small mb-2">
+        <% if (releves.genere) { %>
+          <span class="badge bg-success">Paie générée</span> Les relevés de <%= p.libelle %> reprennent les chiffres de la paie.
+        <% } else { %>
+          <span class="badge bg-warning text-dark">Provisoire</span> La paie de <%= p ? p.libelle : '' %> n'est pas encore générée : les relevés sont calculés avec les lignes saisies à ce jour.
+        <% } %>
+      </p>
+      <% if (!releves.releves.length) { %>
+        <div class="alert alert-info mb-0">Aucun agent actif.</div>
+      <% } else { %>
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered align-middle mb-0" id="tableReleves">
+            <thead class="table-light">
+              <tr><th>Agent</th><th>Profil</th><th class="text-end">Salaire de base</th><th class="text-end">− Retenues, jours non payés</th><th class="text-end">+ Gratifications</th><th class="text-end">− Crédits</th><th class="text-end">À payer</th><th></th></tr>
+            </thead>
+            <tbody>
+              <% releves.releves.forEach(r => { %>
+                <tr data-releve="<%= r.personnel.id %>">
+                  <td><%= r.nom %></td>
+                  <td><%= r.profil || '-' %></td>
+                  <td class="text-end"><%= r.sansSalaireDeBase ? 'Non défini' : fmtF(r.base) %></td>
+                  <td class="text-end"><%= r.retenues + r.joursNonPayes ? '− ' + fmtF(r.retenues + r.joursNonPayes) : '—' %></td>
+                  <td class="text-end"><%= r.gratifications ? '+ ' + fmtF(r.gratifications) : '—' %></td>
+                  <td class="text-end"><%= r.credits ? '− ' + fmtF(r.credits) : '—' %></td>
+                  <td class="text-end fw-bold <%= r.negatif ? 'text-danger' : '' %>" data-a-payer="<%= r.aPayer %>"><%= fmtF(r.aPayer) %></td>
+                  <td class="text-nowrap"><a class="btn btn-sm btn-outline-primary" target="_blank" href="/personnel_avance/releve/<%= r.personnel.id %>?mois=<%= p.mois %>&annee=<%= p.annee %>"><i class="bi bi-printer"></i> Imprimer le relevé</a></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+  </div>
+
   <!-- Tableau des avances -->
   <div id="avanceListContainer" class="mt-2">
     <h5 class="mb-3 fw-bold">Liste des avances</h5>

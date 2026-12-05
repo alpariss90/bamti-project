@@ -1,0 +1,32 @@
+<%# Fenêtre « Libérer la commande » (commandes livrées par les revendeurs, F3) — pages « Gestion des commandes » et
+    « Commandes du jour ». Admin, gestionnaire (droit commandes.gerer) ; motif obligatoire. Variable : retour ('index' ou 'jour'). %>
+<div class="modal fade" id="liberationModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <form class="modal-content" id="liberationForm" method="POST">
+      <div class="modal-header bg-warning">
+        <h5 class="modal-title"><i class="bi bi-unlock me-1"></i> Libérer la commande</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p id="liberationTexte" class="mb-2"></p>
+        <p class="small text-muted">La commande redevient libre : elle peut partir dans une tournée ou être prise par un autre revendeur.
+          Prévenez le revendeur pour qu'il ne la livre pas.</p>
+        <input type="hidden" name="retour" value="<%= retour %>">
+        <label class="form-label" for="liberationMotif">Motif (obligatoire)</label>
+        <input type="text" class="form-control" id="liberationMotif" name="motif" required maxlength="255" placeholder="Ex. : revendeur injoignable">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+        <button type="submit" class="btn btn-warning">Libérer</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+  function ouvrirLiberation(id, client, revendeur) {
+    document.getElementById('liberationForm').action = '/commandes/liberer/' + id;
+    document.getElementById('liberationTexte').textContent = 'Commande n° ' + id + (client ? ' — ' + client : '') + ', prise en charge par ' + revendeur + '.';
+    document.getElementById('liberationMotif').value = '';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('liberationModal')).show();
+  }
+</script>

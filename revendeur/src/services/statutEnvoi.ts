@@ -5,5 +5,6 @@ export function libelleStatut(statut?: StatutEnvoi): string {
   if (statut === 'validee') return 'Validée';
   if (statut === 'envoyee') return 'Envoyée';
   if (statut === 'telephone') return 'Sur le téléphone';
+  if (statut === 'refusee') return 'Refusée';
   return '';
 }

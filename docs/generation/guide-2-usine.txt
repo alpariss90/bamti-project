@@ -1,0 +1,369 @@
+# Chapitre 2 — Application « BAMTI Usine »
+
+## 2.1 Présentation
+
+« BAMTI Usine » est l'application Android des tablettes de l'usine. Elle applique la règle d'or de l'entreprise :
+
+!> **Aucun sachet ne sort sans scan.** La caisse ne fait plus sortir de sachets : elle imprime un bon d'enlèvement (un QR et un numéro de 10 chiffres). C'est l'usine qui fait sortir les sachets en scannant ce bon.
+
+Avec cette application, l'usine :
+- remet des sachets à un client qui présente un bon (reçu de caisse, bon de ticket, de réservation, de carte famille ou de carte client), et ramène des sachets sur un bon en cas d'erreur ;
+- charge les revendeurs le matin et enregistre leur retour du soir ;
+- charge les tournées des livreurs (feuilles de commandes ou de réservations) et enregistre leur retour ;
+- saisit la production, les pertes et l'inventaire ;
+- voit le stock du moment et ses opérations du jour.
+
+#### Qui peut l'utiliser
+
+|~ 22 | 39 | 39 |
+| Profil | Ce qu'il peut faire | Ce qu'il ne peut pas faire |
+|---|---|---|
+| **Usine** | Tout : retraits, retours, chargements, retours du soir, tournées, production, pertes, inventaire | — |
+| **Gestionnaire** | Voir les bons, les revendeurs, les tournées et le stock ; saisir **en secours** la production, les pertes et l'inventaire | Faire sortir des sachets (retrait, chargement, tournée) : c'est le travail de l'usine |
+| Autres profils | Rien : « Application réservée à l'usine et au gestionnaire. » | — |
+
+> Les comptes sont créés par l'administrateur sur le web (menu Utilisateurs), avec le profil « usine ». **Une personne = un compte** : chaque opération porte le nom de la personne connectée. Ne donnez jamais votre mot de passe.
+
+#### Les cinq onglets (en bas de l'écran)
+
+|~ 18 | 82 |
+| Onglet | Contenu |
+|---|---|
+| **Accueil** | Le stock du moment, les actions rapides, vos opérations du jour |
+| **Scanner** | Lire le QR d'un bon (ou d'une feuille de tournée), ou taper son numéro |
+| **Livraisons** | Deux parties : **Revendeurs** (chargement, retour du soir) et **Tournées** (départ, retour). Une pastille rouge compte ce qui reste à faire |
+| **Stock** | Production, pertes, inventaire |
+| **Moi** | Votre compte : mot de passe, déconnexion |
+
+✓> Sur l'Accueil, l'onglet Livraisons et l'onglet Stock, **tirez l'écran vers le bas** pour mettre les chiffres à jour.
+
+## 2.2 Se connecter
+
+**Qui :** usine et gestionnaire. **Il faut Internet** pour se connecter.
+
+**Avant :** l'administrateur a créé votre compte sur le web (profil « usine » ou « gestionnaire », compte actif).
+
+1. Ouvrez l'application « BAMTI Usine ».
+2. Tapez votre **Login**, puis votre **Mot de passe** (l'œil à droite affiche ou cache le mot de passe).
+3. Touchez **« Se connecter »**.
+4. L'écran **Accueil** s'ouvre. Vous restez connecté **7 jours**, même sans réseau.
+
+#### Messages possibles
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Tapez votre login et votre mot de passe. » | Un des deux champs est vide. |
+| « Login ou mot de passe incorrect. » | Vérifiez l'orthographe et les majuscules. |
+| « Compte désactivé. Contactez l'administrateur. » | Votre compte est bloqué : voir l'administrateur. |
+| « Application réservée à l'usine et au gestionnaire. » | Votre compte n'a pas le bon profil : voir l'administrateur. |
+| « Impossible de joindre le serveur : vérifiez la connexion Internet. » | Pas de réseau. La connexion sans Internet n'existe pas : attendez le réseau. |
+| « Le serveur ne répond pas : réessayez dans un instant. » | Réessayez une minute plus tard. |
+| « La date ou l'heure de la tablette est fausse (…). Réglez la date et l'heure dans les paramètres. » | Voir 2.17 : réglez la tablette en heure automatique. |
+| « Le fuseau horaire de la tablette (…) n'est pas celui du Niger (UTC+1). » | Paramètres de la tablette → Date et heure → fuseau « Niamey » (Afrique de l'Ouest). |
+| « Session expirée : reconnectez-vous. » | Vos 7 jours sont passés : reconnectez-vous (avec Internet). |
+| « Erreur serveur. » | Prévenez le gestionnaire. |
+
+## 2.3 L'Accueil et vos opérations du jour
+
+**Où :** onglet **« Accueil »** (premier écran après la connexion).
+
+L'Accueil affiche :
+- la carte **« Stock d'eau en ce moment »** : les sachets **Disponibles** (en grand), ceux **à l'usine** (stock réel) et ceux **réservés par les bons** (vendus mais pas encore retirés). Disponibles = à l'usine − réservés. Un chiffre rouge veut dire que les bons réservent plus que le stock ;
+- les **« Actions rapides »** : « Scanner », « Revendeurs » (ouvre l'onglet Livraisons), « Stock » ;
+- la carte **« Mes opérations du jour »** : tout ce que **vous** avez fait aujourd'hui.
+
+#### L'état de chaque opération (à droite de la ligne)
+
+|~ 25 | 75 |
+| État | Signification |
+|---|---|
+| **Envoyé** | Le serveur a bien reçu l'opération. |
+| **Sur le téléphone** | Pas encore envoyée (pas de réseau). Elle partira toute seule. |
+| **Anomalie** | Reçue, mais à vérifier par l'administrateur (par exemple un même bon retiré deux fois sans réseau). Rien à faire de votre côté. |
+| **Refusée** | Le serveur l'a refusée (le motif est écrit en rouge). Elle ne sera pas envoyée. |
+
+Une opération **Refusée** porte le lien **« Retirer de la liste »**. Avant de la retirer, **prévenez le gestionnaire** : il devra peut-être la ressaisir sur le web. Touchez « Retirer de la liste », puis **« Retirer »** dans la fenêtre de confirmation.
+
+> Sans réseau, l'Accueil affiche « Pas de réseau : dernier chiffre connu, au HH:MM. » : c'est le dernier stock reçu.
+
+## 2.4 Scanner un bon
+
+**Où :** onglet **« Scanner »** (ou « Scanner » dans les actions rapides).
+
+**Avant :** le bon a été imprimé par :
+- la **caisse** (reçu de vente avec QR, bon de carte famille, bon de carte client) ;
+- la caissière, pour un **ticket** (« Remettre le bon ») ;
+- le web, pour une **feuille de tournée** (commandes ou réservations) ;
+- ou le **gestionnaire**, qui a validé la demande d'un **revendeur**.
+
+#### Avec la caméra
+
+1. Touchez le grand bouton rond **« Scanner le QR du bon »**.
+2. La première fois, autorisez la caméra.
+3. Visez le QR. Boutons en bas : **« Lampe »** (pour éclairer) et **« Annuler »**.
+4. Dès que le QR est lu, la tablette vibre et l'écran du bon (ou de la tournée) s'ouvre tout seul.
+
+#### En tapant le numéro (QR abîmé)
+
+1. Dans **« Numéro du bon (10 chiffres) »**, tapez le numéro imprimé sous le QR (espaces et tirets acceptés).
+2. Touchez **« Valider le numéro »**.
+
+L'application reconnaît toute seule s'il s'agit d'un **bon** (voir 2.5), d'un **bon de revendeur** (voir 2.7) ou d'une **feuille de tournée** (voir 2.9).
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Le numéro du bon a 10 chiffres (ex. 48210 93756). » | Retapez le numéro en entier. |
+| « Ce QR n'est pas un bon BAMTI. » | Ce n'est pas un QR de l'entreprise. Visez le bon QR. |
+| « Accès à la caméra refusé : autorisez-le dans les réglages du téléphone, ou tapez le numéro. » | Autorisez la caméra dans les réglages Android, ou tapez le numéro. |
+| « Bon introuvable. Vérifiez le numéro. » | Numéro faux : vérifiez-le, ou demandez au bureau. |
+| « Pas de réseau, et ce bon n'est pas encore sur le téléphone (…). » | Le bon est trop récent pour la tablette. Attendez le réseau ou demandez au bureau. |
+
+## 2.5 Remettre des sachets à un client (retrait)
+
+**Qui :** usine. Le gestionnaire voit le bon mais ne peut pas retirer (« Consultation seule : la sortie des sachets est faite par l'usine. »).
+
+**Avant :** le client présente un bon imprimé (voir 2.4).
+
+1. Scannez le bon. L'écran **« Bon d'enlèvement »** s'ouvre : état du bon, numéro, origine (« Vente n° … », « Ticket n° … », « Carte famille n° … »…), client, et les chiffres **dû**, **déjà retiré**, **reste**.
+2. Touchez **« Retirer des sachets »**.
+3. La quantité proposée est **tout le reste**. Vous pouvez la baisser avec − (si le client ne prend pas tout), jamais la dépasser.
+4. Touchez **« Remettre N sachet(s) »**, puis **« Remettre »** dans la fenêtre « Confirmer le retrait ».
+5. L'écran de réussite affiche « N sachet(s) remis » et ce qui **reste sur le bon**. Remettez les sachets au client.
+6. Touchez **« Scanner le bon suivant »** pour le client suivant.
+
+> **Après :** le stock baisse. Si le client n'a pas tout pris, le reste du bon reste valable : il pourra revenir avec le même bon. Un **ticket** passe tout seul à « LIVRE » quand tout est retiré.
+
+#### L'état du bon
+
+|~ 25 | 75 |
+| État | Signification |
+|---|---|
+| **Ouvert** | Rien n'a encore été retiré. |
+| **Retrait partiel** | Une partie a été retirée, il reste des sachets. |
+| **Soldé** | Tout a été retiré. Plus rien à remettre. |
+| **Annulé** | La vente a été annulée à la caisse. **Ne rien remettre.** |
+| **Clôturé** | Commande terminée ou journée du revendeur terminée. Plus rien à remettre. |
+
+#### Bandeaux et messages
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Attention, double remise ? Déjà N sachet(s) retiré(s) il y a M min par … » | Ce bon a été servi il y a moins de 30 minutes. **Vérifiez** avant de donner : le client a peut-être déjà été servi. |
+| « Bon annulé (vente annulée) : plus aucun retrait. » | Ne rien remettre. Le client doit voir la caisse. |
+| « Bon soldé : tous les sachets ont déjà été retirés. » | Ne rien remettre. |
+| « Ce bon a déjà été entièrement retiré le … à … par … » | Un collègue l'a déjà servi. Ne rien remettre. |
+| « Il ne reste que N sachet(s) à retirer sur ce bon. » | Baissez la quantité. |
+| « Bon de revendeur : le chargement se fait dans l'onglet Revendeurs, en totalité. » | C'est le bon d'un revendeur : passez par l'onglet **Livraisons** → Revendeurs (voir 2.7). |
+| « Hors ligne : données du téléphone (…). Le retrait reste possible, il sera envoyé dès que le réseau revient. » | Normal sans réseau : continuez (voir 2.16). |
+
+## 2.6 Ramener des sachets sur un bon (erreur)
+
+**Quand :** vous avez remis trop de sachets par erreur, ou le client rend des sachets en bon état.
+
+!> Des sachets **abîmés** ne sont pas un retour : déclarez-les en **perte** (voir 2.13).
+
+1. Scannez le bon, puis touchez **« Ramener des sachets »** (le bouton n'apparaît que si des sachets ont déjà été retirés).
+2. Tapez la quantité (au plus ce qui a été retiré).
+3. Choisissez le **« Motif du retour »** : « Erreur au retrait », « Le client a rendu des sachets » ou « Autre (préciser) ».
+4. Touchez **« Ramener N sachet(s) »**, puis **« Ramener »**.
+
+**Après :** les sachets rentrent en stock et le reste du bon remonte : le client pourra les reprendre plus tard avec le même bon.
+
+## 2.7 Charger un revendeur (le matin)
+
+**Qui :** usine.
+
+**Avant :**
+1. le revendeur a fait sa **demande** dans son application (ou le gestionnaire l'a saisie sur le web) ;
+2. le **gestionnaire ou l'administrateur l'a validée** sur le web (quantité + bonus). Cela crée le bon du revendeur.
+
+Sans cette validation, le revendeur n'apparaît pas dans « À charger ».
+
+1. Allez dans l'onglet **« Livraisons »**, partie **« Revendeurs »**. La carte **« À charger »** liste les revendeurs validés (ex. « 1000 + 40 bonus »).
+2. Scannez le bon du revendeur (bouton **« Scanner le bon d'un revendeur »**), ou touchez **« Charger »** sur sa ligne.
+3. L'écran **« Chargement revendeur »** affiche les sachets, le bonus et le total **à remettre**.
+4. **Comptez les sachets** avant de valider : le chargement se fait **en totalité**, on ne change rien.
+5. Touchez **« Charger N sachets »**, puis **« Charger »**.
+6. L'écran de réussite affiche « N sachets chargés ». Touchez « Scanner le bon suivant » ou « Revenir à la liste ».
+
+> **Après :** le stock baisse, et **les ventes du revendeur s'ouvrent dans son application**. Il voit son « reste à vendre ». Le revendeur apparaît dans la carte « En tournée ».
+
+!> **Pas assez de stock pour tout charger ?** L'application n'a pas de bouton pour charger moins. Prévenez le gestionnaire : il **modifie le bon** sur le web (ex. 900 + 38) et le revalide. Vous chargez ensuite.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Ce chargement n'est pas à faire aujourd'hui : la demande n'a pas encore été validée par le gestionnaire ou l'admin. » | Demandez au gestionnaire de valider la demande sur le web. |
+| « Ce chargement a déjà été fait. » | Le revendeur est déjà chargé : ne rien remettre. |
+| « Ce bon de revendeur est annulé. » | Le gestionnaire a annulé la demande : ne rien remettre. |
+| « Journée terminée : ce bon est clôturé (retour du soir fait). » | Ce bon est fini. Le revendeur doit faire une nouvelle demande. |
+| « La journée de ce revendeur est clôturée : plus rien n'est possible pour aujourd'hui. » | Rien à charger aujourd'hui pour ce revendeur. |
+
+## 2.8 Le retour du soir d'un revendeur
+
+**Qui :** usine.
+
+**Avant :** le revendeur est revenu à l'usine et a **clôturé sa journée** dans son application, en remettant son argent au gestionnaire ou à l'administrateur. Le gestionnaire a aussi pu faire une **clôture de secours** sur le web. Tant que la journée n'est pas clôturée, le retour est impossible.
+
+1. Onglet **« Livraisons »** → **« Revendeurs »** → carte **« Retours à faire »** → touchez **« Retour »** sur la ligne du revendeur. (« En retard » s'affiche si le retour date d'un jour précédent.)
+2. L'écran **« Retour du soir »** affiche le chargé, le bonus, le vendu et ce qu'il **doit ramener**.
+3. **Comptez d'abord** ce que le revendeur ramène (rien n'est prérempli).
+4. Tapez **« Sachets ramenés (hors bonus) »** (0 si aucun) et **« Bonus ramené »** (0 si aucun).
+5. Bonus : touchez **« Bonus correct »**, ou **« Il manque… »** puis tapez **« Sachets qui manquent sur le bonus »**.
+6. Ajoutez un **« Commentaire (facultatif) »** si besoin.
+7. Le calcul s'affiche en direct : manque, manque sur le bonus, **dette**, et éventuellement un surplus.
+8. Touchez **« Enregistrer le retour »**, puis **« Enregistrer »**.
+
+!> Le retour est **définitif** : il ne peut plus être modifié. Recomptez avant de valider.
+
+#### Le résultat
+
+|~ 35 | 65 |
+| Message affiché | Signification |
+|---|---|
+| « Tout est juste : aucune dette. » | Le revendeur a ramené exactement ce qu'il devait. |
+| « Dette du revendeur : D sachet(s). » | Il manque des sachets : la dette est enregistrée et suivie sur le web. |
+| « Anomalie à vérifier : S sachet(s) de plus que prévu. » | Il a ramené plus que prévu : l'administrateur vérifiera sur le web (page « À vérifier »). |
+
+> **Après :** les sachets ramenés rentrent en stock, le bon est clôturé, la journée est terminée. Le revendeur peut refaire une demande le lendemain.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Le revendeur n'a pas encore clôturé sa journée : le retour n'est pas encore possible. » | Le revendeur doit d'abord clôturer dans son application (ou le gestionnaire en secours sur le web). |
+| « Le retour de cette journée a déjà été enregistré. » | Un collègue l'a déjà fait. |
+
+## 2.9 Les tournées des livreurs (commandes et réservations)
+
+**Qui :** usine. Le gestionnaire voit en lecture seule.
+
+**Avant :** la caissière a imprimé la **feuille de tournée** sur le web (« Commandes du jour » ou « Réservations du jour »), avec le livreur et le véhicule. La feuille porte un QR.
+
+### Le départ (chargement du matin)
+
+1. Scannez le QR de la feuille (onglet Scanner, ou **« Livraisons »** → **« Tournées »** → **« Scanner une feuille de tournée »**). Feuille perdue ou QR abîmé : touchez la feuille dans la carte **« À charger »**.
+2. L'écran **« Tournée »** liste les clients avec la quantité prévue.
+3. Si un client est passé à l'usine entre-temps, la ligne affiche « Déjà retiré en partie à l'usine : reste N » et se règle sur le reste.
+4. **S'il manque du stock**, baissez une ou plusieurs lignes avec − (jusqu'à 0).
+5. Touchez **« Charger N sachets »**, puis **« Charger »**.
+
+> **Après :** les sachets sortent du stock et la tournée passe à « Partie ». **Elle devra obligatoirement être rentrée le soir.**
+
+### Le retour (le soir)
+
+**Avant :** le livreur rapporte la feuille, avec la colonne « Livré » remplie et les signatures des clients.
+
+1. Rescannez la feuille, ou touchez-la dans la carte **« À rentrer »**.
+2. Pour chaque client, comptez ce qui **revient** et tapez-le dans **« Revenu »** (0 si tout est livré). Si tout a été livré, touchez **« Tout a été livré (0 partout) »**.
+3. Le **livré** se calcule tout seul : comparez-le avec la colonne « Livré » de la feuille papier.
+4. Ajoutez un commentaire si besoin, touchez **« Enregistrer le retour »**, puis **« Enregistrer »**.
+
+> **Après :** ce qui revient rentre en stock et la tournée passe à « Rentrée ». Une **réservation** livrée en entier passe toute seule à « livrée ». Pour une **commande**, le bureau devra ensuite la **valider** sur le web (vente du livré). Un client pas entièrement livré garde le reste sur son bon et pourra repartir dans une autre tournée.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Rien à charger : toutes les lignes sont à 0. » | Mettez au moins une ligne au-dessus de 0. |
+| « Cette tournée est déjà partie. » / « … déjà rentrée. » | Le départ (ou le retour) a déjà été fait. |
+| « Cette feuille a été annulée sur le web : rien à charger. » | Ne rien charger : demandez une nouvelle feuille au bureau. |
+| « <client> : N revenu(s) pour M chargé(s). » | Il revient plus que ce qui était chargé : recomptez. |
+| « Cette tournée n'est pas encore partie. » | Faites d'abord le départ. |
+
+✓> Tablette en panne ? Le départ et le retour d'une tournée peuvent être faits **en secours sur le web** (page « Tournées »).
+
+## 2.10 L'onglet Stock
+
+**Où :** onglet **« Stock »**. Il affiche le stock du moment et trois tuiles : **« Production »**, **« Pertes »**, **« Inventaire »**.
+
+Le gestionnaire peut aussi saisir ici : un bandeau orange rappelle « Vous saisissez en secours : normalement fait par l'usine. »
+
+## 2.11 Déclarer la production
+
+1. Onglet **« Stock »** → tuile **« Production »**.
+2. Tapez la **« Quantité produite »** (boutons − et +).
+3. Choisissez la **« Date de production »** : **« Aujourd'hui »** ou **« Hier (travail de nuit) »**. Pour une date plus ancienne, passez par le web.
+4. Ajoutez une **« Observation (facultatif) »** (ex. « machine 2, équipe du matin »).
+5. Touchez **« Enregistrer N sachets »**, puis **« Enregistrer »**.
+
+**Après :** « Le stock de l'usine a augmenté. » La carte « Production d'aujourd'hui » liste toutes les productions du jour. Fonctionne aussi **sans réseau**.
+
+!> Une production marquée « Hier », saisie **sans réseau** et envoyée **deux jours plus tard**, sera **refusée** (« Date de production : aujourd'hui ou hier seulement »). Elle apparaît « Refusée » dans vos opérations : prévenez le gestionnaire, qui la ressaisit sur le web.
+
+## 2.12 L'inventaire (compter le stock)
+
+**Quand :** chaque semaine au début, puis quand le gestionnaire le demande. **Il faut Internet.**
+
+1. Onglet **« Stock »** → tuile **« Inventaire »**.
+2. **Comptez tous les sachets** de l'usine. Le chiffre du logiciel est caché pour que le comptage soit honnête.
+3. Tapez le total dans **« Sachets comptés »**, et une observation si besoin (ex. « magasin + camion, compté par Ali et Moussa »).
+4. Touchez **« Vérifier »**. L'écart avec le logiciel s'affiche (ex. « -30 sachets de moins que le logiciel »).
+5. Touchez **« Valider l'inventaire »** (puis **« Valider »** s'il y a un écart), ou **« Recompter »** pour recommencer.
+
+**Après :** le stock du logiciel devient le nombre compté.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Le stock a bougé depuis votre vérification (retrait, production…) : recomptez puis vérifiez à nouveau. » | Quelqu'un a fait un retrait ou une production pendant le comptage. Recomptez. Conseil : ne faites pas de retraits pendant l'inventaire. |
+
+## 2.13 Déclarer des pertes
+
+**Quand :** sachets percés, mal soudés, eau trouble, casse au chargement ou au transport.
+
+1. Onglet **« Stock »** → tuile **« Pertes »**.
+2. Tapez le nombre de **« Sachets perdus »**.
+3. Choisissez le **« Motif »** : « Sachets percés / éclatés », « Mauvaise soudure », « Eau trouble / non conforme », « Casse au chargement ou au transport », ou « Autre (préciser) ».
+4. Touchez **« Déclarer N sachets perdus »**, puis **« Déclarer »**.
+
+**Après :** les sachets sortent du stock. Fonctionne aussi **sans réseau**. Une erreur ? Seul l'**administrateur** peut annuler une perte, sur le web.
+
+## 2.14 Mon compte : mot de passe et déconnexion
+
+**Où :** onglet **« Moi »**.
+
+#### Changer de mot de passe (Internet obligatoire)
+
+1. Tapez le **« Mot de passe actuel »**, puis deux fois le **« Nouveau mot de passe »** (au moins 4 caractères).
+2. Touchez **« Changer le mot de passe »**.
+3. « Mot de passe changé. Utilisez-le désormais ici et sur le web. »
+
+#### Se déconnecter (à chaque pause et en fin de journée)
+
+1. Touchez **« Se déconnecter »**.
+2. Confirmez avec **« Se déconnecter »**.
+
+> Vous pouvez vous déconnecter même sans réseau : les opérations en attente partiront **à votre nom** dès que le réseau revient, même si un collègue se connecte après vous. Personne ne doit travailler sous votre nom.
+
+## 2.15 Travailler sans réseau
+
+|~ 55 | 45 |
+| Possible sans réseau | Impossible sans réseau (attendre) |
+|---|---|
+| Lire un bon déjà connu de la tablette <br> Retirer ou ramener des sachets <br> Production <br> Pertes | Se connecter <br> Charger un revendeur, retour du soir <br> Départ et retour de tournée <br> Inventaire <br> Changer le mot de passe |
+
+- Sans réseau, un **bandeau orange** s'affiche en haut : « N opération(s) sur le téléphone ». Elles partent **toutes seules** dès que le réseau revient. Le bouton **« Envoyer »** force l'envoi.
+- La tablette garde une copie des bons ouverts. Un bon imprimé **après** la dernière mise à jour n'est pas connu : « Pas de réseau, et ce bon n'est pas encore sur le téléphone… ». Attendez le réseau ou demandez au bureau.
+- Si un même bon a été servi deux fois sans réseau, le serveur accepte quand même (les sachets sont partis) et marque l'opération **« Anomalie »**. L'administrateur la vérifie sur le web.
+
+## 2.16 L'écran « Réglez la date et l'heure »
+
+Cet écran bloque l'application quand l'heure de la tablette est fausse de plus de 5 minutes, ou que son fuseau n'est pas celui du Niger. Les opérations doivent porter la bonne date et la bonne heure.
+
+1. Ouvrez les **Paramètres** de la tablette → **Date et heure** → activez **« Réglage automatique »** (date, heure et fuseau).
+2. Revenez dans l'application et touchez **« J'ai réglé l'heure : vérifier »**.
+
+## 2.17 En résumé : qui fait quoi avant et après l'usine
+
+|~ 34 | 30 | 36 |
+| Avant (qui) | L'usine | Après (qui) |
+|---|---|---|
+| La caisse imprime le bon (vente, carte, ticket « Remettre le bon ») | Retire les sachets | Ticket : passe à « LIVRE » tout seul ; le soir, la caissière fait « Effectuer vente » |
+| Le revendeur fait sa demande ; le gestionnaire la valide sur le web | Charge en totalité | Le revendeur peut vendre dans son application |
+| Le revendeur clôture sa journée et remet l'argent (ou clôture de secours du gestionnaire) | Retour du soir | Dette ou anomalie suivies sur le web par l'administrateur |
+| La caissière imprime la feuille de tournée | Départ, puis retour | Commandes à valider sur le web ; réservations « livrées » toutes seules |
+| — | Production, pertes, inventaire | Annulation d'une perte : administrateur (web) |
+
+✓> La fiche **« fiche-usine.html »** (dossier usine du projet) résume ce chapitre sur une page A4, à afficher à l'usine.

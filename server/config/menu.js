@@ -58,6 +58,8 @@ module.exports = [
     { lien: 'Recette par période', href: '/revendeurs/recette/periode', perm: 'revendeurs' },
     { lien: 'Suivi des revendeurs', href: '/revendeurs/sync', perm: 'revendeurs' },
     { lien: 'Dettes revendeurs', href: '/revendeurs/dettes', perm: 'revendeurs' },
+    // Ventes / versements de l'application refusés à l'envoi : le gestionnaire force ou rejette (correction G1)
+    { lien: 'Envois refusés', href: '/revendeurs/envois-refuses', perm: 'revendeurs.envois', compteur: 'envoisRefuses' },
     { lien: 'À vérifier', href: '/revendeurs/verifier', perm: 'revendeurs.verifier', compteur: 'aVerifier' },
   ] },
 

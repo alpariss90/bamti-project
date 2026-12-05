@@ -1,5 +1,5 @@
 const db = require('../models');
-const { Personnel, MontantPersonnel , Salaire} = db;
+const { Personnel, MontantPersonnel, Salaire, Profil } = db;
 
 //  Fonction utilitaire pour redirection + message
 function redirectWithMessage(req, res, msg, type = 'success', path = '/montant_personnel/index') {
@@ -15,7 +15,9 @@ exports.list = async (req, res) => {
         {
           model: MontantPersonnel,
           required: false // LEFT JOIN
-        }
+        },
+        // Profil du personnel (choisi à l'ajout du personnel), affiché dans le tableau
+        { model: Profil, as: 'profil', attributes: ['libelle'], required: false }
       ],
       where: {
         deletedAt: null,

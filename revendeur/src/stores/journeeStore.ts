@@ -4,6 +4,7 @@
 import { reactive } from 'vue';
 import { mobileDataService } from '@/services/mobileDataService';
 import { dataStore } from '@/stores/dataStore';
+import { commandesStore } from '@/stores/commandesStore';
 import { genererUuid } from '@/services/uuid';
 import type { EtatJournee } from '@/types/data';
 
@@ -80,8 +81,9 @@ export interface DecisionVente {
 }
 
 // Peut-il vendre (et combien) ? Fonction pure : état connu + ventes du jour sur le téléphone.
-// Chargé connu → vente possible même hors ligne, dans la limite du reste (chargé − vendu sur le téléphone).
-export function decisionVente(etat: EtatJournee | null, vendu: number, quantite?: number, aujourdhui = dateDuJour()): DecisionVente {
+// Chargé connu → vente possible même hors ligne, dans la limite du reste (chargé − vendu − réservé sur le téléphone).
+// reserve : sachets réservés par les commandes prises en charge (commandes livrées par les revendeurs).
+export function decisionVente(etat: EtatJournee | null, vendu: number, quantite?: number, aujourdhui = dateDuJour(), reserve = 0): DecisionVente {
   const refus = (motif: string): DecisionVente => ({ permis: false, reste: 0, motif });
   if (!etat || etat.date !== aujourdhui) {
     return refus('État de la journée inconnu : connectez-vous à Internet pour le mettre à jour (page « Ma journée »).');
@@ -92,9 +94,10 @@ export function decisionVente(etat: EtatJournee | null, vendu: number, quantite?
   if (c.statut === 'demandee') return refus('Votre demande attend la validation du gestionnaire.');
   if (c.statut === 'validee') return refus('En attente du chargement au magasin : présentez votre bon.');
 
-  const reste = Math.max(etat.charge - vendu, 0);
+  const reste = Math.max(etat.charge - vendu - reserve, 0);
   if (quantite !== undefined && quantite > reste) {
-    return { permis: false, reste, motif: `Il ne reste que ${reste} sachet(s) à vendre sur votre chargement.` };
+    const dont = reserve > 0 ? ` (${reserve} réservés pour vos commandes)` : '';
+    return { permis: false, reste, motif: `Il ne reste que ${reste} sachet(s) à vendre sur votre chargement${dont}.` };
   }
   return { permis: reste > 0, reste, motif: reste > 0 ? null : 'Tout votre chargement est vendu.' };
 }
@@ -155,6 +158,11 @@ export const journeeStore = {
     }
     const envoi = await dataStore.syncPendingData(token, { exclureClientsSansVente: true });
     if (envoi.errors.length) throw new Error(`Clôture arrêtée, un envoi a été refusé : ${envoi.errors.join(' | ')}`);
+    // Correction G1 : un refus qui attend la décision du gestionnaire bloque la clôture
+    const refusees = dataStore.getRefuseesCount();
+    if (refusees > 0) {
+      throw new Error(`Clôture impossible : ${refusees} vente(s) ou versement(s) refusé(s) attend(ent) la décision du gestionnaire. Appelez-le (il décide sur le web, page « Envois refusés »).`);
+    }
     if (resteAEnvoyer() > 0) throw new Error('Des ventes ou des versements n’ont pas pu être envoyés : réessayez la clôture.');
     const r = await mobileDataService.cloturer(token, corps);
     return corps.date && corps.date !== dateDuJour() ? r.data : noter(r.data);
@@ -170,9 +178,18 @@ export const journeeStore = {
     return corps.date && corps.date !== dateDuJour() ? r.data : noter(r.data);
   },
 
+  // Sachets réservés par les commandes prises : la liste des commandes si elle est plus récente que l'état du jour
+  reserveCommandes(userId: number | undefined): number {
+    const locale = commandesStore.reserveLocale(userId);
+    const majCommandes = commandesStore.state.majLe;
+    const majJournee = etatJournee.majLe;
+    if (locale !== null && (!majJournee || (majCommandes && majCommandes >= majJournee))) return locale;
+    return etatJournee.etat?.reserve_commandes ?? locale ?? 0;
+  },
+
   // Pour les écrans
   decisionVente(userId: number | undefined, quantite?: number): DecisionVente {
-    return decisionVente(etatJournee.etat, venduSurLeTelephone(userId), quantite);
+    return decisionVente(etatJournee.etat, venduSurLeTelephone(userId), quantite, dateDuJour(), journeeStore.reserveCommandes(userId));
   },
   versementPermis(): DecisionVente {
     return versementPermis(etatJournee.etat);

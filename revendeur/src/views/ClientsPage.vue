@@ -264,6 +264,10 @@ async function saveVente(): Promise<void> {
     window.alert('Quantite et prix unitaire doivent etre superieurs a 0.');
     return;
   }
+  if (!Number.isInteger(Number(venteForm.value.quantite))) {
+    window.alert('La quantité doit être un nombre entier de sachets (pas de virgule).');
+    return;
+  }
   // Journée du revendeur : pas de vente sans chargement, après la clôture, ni au-delà du reste à vendre
   const decision = journeeStore.decisionVente(authStore.state.user.id, Number(venteForm.value.quantite));
   if (!decision.permis) {

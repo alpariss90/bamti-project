@@ -18,7 +18,7 @@ const STOCK = require('../config/stock');
 const caisse = require('./caisse');
 const { validerVentesRevendeur } = require('./validationRevendeur');
 
-const { sequelize, User, VenteTmp, PaiementTmp, JourneeRevendeur, ChargementRevendeur, RetourRevendeur, BonEnlevement, CaisseJournee } = db;
+const { sequelize, User, VenteTmp, PaiementTmp, JourneeRevendeur, ChargementRevendeur, RetourRevendeur, BonEnlevement, CaisseJournee, Commande } = db;
 
 // Erreur à afficher telle quelle (web ou application)
 class ErreurJournee extends Error {}
@@ -245,8 +245,16 @@ async function vendu(idRevendeur, date, transaction) {
   return (await VenteTmp.sum('quantite', { where: { user: idRevendeur, date_vente: date }, transaction })) || 0;
 }
 
-// Chiffres d'une journée : chargé (hors bonus), bonus, vendu, reste à vendre
-async function etat(idRevendeur, date = aujourdhui(), transaction) {
+// Sachets réservés par les commandes prises en charge et pas encore livrées (commandes livrées par les revendeurs, F1).
+// saufCommande : la commande en cours de livraison (sa propre réservation ne la bloque pas)
+async function reserveCommandes(idRevendeur, transaction, { saufCommande } = {}) {
+  const where = { id_revendeur_prise: idRevendeur, statut: 'en attente' };
+  if (saufCommande) where.id = { [Op.ne]: Number(saufCommande) };
+  return (await Commande.sum('quantite_prise', { where, transaction })) || 0;
+}
+
+// Chiffres d'une journée : chargé (hors bonus), bonus, vendu, réservé (commandes prises), reste à vendre
+async function etat(idRevendeur, date = aujourdhui(), transaction, { saufCommande } = {}) {
   const journee = await JourneeRevendeur.findOne({
     where: { id_user: idRevendeur, date_journee: date },
     include: [{ model: ChargementRevendeur, as: 'chargements' }, { model: RetourRevendeur, as: 'retour' }],
@@ -257,6 +265,7 @@ async function etat(idRevendeur, date = aujourdhui(), transaction) {
   const charge = charges.reduce((s, c) => s + c.quantite, 0);
   const bonus = charges.reduce((s, c) => s + c.bonus, 0);
   const ventes = await vendu(idRevendeur, date, transaction);
+  const reserve = await reserveCommandes(idRevendeur, transaction, { saufCommande });
   return {
     journee,
     chargements,
@@ -264,15 +273,17 @@ async function etat(idRevendeur, date = aujourdhui(), transaction) {
     charge,
     bonus,
     vendu: ventes,
-    resteAVendre: Math.max(charge - ventes, 0),
+    reserve,
+    resteAVendre: Math.max(charge - ventes - reserve, 0),
     ouverte: !journee || journee.statut === 'ouverte'
   };
 }
 
 // Une vente du revendeur est-elle permise ? (appelée à la réception des ventes du téléphone)
 // Refusée si la journée n'est pas chargée, si elle est clôturée, ou au-delà du reste à vendre.
-async function verifierVente({ id_revendeur, date, quantite }, transaction) {
-  const e = await etat(id_revendeur, date, transaction);
+// saufCommande : livraison d'une commande prise en charge (sa propre réservation compte comme disponible)
+async function verifierVente({ id_revendeur, date, quantite, saufCommande }, transaction) {
+  const e = await etat(id_revendeur, date, transaction, { saufCommande });
   if (!e.ouverte) throw new ErreurJournee('Journée clôturée : plus aucune vente n’est acceptée pour ce jour.');
   if (!e.estCharge) throw new ErreurJournee('Chargement pas encore validé au magasin : aucune vente possible.');
   if (Number(quantite) > e.resteAVendre) {
@@ -399,6 +410,9 @@ async function cloturer({ id_revendeur, date = aujourdhui(), id_destinataire, mo
       await c.update({ statut: 'annulee', id_user_annulation: id_user || revendeur.id, motif_annulation: 'Annulée à la clôture (jamais validée)' }, { transaction: t });
     }
 
+    // Commandes prises en charge et pas livrées : libérées (elles pourront partir dans une tournée)
+    const commandesLiberees = await require('./commandesRevendeur').libererALaCloture({ id_revendeur: revendeur.id, id_user: id_user || revendeur.id }, t);
+
     // Validation automatique des ventes et versements du jour
     await validerVentesRevendeur({ id_user: revendeur.id, date, transaction: t });
 
@@ -425,11 +439,12 @@ async function cloturer({ id_revendeur, date = aujourdhui(), id_destinataire, mo
       id_caisse_journee: idCaisseJournee
     }, { transaction: t });
 
-    return { journee, encaisse, remise };
+    return { journee, encaisse, remise, commandesLiberees };
   });
 }
 
 module.exports = {
+  reserveCommandes,
   ErreurJournee,
   journeeAnterieureNonCloturee,
   encaisseDuJour,

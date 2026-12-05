@@ -1,0 +1,86 @@
+@titre Guide utilisateur
+@soustitre Site de gestion (web) · Application « BAMTI Usine » · Application revendeur
+@meta Version 1 — novembre 2026
+@meta À garder près du poste de travail
+
+# Avant de commencer
+
+## Les trois applications
+
+L'entreprise BAMTI utilise trois applications qui travaillent ensemble. Ce qui est fait dans l'une est vu tout de suite dans les autres, car elles partagent le même serveur.
+
+|~ 26 | 37 | 37 |
+| Application | Qui l'utilise | Pour quoi faire |
+|---|---|---|
+| **Site de gestion (web)** <br> sur un ordinateur | Administrateur, gestionnaire, caissière, magasinier, usine, visualisation | Ventes, caisse, commandes, réservations, tickets, cartes, revendeurs, stock, matières, matériel, personnel, paie |
+| **« BAMTI Usine »** <br> sur les tablettes de l'usine | Agents de l'usine (et le gestionnaire en secours) | Remettre les sachets en scannant les bons, charger les revendeurs et les tournées, production, pertes, inventaire |
+| **« BAMTI Revendeur »** <br> sur le téléphone du revendeur | Revendeurs | Demander des sachets, vendre, encaisser, clôturer la journée et remettre l'argent |
+
+Ce guide a un chapitre par application :
+- **Chapitre 1** : le site de gestion (web) ;
+- **Chapitre 2** : l'application « BAMTI Usine » ;
+- **Chapitre 3** : l'application revendeur.
+
+Chaque fonctionnalité est expliquée de la même façon : **qui** peut la faire, **où** la trouver, ce qui doit avoir été fait **avant** (et par qui), les **étapes**, ce qui se passe **après**, et les **messages** que vous pouvez voir.
+
+## La règle d'or : aucun sachet ne sort sans scan
+
+!> **Aucun sachet ne sort de l'usine sans scan.** Vendre et faire sortir les sachets sont deux choses séparées.
+
+1. **La caisse vend** (ou valide une commande, une réservation, un ticket, une carte). Elle imprime un **bon d'enlèvement** : un QR code et un numéro de 10 chiffres. Le stock ne bouge pas encore : les sachets sont seulement **réservés**.
+2. **Le client présente son bon à l'usine.** L'agent le scanne dans « BAMTI Usine » et remet les sachets. C'est à ce moment que le stock baisse.
+3. Si le client ne prend pas tout, le **reste de son bon reste valable** : il revient plus tard avec le même bon.
+
+Grâce à cette règle, le stock du logiciel correspond au stock réel de l'usine.
+
+#### Les trois chiffres du stock
+
+|~ 25 | 75 |
+| Chiffre | Signification |
+|---|---|
+| **À l'usine** (stock physique) | Les sachets réellement présents à l'usine. |
+| **Réservés** (engagés) | Les sachets vendus mais pas encore retirés (le reste des bons). |
+| **Disponibles** | Ce qu'on peut encore vendre : à l'usine − réservés. Un chiffre **rouge** veut dire qu'on a vendu plus que le stock. |
+
+## Une journée type : qui fait quoi
+
+|~ 14 | 22 | 64 |
+| Moment | Qui | Quoi |
+|---|---|---|
+| Matin | Usine | Se connecte à « BAMTI Usine », déclare la production de la nuit. |
+| Matin | Revendeur | Demande des sachets dans son application. |
+| Matin | Gestionnaire | Valide la demande du revendeur sur le web (quantité + bonus). |
+| Matin | Usine | Charge le revendeur (scan de son bon). Charge les tournées des livreurs (scan de la feuille). |
+| Journée | Caissière | Vend, encaisse, imprime les bons ; prépare les feuilles de tournée ; remet les bons des tickets ; lit les cartes. |
+| Journée | Usine | Remet les sachets aux clients qui présentent un bon. |
+| Journée | Revendeur | Vend en ville et encaisse. |
+| Soir | Revendeur | Arrivé à l'usine, clôture sa journée et remet l'argent. |
+| Soir | Usine | Retour du soir des revendeurs ; retour des tournées. |
+| Soir | Caissière, gestionnaire | Clôturent leur caisse et remettent l'argent. Valident les commandes livrées et les tickets livrés. |
+| Soir | Administrateur, gestionnaire | Reçoivent les remises d'argent (« À recevoir »). L'administrateur regarde la page « À vérifier ». |
+
+## Les encadrés de ce guide
+
+> Un encadré bleu donne une information utile.
+
+!> Un encadré rouge signale un danger ou une erreur à ne pas faire.
+
+✓> Un encadré vert donne un conseil pour aller plus vite.
+
+## Petit glossaire
+
+|~ 26 | 74 |
+| Mot | Signification |
+|---|---|
+| **Bon d'enlèvement** | Papier avec un QR code et un numéro de 10 chiffres. Il donne le droit de retirer des sachets à l'usine. |
+| **Retrait** | Remise de sachets à l'usine sur un bon (le stock baisse). |
+| **Bon soldé** | Bon dont tous les sachets ont été retirés. |
+| **Bonus** | Sachets gratuits ajoutés par le gestionnaire au chargement d'un revendeur. |
+| **Journée du revendeur** | Demande → validation → chargement → ventes → clôture → retour du soir. |
+| **Remise** | Argent remis par une caissière, un gestionnaire ou un revendeur à un gestionnaire ou à l'administrateur, qui le confirme avec « Reçu ». |
+| **Tournée** | Feuille de livraison d'un livreur (commandes ou réservations), avec un QR scanné au départ et au retour. |
+| **Carte famille** | Carte orange d'un membre de la famille : il prend des sachets dans la limite de ses plafonds, sans payer. |
+| **Carte client** | Carte bleue prépayée : le client paie d'avance des sachets, puis les retire en plusieurs fois. |
+| **Plafond** | Nombre de sachets qu'un membre de la famille peut prendre par jour, par semaine ou par mois. |
+| **Hors ligne** | Sans réseau. Les applications gardent les opérations et les envoient quand le réseau revient. |
+| **Anomalie** | Opération reçue mais à vérifier par l'administrateur (page « À vérifier »). |

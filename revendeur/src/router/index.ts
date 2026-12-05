@@ -27,6 +27,13 @@ const routes: Array<RouteRecordRaw> = [
     meta: { requiresAuth: true },
   },
   {
+    // Commandes livrées par les revendeurs : commandes disponibles, mes commandes (prendre, renoncer, livrer)
+    path: '/commandes',
+    name: 'commandes',
+    component: () => import('../views/CommandesPage.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
     path: '/ventes',
     name: 'ventes',
     component: () => import('../views/VentesPage.vue'),

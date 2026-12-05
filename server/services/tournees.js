@@ -13,7 +13,7 @@ const db = require('../models');
 const stockEau = require('./stockEau');
 const { aujourdhui } = require('./rapport/periode');
 
-const { sequelize, Tournee, TourneeLigne, BonEnlevement, Reservation } = db;
+const { sequelize, Tournee, TourneeLigne, BonEnlevement, Reservation, Commande } = db;
 
 class ErreurTournee extends Error {}
 
@@ -50,6 +50,19 @@ async function tourneesActivesDesBons(idsBons, t) {
   return Object.fromEntries(lignes.map(l => [l.id_bon, l.tournee]));
 }
 
+// Bons de commandes prises en charge par un revendeur (il les livre avec ses sachets) : { id_bon: true }
+async function bonsPrisParRevendeur(bons, t) {
+  const deCommandes = bons.filter(b => b.origine_type === 'commande' && b.origine_id);
+  if (!deCommandes.length) return {};
+  const prises = await Commande.findAll({
+    where: { id: { [Op.in]: deCommandes.map(b => b.origine_id) }, statut: 'en attente', id_revendeur_prise: { [Op.ne]: null } },
+    attributes: ['id'],
+    transaction: t,
+  });
+  const ids = new Set(prises.map(c => c.id));
+  return Object.fromEntries(deCommandes.filter(b => ids.has(b.origine_id)).map(b => [b.id, true]));
+}
+
 // Bons qu'on peut mettre sur une nouvelle feuille : du bon type, encore quelque chose à livrer, sur aucune tournée
 // non rentrée (pour les feuilles « Commandes du jour » et « Réservations », fonctionnalités 3 et 4)
 async function bonsDisponibles(type, transaction) {
@@ -60,7 +73,8 @@ async function bonsDisponibles(type, transaction) {
     transaction,
   });
   const occupes = await tourneesActivesDesBons(bons.map(b => b.id), transaction);
-  return bons.filter(b => resteLivrable(b) > 0 && !occupes[b.id]);
+  const prises = await bonsPrisParRevendeur(bons, transaction);
+  return bons.filter(b => resteLivrable(b) > 0 && !occupes[b.id] && !prises[b.id]);
 }
 
 // Tournée avec ses lignes et leurs bons ; verrouillée si demandé
@@ -92,7 +106,11 @@ async function creerTournee({ type, ids_bons, livreur, immatriculation, date_tou
     const bons = await BonEnlevement.findAll({ where: { id: { [Op.in]: ids } }, transaction: t, lock: t.LOCK.UPDATE });
     if (bons.length !== ids.length) throw new ErreurTournee('Un des bons est introuvable.');
     const occupes = await tourneesActivesDesBons(ids, t);
+    const prises = await bonsPrisParRevendeur(bons, t);
     for (const bon of bons) {
+      if (prises[bon.id]) {
+        throw new ErreurTournee(`La commande du bon ${nomBon(bon)} est prise en charge par un revendeur : elle ne peut pas partir dans une tournée.`);
+      }
       if (bon.origine_type !== type) {
         throw new ErreurTournee(`Le bon ${nomBon(bon)} n'est pas un bon de ${LIBELLE_TYPE[type]}.`);
       }
@@ -273,6 +291,7 @@ module.exports = {
   TYPES,
   bonsDisponibles,
   tourneesActivesDesBons,
+  bonsPrisParRevendeur,
   creerTournee,
   trouverTournee,
   modifierLivreur,

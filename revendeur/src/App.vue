@@ -16,6 +16,12 @@
               </ion-item>
             </ion-menu-toggle>
             <ion-menu-toggle :auto-hide="false">
+              <ion-item router-link="/commandes" router-direction="root" data-test="menu-commandes">
+                <ion-label>Commandes à livrer</ion-label>
+                <ion-badge v-if="nbMesCommandes > 0" slot="end" color="warning">{{ nbMesCommandes }}</ion-badge>
+              </ion-item>
+            </ion-menu-toggle>
+            <ion-menu-toggle :auto-hide="false">
               <ion-item router-link="/ventes" router-direction="root">
                 <ion-label>Liste des ventes</ion-label>
               </ion-item>
@@ -72,6 +78,7 @@
 <script setup lang="ts">
 import {
   IonApp,
+  IonBadge,
   IonContent,
   IonIcon,
   IonItem,
@@ -90,27 +97,41 @@ import { useRouter } from 'vue-router';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { authStore } from '@/stores/auth';
 import { dataStore } from '@/stores/dataStore';
+import { commandesStore } from '@/stores/commandesStore';
 import { creerEnvoiAuto, etatEnvoi, noterEchecEnvoi, noterResultatEnvoi } from '@/services/envoiAuto';
 
 const router = useRouter();
 const pendingCount = computed(() => dataStore.getPendingCount());
+// Commandes prises en charge et pas encore livrées (connues même sans réseau)
+const nbMesCommandes = computed(() => commandesStore.nombreMesCommandes(authStore.state.user?.id));
 const syncing = ref(false);
 
 // Envoi automatique : actif seulement quand le revendeur est connecté
 const envoiAuto = creerEnvoiAuto({ getToken: () => authStore.state.token });
 
+// Correction G1 : ventes / versements refusés qui attendent la décision du gestionnaire
+const refuseesCount = computed(() => dataStore.getRefuseesCount());
+
 const texteEtatEnvoi = computed(() => {
   if (etatEnvoi.enCours) return 'Envoi en cours…';
+  if (refuseesCount.value > 0) return `⛔ ${refuseesCount.value} envoi(s) refusé(s) : appelez le gestionnaire`;
   if (etatEnvoi.erreur) return `⚠ Envoi impossible : ${etatEnvoi.erreur}`;
   if (pendingCount.value > 0) return `⏳ ${pendingCount.value} en attente d'envoi`;
   return etatEnvoi.dernierEnvoi ? `✓ Tout est envoyé — dernier envoi ${etatEnvoi.dernierEnvoi}` : '✓ Tout est envoyé';
 });
-const classeEtatEnvoi = computed(() => (etatEnvoi.erreur ? 'erreur' : pendingCount.value > 0 ? 'attente' : 'ok'));
+const classeEtatEnvoi = computed(() => (refuseesCount.value > 0 || etatEnvoi.erreur ? 'erreur' : pendingCount.value > 0 ? 'attente' : 'ok'));
 
 onMounted(async () => {
   await dataStore.hydrate();
   if (authStore.state.isAuthenticated) envoiAuto.demarrer();
 });
+
+// « Mes commandes » du revendeur connecté (nombre affiché dans le menu, même sans réseau)
+watch(
+  () => authStore.state.user?.id ?? null,
+  (id) => commandesStore.hydrate(id),
+  { immediate: true }
+);
 
 watch(
   () => authStore.state.isAuthenticated,
@@ -141,9 +162,13 @@ async function syncData(): Promise<void> {
       message += `\nErreurs: ${result.errors.join(' | ')}`;
     } else if (result.synced > 0) {
       message = `Synchronisation terminee (${result.synced} element(s)).`;
-    } else {
+    } else if (!result.refusees && !(result.rejetes || []).length) {
       message = 'Aucune donnee en attente.';
     }
+    // Correction G1 : refus en attente du gestionnaire, rejets décidés
+    const sautDeLigne = '\n';
+    if (result.refusees) message += `${message ? sautDeLigne : ''}${result.refusees} envoi(s) refusé(s) attend(ent) la décision du gestionnaire : appelez-le.`;
+    if ((result.rejetes || []).length) message += `${message ? sautDeLigne : ''}${(result.rejetes || []).join(sautDeLigne)}`;
     window.alert(message);
   } catch (error) {
     noterEchecEnvoi(error);

@@ -1,0 +1,2039 @@
+# Chapitre 1 — Application web (site de gestion)
+
+## 1.1 Présentation
+
+Le site de gestion est l'outil du bureau, de la caisse et de la direction. Il sert à :
+- vendre, encaisser et imprimer les reçus (avec le bon d'enlèvement que l'usine scanne) ;
+- gérer les commandes, les réservations, les tickets et les feuilles de tournée ;
+- lire les cartes (carte famille orange, carte client bleue) ;
+- clôturer la caisse chaque soir et remettre l'argent ;
+- valider les demandes des revendeurs et suivre leurs journées ;
+- suivre le stock d'eau, les bons non soldés, les pertes et les inventaires ;
+- gérer les matières, le matériel, les dépenses, le personnel, les congés et la paie ;
+- gérer les comptes des utilisateurs, les sauvegardes et les rapports.
+
+#### Ouvrir le site
+
+1. Allumez l'ordinateur et ouvrez un navigateur Internet (Google Chrome, Microsoft Edge ou Firefox).
+2. Dans la barre d'adresse, tapez **https://eau.bam-ti.com** puis appuyez sur Entrée.
+3. La page de connexion s'affiche (voir 1.2).
+
+✓> Ajoutez le site aux favoris du navigateur : vous l'ouvrirez ensuite en un clic.
+
+#### Le menu à gauche
+
+Après la connexion, le **menu** est affiché à gauche de l'écran. Chaque personne ne voit **que les liens de son profil** : si un lien décrit dans ce guide n'apparaît pas chez vous, c'est que votre profil n'y a pas droit.
+
+- Les liens sont rangés par **sections** : « Ventes », « Revendeurs », « Stocks », « Dépenses », « Personnel », « Administration ».
+- Certains liens sont des **groupes** (ex. « Caisse ») : cliquez sur le groupe pour l'ouvrir et voir ses liens.
+- En haut du menu, le champ **« Rechercher une page… »** trouve un lien en tapant quelques lettres (ex. « carte »). « Aucune page trouvée » veut dire qu'aucun lien de votre menu ne correspond.
+- En bas du menu, tout le monde voit **« Stock d'eau : N sachets »** (les sachets réellement dans le magasin) et **« Disponible : N sachets »** (ce qu'on peut encore vendre : le stock moins les sachets déjà vendus mais pas encore retirés). **« Disponible » en rouge** veut dire qu'on a vendu plus que ce qu'il y a dans le magasin : il faut produire.
+
+#### Les pastilles du menu
+
+Une **pastille** (petit nombre de couleur) à côté d'un lien compte ce qui reste à faire. Quand le groupe est fermé, sa pastille additionne celles de ses liens.
+
+|~ 30 | 45 | 25 |
+| Pastille sur | Ce qu'elle compte | Qui la voit |
+|---|---|---|
+| « Commandes du jour » | Commandes en attente prévues aujourd'hui | Admin, gestionnaire, caissier |
+| « Réservations du jour » | Réservations à livrer aujourd'hui, pas encore livrées | Admin, gestionnaire, caissier |
+| « Ma caisse » | Journées où vous avez encaissé sans clôturer | Gestionnaire, caissier |
+| « À recevoir » | Remises d'argent qui vous sont envoyées et que vous n'avez pas encore reçues | Admin, gestionnaire |
+| « Revendeurs du jour » | Admin, gestionnaire : demandes à valider. Usine : chargements à faire et retours du soir en attente | Admin, gestionnaire, usine |
+| « À vérifier » | Anomalies de retour, clôtures de secours et opérations de « BAMTI Usine » à vérifier | Admin |
+| « Tournées » | Tournées parties un jour précédent et pas encore rentrées | Admin, gestionnaire, usine |
+| « Non validées » (Matières) | Mouvements de matières pas encore validés | Admin, gestionnaire, magasinier |
+| « Non validées » (Dépenses) | Dépenses pas encore validées | Admin, gestionnaire |
+
+#### Les bandeaux de message
+
+Après chaque action, un **bandeau** s'affiche en haut de la page :
+- **vert** : c'est fait ;
+- **jaune ou orange** : c'est fait, mais faites attention (souvent « modifié » ou « déjà fait ») ;
+- **rouge** : **rien n'a été enregistré**. Lisez la raison, corrigez, recommencez.
+
+!> Sur plusieurs pages, le bandeau **disparaît tout seul** au bout de 3 à 5 secondes. Lisez-le tout de suite. En cas de doute, regardez la liste en bas de la page pour voir si votre saisie y est.
+
+#### Le bon d'enlèvement : la règle d'or
+
+Depuis la mise en service des bons d'enlèvement, **la caisse ne fait plus sortir de sachets**. Chaque vente, commande, réservation, ticket, retrait sur carte ou chargement de revendeur crée un **bon d'enlèvement** : un QR et un numéro de 10 chiffres (ex. « 48210 93756 »). C'est **l'usine** qui fait sortir les sachets en scannant ce bon dans l'application « BAMTI Usine » (chapitre 2).
+
+!> **Aucun sachet ne sort sans bon.** Une vente sans bon imprimé ne doit jamais être servie à l'usine.
+
+#### Votre profil → les sections à lire
+
+|~ 20 | 45 | 35 |
+| Profil | Ce qu'il fait sur le site | Sections à lire |
+|---|---|---|
+| **Admin** (patron) | Presque tout : valide, annule, règle les plafonds, reçoit l'argent, gère les comptes et la paie. Il consulte le stock d'eau mais ne fait ni production, ni retrait, ni perte, ni inventaire | Tout le chapitre |
+| **Gestionnaire** | Gestion courante : ventes, commandes, tickets, caisse, revendeurs, cartes, dépenses, personnel, congés ; saisies de secours pour l'usine | 1.2 à 1.16, 1.18 (sauf membres de la famille), 1.19 (logs), 1.20 (sauvegardes) |
+| **Caissier** | Ventes du jour, commandes, réservations, tickets (« Remettre le bon »), cartes, clôture de sa caisse | 1.2, 1.3 (ventes du caissier), 1.4 à 1.8 |
+| **Magasinier** | Matières premières (rouleaux, emballage) et matériel | 1.2, 1.12, 1.13 |
+| **Usine** | Production, retrait de secours, pertes, inventaire, tournées, chargement et retour du soir des revendeurs (surtout dans « BAMTI Usine ») | 1.2, 1.10 (revendeurs du jour), 1.11 |
+| **Visualisation** | Tableau de bord, lecture seule | 1.2 |
+| **Revendeur** | **Aucun accès au site web** : il utilise seulement son application (chapitre 3) | Chapitre 3 |
+
+> Si vous ouvrez une page qui n'est pas permise à votre profil, le site affiche une page d'erreur (ou tourne en rond). Revenez en arrière avec la flèche du navigateur et utilisez seulement les liens de votre menu. S'il vous manque un lien utile, demandez à l'administrateur.
+
+## 1.2 Se connecter, changer son mot de passe, se déconnecter
+
+### Se connecter
+
+**Qui :** tous les profils sauf le revendeur.
+
+**Avant :** l'administrateur a créé votre compte (menu Utilisateurs, voir 1.19) et vous a donné votre **identifiant**. Le mot de passe de départ est **1234**.
+
+1. Ouvrez **https://eau.bam-ti.com**. La page « Bon retour 👋 » s'affiche : « Connectez-vous pour accéder à votre espace de gestion. »
+2. Tapez votre identifiant dans **« Identifiant »**.
+3. Tapez votre mot de passe dans **« Mot de passe »** (le bouton en forme d'œil affiche ou cache ce que vous tapez).
+4. Cliquez sur **« Se connecter »**.
+5. La page d'accueil s'affiche, avec la bannière BAMTI et votre menu à gauche.
+
+> **Après :** l'admin et le gestionnaire peuvent voir une fenêtre **« Stock critique »** : « Les matériels suivants sont en stock bas. Pensez à effectuer une entrée : … » ou « Les matières suivantes sont en stock bas. Pensez à effectuer un achat : … ». Notez les articles, cliquez sur **« Fermer »**, puis prévenez le magasinier. Chaque connexion est enregistrée (voir 1.19, Logs de connexion).
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Veuillez saisir votre login et mot de passe. » | Un des deux champs est vide : remplissez-le. |
+| « Veuillez saisir votre identifiant. » / « Veuillez saisir votre mot de passe. » | Le navigateur vous signale le champ vide. |
+| « Login ou mot de passe incorrect. » | Vérifiez l'orthographe, les majuscules et la touche Verr. Maj. Sinon, l'administrateur peut remettre votre mot de passe à 1234. |
+| « Compte désactivé. Veuillez contacter l’administrateur. » | Votre compte est bloqué : voyez l'administrateur. |
+| « Erreur serveur lors de la tentative de connexion. » | Problème technique : réessayez dans une minute, puis prévenez l'administrateur. |
+| « Vous devez être connecté pour accéder à cette page. » | Votre session a expiré : reconnectez-vous. |
+
+### Changer son mot de passe
+
+**Qui :** admin, gestionnaire, caissier, usine, visualisation.
+
+**Où :** en haut à droite, cliquez sur votre nom → menu « Bienvenue {votre nom}! » → **« Changer mon mot de passe »**.
+
+1. La page « Changement du mot de passe » s'ouvre.
+2. Tapez le nouveau mot de passe dans **« Entrer le nouveau mot de passe »**.
+3. Retapez-le dans **« Retaper le nouveau mot de passe »**.
+4. Cliquez sur **« Modifier »**.
+
+!> Quand le changement a réussi, la page se recharge **sans aucun message**. C'est normal : le nouveau mot de passe sert dès la prochaine connexion. Pour vérifier, déconnectez-vous puis reconnectez-vous avec le nouveau mot de passe.
+
+!> Le **magasinier** ne peut pas changer son mot de passe lui-même (« Accès refusé »). Il demande à l'administrateur de le remettre à 1234 (voir 1.19).
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Veuillez remplir les deux champs » | Tapez le mot de passe dans les deux cases. |
+| « Les deux mot de passe ne sont pas les mêmes » | Retapez lentement le même mot de passe dans les deux cases. |
+
+### Se déconnecter
+
+**Où :** en haut à droite, cliquez sur votre nom → **« Déconnexion »**.
+
+La session est fermée et la page de connexion revient.
+
+!> **Déconnectez-vous chaque fois que vous quittez le poste**, surtout à la caisse : tout ce qui est encaissé est mis dans la caisse de **la personne connectée**. Si un collègue encaisse sous votre nom, l'argent sera compté dans votre caisse.
+
+### Le tableau de bord
+
+**Qui :** le profil **visualisation** voit le lien « Tableau de bord » en haut du menu. Les autres profils ne l'ont pas dans leur menu.
+
+**Où :** menu → **« Tableau de bord »**.
+
+La page « Tableau de Bord Direction » est en lecture seule. Elle montre :
+- « Aperçu Général » : « Chiffre d'Affaires Total », « Dépenses Totales », « Salaires du Personnel », « Montant en Caisse », « Montant Crédit Clients », « Clients » ;
+- « Évolution des Ventes et Dépenses » et « Ventes vs Dépenses (Journalier) » ;
+- « Données Détail » : « Top 10 Clients (Auto mensuels) », « Dépenses par Catégorie (annuelle) » ;
+- « Alertes et Points d'Attention » : « Retards Paiement (Clients) », « Retards Paiement (Vente) », « Les ventes annulées », « Record Mensuel ».
+
+Pour voir un autre mois :
+1. Choisissez l'**« Année »** et le **« Mois »**.
+2. Cliquez sur **« Actualiser »**. La page se recharge pour ce mois.
+
+> La liste « Année » propose seulement 2025 et 2026 pour l'instant.
+
+## 1.3 Ventes et redevables
+
+> **Une vente n'est jamais modifiée ni supprimée.** Une erreur se corrige seulement par une **annulation**, faite par l'administrateur, puis on refait la vente correcte.
+
+Chaque vente (type « Usine » ou « Livrée ») crée un **bon d'enlèvement**. Le reçu imprimé porte le QR du bon : c'est ce reçu que le client présente à l'usine. La vente ne fait pas baisser le stock : c'est le scan à l'usine qui fait sortir les sachets.
+
+### Vendre (profil caissier)
+
+**Qui :** caissier.
+
+**Où :** menu → **« Ventes »**.
+
+La page « Gestion des ventes » affiche en haut le **« Montant du jour »** : le total de vos ventes saisies aujourd'hui.
+
+1. **« Client »** : choisissez le client. Pour un client de passage, choisissez **« Anonyme »**.
+2. **« Type de vente »** : **« Usine »** (le client prend ses sachets à l'usine) ou **« Livrée »** (on lui livre).
+3. Si la vente est « Livrée », tapez le **« Livreur »** (obligatoire).
+4. **« Qté »** : le nombre de sachets.
+5. **« Prix unitaire »** : le prix d'un sachet en FCFA.
+6. **« Paiement »** : seulement **« Total »** (le caissier encaisse toujours tout).
+7. Cliquez sur **« Ajouter »**. La vente est datée d'aujourd'hui.
+8. Encaissez l'argent.
+9. Dans le bandeau vert, cliquez sur **« Imprimer le reçu »**. Une page s'imprime avec **deux copies** : la « COPIE CLIENT » (avec le QR) et la « COPIE CAISSIER » (sans QR, « Copie caissier : ne permet pas de retirer les sachets. »).
+10. Découpez sur la ligne « ✂ découper ici ». Donnez la **copie client** au client, gardez la **copie caissier**.
+
+> **Après :** le client va à l'usine avec sa copie client ; l'usine scanne le QR et lui remet les sachets (il peut les prendre en plusieurs fois). L'argent est dans **votre** caisse du jour : vous devrez la clôturer le soir (voir 1.7). La liste en bas de page ne montre que **vos** ventes.
+
+!> Vous vous êtes trompé ? Vous ne pouvez ni modifier ni annuler. Demandez à l'administrateur d'annuler la vente, puis refaites-la. Ne remettez jamais au client un reçu faux.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Vente ajoutée avec succès. » + « Bon d’enlèvement n° XXXXX XXXXX. » | C'est fait : imprimez le reçu. |
+| « Tous les champs sont obligatoires. » | Un champ est vide (client, quantité, prix…). |
+| « Le nom du livreur est obligatoire pour une vente livrée. » | Tapez le livreur, ou choisissez « Usine ». |
+| « Type de vente inconnu (livrée ou usine). » | Choisissez « Livrée » ou « Usine ». |
+| « Votre journée du JJ/MM/AAAA est déjà clôturée : vous ne pouvez plus enregistrer de paiement à cette date. » | Vous avez déjà clôturé votre caisse aujourd'hui. Demandez à un collègue qui n'a pas clôturé, ou à l'administrateur, d'enregistrer la vente. |
+| « La modification d’une vente n’est pas autorisée. Utilisez l’annulation. » | Une vente ne se modifie pas : voir l'administrateur. |
+| « Erreur lors de l’enregistrement de la vente. » / « Erreur serveur lors du chargement des ventes. » | Problème technique : réessayez, puis prévenez l'administrateur. |
+
+### Nouvelle vente (admin et gestionnaire)
+
+**Qui :** admin, gestionnaire.
+
+**Où :** menu → **Ventes** → **« Nouvelle vente / liste »**.
+
+1. **« Client »** : choisissez le client (« -- Choisir un client -- »), ou « Anonyme ».
+2. **« Type de vente »** : « Livrée » ou « Usine ». Pour « Livrée », tapez le **« Livreur »** (« Nom du livreur »).
+3. **« Qté »** et **« Prix unitaire »** : le **« Montant total »** se calcule tout seul.
+4. **« Paiement »** :
+  - **« Total »** : le client paie tout ;
+  - **« Échelonner »** : le client paie une partie. Tapez le **« Montant reçu »** (« 0 si rien payé »). Il paiera le reste plus tard par des versements.
+5. **« Date vente »** : aujourd'hui en général (jamais une date future).
+6. Cliquez sur **« Ajouter »**, encaissez, puis cliquez sur **« Imprimer le reçu »** dans le bandeau vert.
+
+> **Après :** la vente et son paiement sont mis dans **votre** caisse, à la date de vente. Si le montant reçu est égal au total, la vente passe toute seule en paiement « total ». Une vente échelonnée apparaît dans les **redevables** tant qu'il reste à payer.
+
+!> Le site **n'empêche pas** de vendre plus que le stock disponible. Regardez « Disponible » en bas du menu : s'il passe en rouge, prévenez l'usine qu'il faut produire.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Vente ajoutée avec succès. » + « Bon d’enlèvement n° … » | C'est fait : imprimez le reçu. |
+| « La date de vente ne peut pas être dans le futur. » | Corrigez la date. |
+| « Saisissez le montant reçu (0 si rien n’a été payé). » | En paiement « Échelonner », le montant reçu est obligatoire. |
+| « Le montant reçu est invalide. » | Tapez un nombre. |
+| « Le montant reçu (N F) dépasse le montant total de la vente (M F). » | Baissez le montant reçu ou choisissez « Total ». |
+| « Votre journée du … est déjà clôturée : … » | Changez la date, ou faites enregistrer par un collègue non clôturé (l'administrateur n'a pas de clôture). |
+| Les autres messages | Comme pour le caissier (ci-dessus). |
+
+### La liste des ventes, le reçu et la recherche
+
+**Qui :** admin, gestionnaire. **Où :** Ventes → « Nouvelle vente / liste », bas de la page.
+
+- Pour chercher : **« Recherche par nom / prénom »** (ex. « Diallo ») et/ou **« Filtrer par date »**, puis **« Rechercher »**. **« Réinitialiser »** revient à la liste complète.
+- La liste « Liste des ventes » affiche 15 ventes par page (« Précédent », « Suivant »). Colonnes : « Client », « Type vente », « Livreur », « Quantité », « Prix unitaire », « Montant total », « Type paiement », « Montant payé », « Reste à payer », « Date vente », « Heure vente », « Actions ».
+- Une vente de carte client porte le badge **« Chargement carte »** : elle s'annule seulement depuis la carte (voir 1.8).
+- Vente au comptant : le bouton **« print »** réimprime le reçu.
+- Vente échelonnée : menu **« Actions »** → **« Faire un versement »** (s'il reste à payer), **« Détails »**, **« Imprimer »**.
+
+Le reçu porte : « Reçu N° REC-… », le client, le type de vente, le paiement (Comptant ou Échelonné), la quantité, le prix, le montant, et le cadre **« Bon d'enlèvement »** (QR, numéro, « Sachets à retirer : N », ou « Retirés : … — Reste : … », ou « ENTIÈREMENT RETIRÉ »), puis « Montant total », « Montant payé », « Reste à payer » (« SOLDÉ »). Un bon annulé n'a plus de cadre.
+
+### Faire un versement (client qui paie une partie de sa dette)
+
+**Qui :** admin, gestionnaire.
+
+**Où :** Ventes → « Nouvelle vente / liste » (ou Redevables → « Liste des redevables ») → ligne de la vente → **« Actions »** → **« Faire un versement »**.
+
+**Avant :** la vente a été faite en paiement « Échelonner » et il reste à payer.
+
+1. La fenêtre « Faire un versement » s'ouvre.
+2. Tapez le **« Montant du versement »** (au plus le reste à payer).
+3. Vérifiez la **« Date du versement »** (aujourd'hui).
+4. Ajoutez une **« Observation (optionnelle) »** si besoin.
+5. Cliquez sur **« Enregistrer »** et encaissez l'argent.
+
+> **Après :** le versement entre dans **votre** caisse à la date saisie. Le site revient toujours sur la liste des ventes, même si vous êtes parti des redevables.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Versement ajouté avec succès. » | C'est fait. |
+| « Tous les champs obligatoires sont requis. » | Tapez le montant et la date. |
+| « Vente déjà payée. » | Il ne reste rien à payer sur cette vente. |
+| « Le montant dépasse le reste à payer (N) » | Baissez le montant à N au plus. |
+| « Votre journée du … est déjà clôturée : … » | Changez la date ou faites enregistrer par un collègue non clôturé. |
+| « Vente introuvable. » / « Erreur lors de l’ajout du versement. » | Rechargez la page et réessayez ; sinon prévenez l'administrateur. |
+
+### Annuler une vente
+
+**Qui :** admin seulement.
+
+**Où :** Ventes → « Nouvelle vente / liste » → ligne de la vente → bouton **« Annuler »**.
+
+**Avant :** si le client a déjà retiré des sachets à l'usine, l'**usine** doit d'abord enregistrer le **retour** de ces sachets sur le bon (dans « BAMTI Usine », ou en secours sur l'écran « Retrait de sachets », voir 1.11).
+
+1. La fenêtre « Annuler la vente » s'ouvre : « Client : … », « Cette action est irréversible. La vente sera archivée dans les annulations. »
+2. Tapez le **« Motif / Observation »** (obligatoire).
+3. Cliquez sur **« Confirmer l'annulation »**.
+4. **Rendez l'argent au client** et reprenez son reçu.
+
+> **Après :** la vente part dans « Ventes annulées », ses paiements sont supprimés et son bon est **annulé** : l'usine ne peut plus rien remettre avec ce reçu. Pour une réservation, le bon de la réservation est annulé aussi.
+
+!> Si la journée de caisse de la personne qui avait encaissé est **déjà clôturée**, le montant clôturé ne change pas. Prévenez-la : elle devra l'expliquer dans le commentaire de sa remise, et vous en tiendrez compte à la réception.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Vente annuller avec succès. » | C'est fait : rendez l'argent. |
+| « Annulation impossible : N sachet(s) déjà retiré(s) sur le bon n° XXXXX XXXXX. Enregistrez d’abord le retour des sachets. » | Demandez à l'usine d'enregistrer le retour des sachets sur ce bon, puis recommencez. |
+| « Ceci est un chargement de carte client : il ne s’annule pas depuis la page des ventes. » | Annulez le chargement depuis la carte (voir 1.8). |
+| « Vente introuvable. » / « Erreur lors de la annulation de la vente. » | Rechargez la page ; sinon prévenez l'informaticien. |
+
+### Filtrage des ventes
+
+**Qui :** admin, gestionnaire. **Où :** Ventes → **« Filtrage »**.
+
+1. Choisissez si besoin : **« Client »** (« Tous les clients »), **« Caissier »** (« Tous les utilisateurs »), **« Type de vente »** (« Tous les types », « Livrée », « Usine », « Chargement carte »), **« Date début »**, **« Date fin »**.
+2. Cliquez sur **« Filtrer »**. Le tableau « Ventes filtrées » s'affiche avec les « Totaux généraux ».
+3. Cliquez sur **« Imprimer les ventes »** pour imprimer.
+
+!> Si le filtrage par dates ne donne aucun résultat ou affiche « Erreur lors du filtrage des ventes. », le filtre par date ne fonctionne pas correctement pour l'instant : filtrez sans dates (par client ou par caissier) et prévenez l'informaticien.
+
+### Ventes annulées
+
+**Qui :** admin, gestionnaire. **Où :** Ventes → **« Ventes annulées »**.
+
+La liste montre chaque vente annulée : « Client », « Type vente », « Qté », « PU (F) », « Montant (F) », « Type paiement », « Date vente », « Date annulation », « Observation / Motif », et le « Total annulé ». Les chargements de carte annulés y figurent aussi (motif « Chargement de carte annulé : … »).
+
+### Liste et impression des redevables
+
+**Qui :** admin, gestionnaire. **Où :** menu → **Redevables** → **« Liste des redevables »** ou **« Imprimer les redevables »**.
+
+- « Liste des redevables » montre les ventes échelonnées dont il reste à payer. Filtre **« Date début »** / **« Date fin »** → **« Filtrer »** (**« Réinitialiser »** pour tout revoir). Actions : **« Faire un versement »**, **« Détails »**, **« Imprimer »**.
+- **« Détails »** ouvre les versements du client : « Total ventes », « Total payé », chaque vente « Non soldée » ou « Soldée », et ses versements (« Date », « Montant (F) », « Encaissé par », « Observation »). Boutons **« Imprimer »** et **« Retour »**.
+- « Imprimer les redevables » affiche la même liste avec le bouton **« Imprimer les redevable »**.
+
+✓> Imprimez la liste des redevables chaque semaine pour relancer les clients.
+
+## 1.4 Commandes
+
+Une **commande** est une livraison prévue pour un client, payée **à la livraison**. Le parcours complet :
+1. l'admin ou le gestionnaire **crée la commande** : un bon d'enlèvement est créé ;
+2. le jour de la livraison, la caisse **coche les commandes** dans « Commandes du jour » et **imprime la feuille de tournée** (avec un QR) ;
+3. l'**usine scanne la feuille** au départ et charge le camion ;
+4. le livreur fait remplir la colonne « Livré » et signer chaque client ;
+5. au retour, l'**usine rescanne la feuille** et saisit ce qui revient ;
+6. le soir, on **« Valider »** chaque commande livrée : la vente est créée pour ce qui a été **livré**, et on encaisse.
+
+### Créer une commande
+
+**Qui :** admin, gestionnaire (le caissier voit la page mais pas le formulaire).
+
+**Où :** menu → **Commandes** → **« Gestion des commandes »**.
+
+1. **« Client »** : choisissez le client (« -- Sélectionner un client -- »).
+2. Si le client est **« Anonyme »**, le champ **« Téléphone »** apparaît : il est obligatoire (au moins 8 chiffres, ex. « 90 12 34 56 »).
+3. **« Quantité »** et **« Prix unitaire »** (350 par défaut).
+4. **« Date Commande »** : le jour de livraison prévu.
+5. Cliquez sur **« Ajouter »** (« Annuler » vide le formulaire).
+
+> **Après :** la commande apparaît « En attente » dans la « Liste des commandes », avec son numéro de bon (« Bon XXXXX XXXXX »). Le jour prévu, elle apparaît dans « Commandes du jour ».
+
+!> Il n'y a **pas de bouton « Modifier »** pour une commande. Pour corriger une erreur, **annulez** la commande et recréez-la (possible tant qu'elle n'est pas sur une feuille de tournée).
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Commande créée avec succès. » + « Bon d’enlèvement n° … » | C'est fait. |
+| « Tous les champs sont obligatoires. » | Remplissez client, quantité, prix et date. |
+| « Pour un client Anonyme, le téléphone est obligatoire (au moins 8 chiffres). » | Tapez le téléphone du client. |
+| « Client introuvable. » / « Erreur lors de la création ou modification de la commande. » | Rechargez la page et recommencez. |
+
+### Lire la liste des commandes
+
+La « Liste des commandes » affiche : « Client », « Téléphone », « Quantité » (avec « Bon … » et, après une tournée, « Livré : N · reste M »), « Statut » (« En attente », « Livrée », « Annulée »), « Date », « Livreur », « Observation », « Actions ».
+
+Dans « Actions », à la place du bouton « Valider », un texte gris explique pourquoi la commande ne peut pas encore être validée :
+- « Sur la feuille n° … (pas encore partie) » : la tournée n'est pas encore partie ;
+- « Sur la feuille n° … (partie, pas encore rentrée) » : attendez que l'usine enregistre le retour ;
+- « Rien n’a encore été livré » : mettez la commande sur une feuille de tournée.
+
+### Commandes du jour et feuille de tournée
+
+**Qui :** admin, gestionnaire, caissier.
+
+**Où :** menu → **Commandes** → **« Commandes du jour »** (la pastille compte les commandes du jour en attente).
+
+La page montre deux tableaux : « Commandes du jour — JJ/MM/AAAA » et « Commandes en retard » (avec le « Retard » en jours). « Aucune commande prévue pour aujourd'hui. » / « Aucune commande en retard. » si rien.
+
+1. Lisez le cadre : « Cochez les commandes (du jour et/ou en retard) que le livreur emporte, puis imprimez la feuille : son QR sert au chargement et au retour à l'usine. »
+2. **Cochez** les commandes que le livreur emporte.
+3. Cliquez sur **« Imprimer la feuille de tournée »** (le bouton compte les cases cochées).
+4. Dans la fenêtre « Informations pour l'impression », tapez le **« Nom du chauffeur »** et l'**« Immatriculation du véhicule »**.
+5. Cliquez sur **« Imprimer »**. La feuille s'ouvre et s'imprime.
+6. Donnez la feuille au livreur.
+
+Une case grisée ne peut pas être cochée ; la raison est écrite à côté : « Sans bon d’enlèvement », « Sur la feuille n° … », « Annulée », « Plus rien à livrer ».
+
+La feuille « Feuille de tournée — commandes » porte le numéro, la date, le chauffeur, le véhicule, le QR, et pour chaque client : « Client », « Téléphone », « À livrer », « PU (F) », « Montant (F) », une colonne **« Livré »** vide (à remplir à la main) et **« Signature du client »**.
+
+> **Après :** le livreur passe à l'usine, qui **scanne le QR au départ** et charge les sachets. Pendant la tournée, il note dans « Livré » ce que chaque client a reçu. Au retour, l'usine **rescanne** et saisit ce qui revient. Ensuite seulement, vous pouvez **valider** chaque commande (ci-dessous).
+
+#### Les feuilles de tournée d'aujourd'hui
+
+En bas de la page, le tableau « Feuilles de tournée d'aujourd'hui » (et celles des jours précédents pas encore rentrées) montre : « N° de feuille », « Date », « Chauffeur », « Véhicule », « Commandes », « Sachets », « Statut » (« Pas encore partie », « Partie », « Rentrée », « Annulée »).
+- **« Réimprimer »** : réimprime la **même** feuille avec le même QR.
+- **Annuler une feuille** (admin, gestionnaire ; seulement si elle n'est pas encore partie) : tapez le **« Motif de l'annulation »**, puis cliquez sur **« Annuler »**. Les commandes peuvent alors repartir sur une autre feuille.
+
+!> Papier coincé dans l'imprimante ? Cliquez sur **« Réimprimer »**. **Ne refaites jamais une nouvelle feuille** pour les mêmes commandes.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Cochez au moins une commande à mettre sur la feuille. » | Cochez une ou plusieurs commandes. |
+| « Le nom du chauffeur et l’immatriculation du véhicule sont obligatoires. » | Remplissez les deux champs de la fenêtre. |
+| « La commande n° N n’a pas de bon d’enlèvement. » | Prévenez l'administrateur. |
+| « Le bon … est déjà sur la feuille n° … (pas encore rentrée). » | Cette commande est déjà sur une feuille : réimprimez celle-ci. |
+| « Le bon … n'a plus rien à livrer. » | Tout a déjà été livré ou retiré. |
+| « Feuille n° … annulée : ses commandes peuvent repartir sur une autre feuille. » | C'est fait. |
+| « Indiquez le motif de l’annulation. » | Tapez le motif avant de cliquer sur « Annuler ». |
+| « Cette tournée est partie : les sachets sont sortis. Enregistrez son retour au lieu de l’annuler. » | L'usine doit enregistrer le retour. |
+| « Cette tournée est déjà rentrée. » / « Cette tournée a été annulée. » | Rien à faire. |
+
+### Valider une commande livrée (le soir)
+
+**Qui :** admin, gestionnaire, caissier.
+
+**Où :** Commandes → « Gestion des commandes » → ligne de la commande → **« Valider »**.
+
+**Avant :** l'usine a enregistré le **retour** de la tournée (dans « BAMTI Usine »). La commande n'est plus sur une feuille « partie ».
+
+1. La fenêtre « Valider la livraison » s'ouvre : « Commande n° … — client — N sachet(s) », et « Livré : N sachet(s) — le reste (M) sera abandonné · Livreur : … ».
+2. Le livreur est repris de la tournée (ou « Retrait à l’usine »).
+3. Ajoutez une **« Observation (facultatif) »** si besoin.
+4. **« Date de paiement »** : la date de la vente et du paiement (au plus aujourd'hui).
+5. **« Montant reçu »** : ce que le client a payé (« 0 si rien payé »). L'aide rappelle « Total : N F ».
+6. Cliquez sur **« Valider la livraison »** et encaissez l'argent rapporté par le livreur.
+
+> **Après :** une vente « Livrée » est créée pour la quantité **livrée**, le paiement entre dans **votre** caisse, la commande passe « Livrée » et son bon est clôturé (ce qui n'a pas été livré est abandonné). Le site affiche la liste des ventes.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Commande #N validé et vente enregistré avec succès. » (+ « N sachet(s) livré(s) sur M : le reste est abandonné. ») | C'est fait. |
+| « Saisissez la date de paiement. » / « La date de paiement ne peut pas être dans le futur. » | Corrigez la date. |
+| « La commande est sur la feuille de tournée n° … (partie, pas encore rentrée) : enregistrez d’abord son retour. » | Demandez à l'usine d'enregistrer le retour de la tournée. |
+| « … (pas encore partie) : annulez d’abord cette feuille. » | La tournée n'est pas partie : annulez la feuille, ou attendez la livraison. |
+| « Rien n’a encore été livré pour cette commande : mettez-la sur une feuille de tournée, ou annulez-la. » | Rien n'est sorti : imprimez une feuille de tournée, ou annulez la commande. |
+| « Cette commande est déjà terminée ou annulée. » | Rien à faire. |
+| « Le montant reçu (N F) dépasse le montant total de la vente (M F). » | Baissez le montant reçu. |
+| « Votre journée du … est déjà clôturée : … » | Changez la date ou faites valider par un collègue non clôturé. |
+
+### Annuler (ou supprimer) une commande
+
+**Qui :** admin, gestionnaire.
+
+**Où :** Commandes → « Gestion des commandes » → ligne → **« Annuler »** (commande avec bon) ou **« Supprimer »** (ancienne commande sans bon).
+
+1. Un bandeau demande « Annuler la commande du client "…" (et son bon d’enlèvement) ? ».
+2. Cliquez sur **« Oui, supprimer »**.
+
+C'est possible seulement si **rien n'est encore parti** et que la commande n'est pas sur une feuille de tournée.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Commande #N annulée (son bon d’enlèvement aussi). » / « Commande #N supprimée avec succès. » | C'est fait. |
+| « Des sachets de cette commande sont déjà partis : elle ne peut plus être modifiée ni annulée. » | Attendez le retour de la tournée puis validez ce qui a été livré. |
+| « Cette commande est déjà terminée ou annulée. » | Rien à faire. |
+
+### Commandes prises ou livrées par un revendeur
+
+Un **revendeur** peut prendre en charge une commande dans son application et la **livrer avec ses propres sachets** (ceux chargés le matin). Il n'y a alors **ni feuille de tournée, ni scan à l'usine** pour cette commande : la livraison devient une **vente du revendeur**.
+
+**Ce que vous voyez :**
+- **Gestion des commandes** : sous le statut, le badge **« Prise en charge par Ali Moussa (revendeur) — depuis 09:42 »**. Dans « Actions », « Valider » et « Annuler » sont remplacés par « Prise par un revendeur ».
+- **Commandes du jour** : la case est **grisée** avec « Prise par Ali Moussa (revendeur) » : la commande ne peut pas partir dans une tournée.
+- Quand le revendeur l'a livrée : statut **« Livrée »**, livreur « Ali Moussa (revendeur) », et le paiement : **« Payé »**, **« Payé en partie : reste 25 000 F »** ou **« Pas payé (35 000 F) »**.
+- **« Historique »** (dans « Actions ») : chaque prise, renoncement, libération (avec le motif) et livraison, avec qui et quand.
+
+!> Une commande prise par un revendeur **ne se modifie pas, ne s'annule pas et ne se valide pas** : « Cette commande est prise en charge par … (revendeur) : libérez-la d'abord. »
+
+#### Libérer une commande (revendeur absent, injoignable…)
+
+**Qui :** admin, gestionnaire.
+
+**Où :** Gestion des commandes ou Commandes du jour → **« Libérer »** sur la ligne.
+
+1. Tapez le **« Motif (obligatoire) »** (ex. « revendeur injoignable »).
+2. Cliquez sur **« Libérer »**.
+3. **Prévenez le revendeur** pour qu'il ne la livre pas.
+
+> **Après :** la commande redevient libre : elle peut partir dans une tournée ou être prise par un autre revendeur. Le soir, à la clôture du revendeur, ses commandes non livrées sont libérées toutes seules.
+
+#### Le client n'a pas tout payé
+
+Le reste est une **dette du client**. Il paie ensuite au revendeur (dans son application) ou à la caisse : après la clôture du revendeur, la vente apparaît dans **Redevables** et se règle avec **« Faire un versement »**.
+
+## 1.5 Réservations
+
+Une **réservation** est payée **en totalité le jour où on la crée**, puis livrée plus tard. Elle crée un bon d'enlèvement. Elle est livrée de deux façons :
+- sur une **feuille de tournée** : quand l'usine enregistre le retour et que tout a été livré, la réservation passe **« Livré » toute seule** ;
+- ou le client (ou un livreur) **retire le bon à l'usine**, puis on clique sur **« Livrer »** sur le site.
+
+### Faire une réservation
+
+**Qui :** admin, gestionnaire, caissier.
+
+**Où :** menu → **Réservations** → **« Faire une réservation »**.
+
+1. Dans « Nouvelle réservation », tapez **« Nom & Prénom »** (obligatoire, ex. « Mamadou Diallo »), **« Téléphone »**, **« Adresse »**.
+2. **« Prix unitaire (F) »** (350 par défaut) et **« Quantité »** (obligatoires).
+3. **« Date de livraison »** (obligatoire).
+4. Cliquez sur **« Ajouter »**. La fenêtre « Récapitulatif de la réservation » s'affiche avec le **« Montant total »**.
+5. Vérifiez. Cliquez sur **« Modifier »** pour corriger, ou sur **« Confirmer et enregistrer »**.
+6. **Encaissez le montant total.**
+7. Imprimez le **bon de réservation** (icône imprimante sur la ligne) et donnez-le au client.
+
+> **Après :** la réservation est « Non livré » dans la liste, avec son bon (« Bon XXXXX XXXXX · à retirer : N »). Le paiement est dans **votre** caisse du jour. Le jour prévu, elle apparaît dans « Réservations du jour ».
+
+Le bon de réservation imprimé porte « Bon de réservation », les informations du client et le cadre « Bon d'enlèvement N° … » avec le QR : « À présenter au magasin pour la sortie des sachets. »
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Réservation créée avec succès pour {nom}. » + « Bon d’enlèvement n° … » | C'est fait : encaissez et imprimez le bon. |
+| « Tous les champs obligatoires doivent être remplis. » | Remplissez nom, prix, quantité et date. |
+| « Votre journée du … est déjà clôturée : … » | Faites enregistrer par un collègue qui n'a pas clôturé. |
+| « Erreur lors de la création : … » | Notez le message et prévenez l'administrateur. |
+
+### Réservations du jour, non livrées, livrées
+
+**Qui :** admin, gestionnaire, caissier. **Où :** menu → **Réservations**.
+
+- **« Réservations du jour »** (pastille) : les réservations à livrer aujourd'hui et celles **en retard** (colonne « Retard »).
+- **« Non livrées »** : toutes les réservations pas encore livrées (badge « En retard » si la date est passée), avec le bouton **« Livrer »** et l'impression du bon.
+- **« Livrées »** : les réservations livrées, avec « Livreur » et « Observation » ; bouton **« Imprimer »**.
+
+### Feuille de tournée des réservations
+
+**Où :** Réservations → « Réservations du jour » ou « Non livrées ».
+
+1. Lisez le cadre : « Cochez les réservations que le livreur emporte, puis imprimez la feuille : son QR sert au chargement et au retour à l'usine. »
+2. Cochez les réservations, puis cliquez sur **« Imprimer la feuille de tournée »**.
+3. Dans la fenêtre « Feuille de tournée », tapez le **« Nom du chauffeur »** et l'**« Immatriculation du véhicule »**.
+4. Cliquez sur **« Créer et imprimer »** et donnez la feuille au livreur.
+
+La feuille « Feuille de tournée — réservations » a en plus les colonnes « Adresse » et « Paiement » (« Payé ») et le total « Déjà payé ». Une case grisée indique « Livrée », « Sans bon d’enlèvement », « Sur la feuille n° … » ou « Plus rien à livrer ».
+
+Sur « Réservations du jour », le tableau « Feuilles de tournée d'aujourd'hui » permet de **« Réimprimer »** une feuille, et à l'admin ou au gestionnaire de l'**annuler** (motif obligatoire) tant qu'elle n'est pas partie. Les messages sont les mêmes que pour les commandes (« Cochez au moins une réservation à mettre sur la feuille. », « Feuille n° … annulée : ses réservations peuvent repartir sur une autre feuille. »…).
+
+> **Après :** l'usine scanne la feuille au départ et au retour. Une réservation livrée **en entier** passe « Livré » toute seule (le livreur est le chauffeur de la feuille) : **rien à faire**. Une réservation livrée en partie reste « Non livré » avec son reste et peut repartir sur une autre feuille.
+
+### Livrer une réservation (retrait à l'usine)
+
+**Qui :** admin, gestionnaire, caissier.
+
+**Où :** Réservations → « Faire une réservation » ou « Non livrées » → ligne → **« Livrer »**.
+
+**Avant :** l'**usine a scanné le bon** de la réservation et remis **tous** les sachets.
+
+1. La fenêtre « Marquer comme livré » s'ouvre.
+2. Tapez le **« Nom du livreur »** (obligatoire, ex. « Ibrahima Sow ») et une **« Observation (optionnel) »**.
+3. Cliquez sur **« Valider »**.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Réservation de {nom} marquée comme livrée. » | C'est fait. |
+| « Retirez d’abord les sachets du bon n° … à l’écran « Retrait » (reste N sachet(s) à retirer). » | Les sachets ne sont pas encore tous sortis. L'écran « Retrait » est réservé à l'usine : demandez à l'usine de scanner le bon, puis revenez. |
+| « Le nom du livreur est obligatoire. » | Tapez le nom du livreur. |
+| « La réservation de {nom} est déjà marquée comme livrée. » | Rien à faire (souvent livrée toute seule par la tournée). |
+| « La vente de la réservation de {nom} a été annulée : elle ne peut pas être livrée. » / « Le bon de cette réservation est annulé : elle ne peut pas être livrée. » | La réservation a été annulée : ne rien livrer. |
+
+## 1.6 Tickets
+
+Un **ticket** sert quand un client appelle le **patron** pour envoyer quelqu'un chercher de l'eau. Le parcours :
+1. le patron (ou le gestionnaire) **ouvre le ticket** : client, quantité, nom de la personne envoyée, voiture. Un bon est créé mais **pas imprimé** ;
+2. quand la personne arrive, la **caissière vérifie** son nom et la voiture et clique sur **« Remettre le bon »** : la fiche avec le QR s'imprime ;
+3. l'**usine scanne** la fiche et remet les sachets. Le ticket passe **« LIVRE » tout seul** quand tout est retiré ;
+4. le soir, le patron ou le gestionnaire fait **« Effectuer vente »** : la vente est créée pour ce qui a été retiré.
+
+|~ 30 | 70 |
+| Statut du ticket | Signification |
+|---|---|
+| « NON LIVRE » | Ticket ouvert, bon pas encore remis |
+| « BON REMIS » | La caisse a remis la fiche ; l'usine n'a pas encore tout remis |
+| « LIVRE » | L'usine a remis tous les sachets |
+| « VENTE EFFECTUEE » | La vente est faite : le ticket quitte la liste (voir l'historique) |
+
+### Ouvrir un ticket
+
+**Qui :** admin, gestionnaire.
+
+**Où :** menu → **« Tickets »** → formulaire en haut.
+
+1. **« Client »** (« -- Sélectionner un client -- »).
+2. **« Quantité »**.
+3. **« Nom chauffeur »** : la personne envoyée.
+4. **« Marque voiture »**.
+5. Cliquez sur **« Ajouter »**.
+6. Prévenez la caisse que la personne va venir.
+
+> **Après :** le ticket est « NON LIVRE ». Le bon n'est pas imprimé : c'est la caissière qui le remettra quand la personne arrivera.
+
+!> Il n'y a **pas de bouton « Modifier »** pour un ticket. Pour corriger (mauvaise personne, mauvaise quantité), **annulez** le ticket et ouvrez-en un nouveau.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Ticket créée avec succès. » + « Bon d’enlèvement n° … (à remettre par la caisse quand la personne arrive). » | C'est fait. |
+| « Tous les champs sont obligatoires. » | Remplissez les quatre champs. |
+| « Erreur lors de la création ou modification du ticket. » | Rechargez et recommencez. |
+
+### Remettre le bon (caissière)
+
+**Qui :** **profil caissier uniquement**.
+
+**Où :** menu → **« Tickets »** → ligne du ticket « NON LIVRE » → **« Actions »** → **« Remettre le bon »**.
+
+**Avant :** le patron a ouvert le ticket.
+
+1. Demandez son nom à la personne et regardez la voiture.
+2. Cliquez sur **« Remettre le bon »**. Un bandeau demande : « Remettre le bon du client "…" ? Vérifiez : {personne}, voiture {voiture}. »
+3. Si le nom **et** la voiture correspondent, cliquez sur **« Oui, valider »**. La fiche s'imprime.
+4. Donnez la fiche à la personne : elle la présente à l'usine.
+
+!> Si ce n'est pas la bonne personne ou la bonne voiture : **ne remettez pas le bon**. Appelez le patron : lui seul peut annuler et refaire le ticket.
+
+!> Le menu « Remettre le bon » n'apparaît **que pour le profil caissier**. L'admin et le gestionnaire ne le voient pas : si la caissière est absente, il faut qu'une personne connectée avec un compte caissier fasse la remise.
+
+La fiche « Entreprise BAMTI — Bon d'enlèvement » (« Ticket n° … · à présenter à l'usine ») porte le QR, le numéro, « N sachets », le client, « Personne envoyée », « Voiture », « Bon remis » (date et nom), la consigne « L'usine scanne le QR et remet les sachets. Aucun sachet ne sort sans scan. » et les signatures « Caisse : » et « Usine : ».
+
+Pour réimprimer : **« Actions »** → **« Réimprimer le bon »** (même QR).
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Le bon de ce ticket a déjà été remis. » | Ne refaites pas : utilisez « Réimprimer le bon » si la fiche est perdue. |
+| « Ticket introuvable. » / « Ticket ou bon introuvable. » | Rechargez la page. |
+| « Erreur lors de la validationdu ticket. » / « Erreur lors de l’affichage du bon. » | Réessayez ; sinon prévenez l'administrateur. |
+
+### Effectuer la vente d'un ticket (le soir)
+
+**Qui :** admin, gestionnaire.
+
+**Où :** Tickets → ligne du ticket → **« Actions »** → **« Effectuer vente »** (visible dès que l'usine a remis des sachets).
+
+**Avant :** l'usine a scanné le bon et remis les sachets.
+
+1. La fenêtre « Effectuer la vente » s'ouvre. La quantité est celle **retirée à l'usine**, au prix fixe de **350 F** le sachet.
+2. **« Date de paiement »** (au plus aujourd'hui).
+3. **« Montant reçu »** (« 0 si rien payé »).
+4. Cliquez sur **« Effectuer la vente »**.
+
+> **Après :** une vente « Usine » est créée (livreur = « chauffeur - voiture »), le paiement entre dans **votre** caisse, le bon est clôturé (ce qui n'a pas été retiré est abandonné), le ticket passe « VENTE EFFECTUEE » et quitte la liste. Il reste visible dans « Historique des tickets (vente effectuée) », avec une recherche.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « vente enregistré avec succès. » | C'est fait. |
+| « Rien n’a encore été retiré à l’usine pour ce ticket : la vente est impossible. » | Attendez que l'usine ait scanné le bon. |
+| « Saisissez la date de paiement. » / « La date de paiement ne peut pas être dans le futur. » | Corrigez la date. |
+| « Ce ticket est déjà vendu ou annulé. » | Rien à faire. |
+| « Votre journée du … est déjà clôturée : … » | Changez la date ou faites enregistrer par un collègue non clôturé. |
+
+### Annuler un ticket
+
+**Qui :** admin, gestionnaire.
+
+**Où :** Tickets → ligne → **« Actions »** → **« Annuler »** (ticket avec bon, rien retiré) ou **« Supprimer »** (ancien ticket sans bon).
+
+1. Un bandeau demande « Annuler le ticket du client "…" (et son bon d’enlèvement) ? ».
+2. Cliquez sur **« Oui, supprimer »**.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Ticket #N annulé (son bon d’enlèvement aussi). » | C'est fait : si la fiche était imprimée, reprenez-la. |
+| « Des sachets de ce ticket ont déjà été retirés à l’usine : il ne peut plus être modifié ni annulé. » | Faites « Effectuer vente » pour ce qui a été retiré. |
+| « Ce ticket est déjà vendu ou annulé. » | Rien à faire. |
+
+## 1.7 Caisse
+
+Une **journée de caisse** = tout ce qu'une personne a encaissé un jour donné : ventes, versements, validations de commande, ventes de tickets, réservations, chargements de carte. Chaque soir :
+1. le caissier et le gestionnaire **clôturent** leur journée et **remettent** l'argent à un gestionnaire ou à l'administrateur ;
+2. le destinataire compte l'argent et clique sur **« Reçu »** (ou refuse) ;
+3. le gestionnaire remet à son tour à l'administrateur l'argent qu'il a reçu.
+
+> L'argent reste **chez vous** tant que le destinataire n'a pas cliqué sur « Reçu ». L'administrateur ne clôture pas : il est au bout de la chaîne.
+
+!> **Après la clôture d'un jour, vous ne pouvez plus rien encaisser à cette date.** Clôturez seulement quand vous avez fini d'encaisser pour la journée.
+
+### Clôturer sa journée (chaque soir)
+
+**Qui :** caissier, gestionnaire.
+
+**Où :** menu → **Caisse** → **« Ma caisse »** (la pastille compte les journées à clôturer).
+
+**Avant :** vous avez fini d'encaisser pour la journée.
+
+1. **Comptez l'argent** que vous avez réellement.
+2. Dans la carte « Journées à clôturer », trouvez la ligne du jour : « Date », « Encaissé (F) ».
+3. **« Montant remis (F) »** est déjà rempli avec le montant encaissé. Si vous avez **moins**, tapez ce que vous avez réellement (jamais plus).
+4. **« À qui »** : choisissez le gestionnaire ou l'administrateur à qui vous remettez l'argent (« — Choisir — »).
+5. Si le montant remis est inférieur, la zone **« Commentaire (si écart) »** s'ouvre avec « Écart : N F ». Expliquez l'écart (obligatoire).
+6. Cliquez sur **« Clôturer »**. Confirmez : « Clôturer la journée du JJ/MM/AAAA ? Vous ne pourrez plus encaisser à cette date. »
+7. Remettez l'argent en main propre à la personne choisie.
+
+> **Après :** une **remise « En attente »** part vers le destinataire. Elle apparaît dans votre carte « Mes remises envoyées ». Le destinataire voit une pastille sur « À recevoir » et doit cliquer sur « Reçu ». Tant qu'il ne l'a pas fait, l'argent est encore sous votre responsabilité.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Journée du JJ/MM/AAAA clôturée. Remise envoyée à {nom} : elle reste chez vous tant qu’il ne l’a pas reçue. » | C'est fait : remettez l'argent. |
+| « Choisissez à qui vous remettez l’argent. » | Choisissez un nom dans « À qui ». |
+| « Pour la journée du …, expliquez l’écart de N F dans le commentaire. » | Écrivez la raison de l'écart. |
+| « Pour la journée du …, vous ne pouvez pas remettre plus que N F. » | Le montant remis ne peut pas dépasser l'encaissé. |
+| « Montant remis invalide pour la journée du … » | Tapez un nombre. |
+| « Votre journée du JJ/MM/AAAA est déjà clôturée. » | Double clic ou autre onglet : regardez « Mes remises envoyées ». |
+| « Vous n’avez rien encaissé le JJ/MM/AAAA. » | Rien à clôturer ce jour-là. |
+| « Impossible de clôturer une journée future. » / « La clôture n’est possible qu’à partir du 25/10/2026. » | Vérifiez la date. |
+| « Votre profil ne clôture pas de journée. » | L'administrateur ne clôture pas. |
+| « Erreur lors de l’enregistrement. Réessayez. » | Rien n'a été enregistré : réessayez. |
+
+- « Aucune journée à clôturer. » : vous n'avez rien encaissé, ou tout est déjà clôturé.
+- Encadré jaune « Aucun destinataire disponible (gestionnaire ou admin actif) : impossible de remettre l’argent pour l’instant. » : le bouton est grisé. Prévenez l'administrateur.
+- Une vente échelonnée sans acompte (0 F payé) ne crée pas de journée à clôturer.
+
+### Renvoyer une remise refusée ou annulée, remettre l'argent reçu
+
+**Qui :** caissier, gestionnaire. L'administrateur voit seulement ce qu'il détient.
+
+**Où :** Caisse → « Ma caisse » → carte **« Argent que je détiens »** (avec le « Total : N F »).
+
+Cette carte sert :
+- à **renvoyer** une journée dont la remise a été **refusée** (le motif est écrit : « Refusée par {nom} : « motif » ») ou **annulée** (« Remise annulée, à renvoyer ») ;
+- au **gestionnaire**, à **remettre à l'administrateur** les journées qu'il a reçues des caissiers.
+
+1. Cochez les journées à remettre (ou **« Tout cocher »**).
+2. Corrigez le **« Montant remis (F) »** si besoin (un écart demande un commentaire).
+3. Choisissez **« Remettre à »**.
+4. Cliquez sur **« Remettre la sélection »**, puis confirmez « Envoyer la remise ? ».
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Remise envoyée à {nom} (N journée(s)) : elle reste chez vous tant qu’il ne l’a pas reçue. » | C'est fait. |
+| « Cochez au moins une journée. » / « Choisissez au moins une journée à remettre. » | Cochez une ligne. |
+| « La journée du … est déjà dans une remise en attente. » | Elle est déjà partie : attendez la réponse ou annulez la remise. |
+| « Une des journées choisies n’est pas (ou plus) chez vous. » | Rechargez la page. |
+
+#### Annuler une remise envoyée par erreur
+
+Dans la carte « Mes remises envoyées (30 dernières) », sur une ligne **« En attente »**, cliquez sur **« Annuler »** et confirmez « Annuler cette remise ? ». Message : « Remise annulée : vous pouvez la corriger et la renvoyer. » La journée revient dans « Argent que je détiens ».
+
+Si le message est « Cette remise a déjà été traitée. », le destinataire a déjà répondu : il est trop tard pour annuler.
+
+Les statuts d'une remise : « En attente » (jaune), « Reçue » (vert), « Refusée » (rouge, avec le motif), « Annulée » (gris).
+
+### Recevoir l'argent (À recevoir)
+
+**Qui :** admin, gestionnaire (seulement les remises qui vous sont adressées).
+
+**Où :** menu → **Caisse** → **« À recevoir »** (la pastille compte les remises en attente).
+
+**Avant :** un caissier, un gestionnaire ou un **revendeur** (badge « Revendeur ») a clôturé sa journée et vous a choisi.
+
+1. Chaque remise affiche « De {nom} — envoyée le … », « Total : N F », et le détail : « Journée du », « Encaisseur », « Attendu (F) », « Remis (F) », « Écart (F) », « Commentaire ».
+2. **Comptez l'argent** remis en main propre.
+3. Si c'est juste : cliquez sur **« Reçu »** et confirmez « Confirmez-vous avoir reçu N F de {nom} ? ».
+4. Si ce n'est pas juste : cliquez sur **« Refuser »**, tapez la raison dans « Pourquoi refusez-vous ? (obligatoire) », puis cliquez sur **« Confirmer le refus »**.
+
+> **Après :** « Reçu » : l'argent est maintenant chez vous ; il apparaît dans votre « Argent que je détiens » (un gestionnaire le remet ensuite à l'administrateur). « Refuser » : l'argent reste chez l'expéditeur, qui voit votre motif et doit corriger puis renvoyer. Pour un revendeur, il renvoie depuis son application.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Remise reçue : l’argent est maintenant chez vous. » | C'est fait. |
+| « Remise refusée : l’argent reste chez l’expéditeur, qui doit la corriger et la renvoyer. » | Prévenez l'expéditeur. |
+| « Indiquez pourquoi vous refusez la remise. » | Tapez le motif. |
+| « Cette remise a déjà été traitée. » | L'expéditeur l'a annulée ou vous avez déjà répondu : rechargez la page. |
+| « Cette remise ne vous est pas adressée. » | Elle est destinée à quelqu'un d'autre. |
+
+La carte « Remises traitées (30 dernières) » garde l'historique (« Reçue » ou « Refusée » avec le motif).
+
+### Suivi : où est l'argent ?
+
+**Qui :** admin (toutes les journées), gestionnaire (ses journées et celles passées par lui), caissier (ses propres journées).
+
+**Où :** menu → **Caisse** → **« Suivi »**.
+
+1. Choisissez **« Du »** et **« Au »** (par défaut les 7 derniers jours).
+2. Admin et gestionnaire : choisissez l'**« Encaisseur »** (« Tous » ou une personne).
+3. Cliquez sur **« Filtrer »**.
+
+Le tableau « Où est l’argent ? » montre pour chaque journée clôturée : « Encaisseur », « Encaissé (F) », « Chez qui » (badge « en attente → {nom} » si la remise n'est pas reçue), « Montant détenu (F) », « Écarts » et l'« Historique des remises ». La ligne « Total » additionne tout.
+
+> Une journée **pas encore clôturée** n'apparaît pas ici. « Aucune journée clôturée sur cette période. » si rien.
+
+## 1.8 Cartes (Lire une carte)
+
+Il existe deux cartes :
+- la **carte famille** (orange) : un membre de la famille du patron reçoit de l'eau **sans payer**, dans la limite de ses **plafonds** (par jour, semaine, mois) ;
+- la **carte client** (bleue) : carte **prépayée**. Le client paie d'avance et sa carte garde un **solde en sachets**.
+
+> **Sans carte, on ne sert pas.** Il n'y a pas de recherche par nom. Le numéro d'une carte a 12 chiffres.
+
+Chaque opération laisse une ligne dans le relevé de la carte, qui n'est jamais modifiée. Une erreur se corrige par une **annulation**. Les cartes sont créées et imprimées dans Paramètres (voir 1.18).
+
+### Lire une carte
+
+**Qui :** admin, gestionnaire, caissier.
+
+**Où :** menu → **Caisse** → **« Lire une carte »**.
+
+1. Le curseur est déjà dans le champ **« Scannez la carte (ou tapez ses 12 chiffres) »**.
+2. Passez la carte devant le lecteur. Le lecteur envoie « Entrée » à la fin : **la fiche s'ouvre toute seule**.
+3. Sans lecteur : tapez les 12 chiffres (espaces permis) puis cliquez sur **« Lire »**.
+
+La fiche d'une **carte client** affiche le badge « Carte client », le nom, « Carte XXXX XXXX XXXX · téléphone », le **« Solde »** en sachets, les cadres « Charger la carte (paiement total) » et « Retirer des sachets », les « Derniers bons », les « Dernières opérations » (avec les boutons « Reçu » et « Annuler ») et le bouton **« Relevé »**.
+
+La fiche d'une **carte famille** affiche le badge « Carte famille », le nom, **« Peut prendre N sachets »** (vert) ou **« Bloqué »** (rouge), un tableau « Période / Plafond / Exceptions / Déjà pris / Reste » pour « Aujourd’hui », « Cette semaine », « Ce mois » (« pas de plafond » si la période n'est pas réglée), le cadre de dotation, les « Derniers bons » et les « Exceptions accordées ».
+
+> **Après chaque opération**, la page revient sur la fiche et le champ est prêt pour la carte suivante.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Le numéro d’une carte a 12 chiffres : scannez la carte ou retapez le numéro. » | Rescannez ou retapez. |
+| « Numéro incorrect : vérifiez les chiffres (le dernier chiffre de contrôle ne correspond pas). » | Faute de frappe ou mauvaise lecture : rescannez. |
+| « Carte inconnue : ce numéro ne correspond à aucune carte. » | Ce n'est pas une carte BAMTI : ne servez pas. |
+| « Cette carte a été remplacée le JJ/MM/AAAA (motif) : utilisez la nouvelle carte. » | **Ne servez pas** avec cette carte : le titulaire a une nouvelle carte. |
+| « Cette carte est désactivée le JJ/MM/AAAA (motif). » | Ne servez pas. |
+| « Ce membre de la famille est désactivé : la carte ne peut pas servir. » | Ne servez pas ; voyez l'administrateur. |
+| « Erreur lors de la lecture de la carte. » | Réessayez ; sinon prévenez l'administrateur. |
+
+> Carte du client « Anonyme » : la fiche affiche « Carte du client « Anonyme » : elle ne peut pas être chargée (le solde serait partagé entre des clients de passage). Créez d'abord la fiche du client et imprimez sa carte. » Ni chargement ni retrait.
+
+### Carte famille : doter et imprimer le bon
+
+**Qui :** caissier, gestionnaire, admin.
+
+**Où :** Caisse → « Lire une carte » → scannez la carte famille.
+
+**Avant :** l'**administrateur** a créé le membre, imprimé sa carte et **réglé ses plafonds** (voir 1.18).
+
+1. Vérifiez le **nom** affiché et **« Peut prendre N »**.
+2. Tapez la quantité dans **« Quantité (au plus N) »**.
+3. Cliquez sur **« Doter et imprimer le bon »**. La page du bon s'ouvre et l'impression se lance.
+4. Donnez le bon au membre : il le présente à l'usine.
+
+Le bon « Entreprise BAMTI — Bon famille » porte le QR, le numéro, « N sachets », le membre, la date, un récapitulatif « Aujourd’hui / Cette semaine / Ce mois » (plafond, déjà pris, reste) et la consigne « L'usine scanne le QR et remet les sachets. Si elle en remet moins, le reste de ce bon reste valable. ». Boutons « ← Retour à la carte » et « Imprimer ».
+
+> **Après :** la quantité est **comptée comme prise dès le bon** (pas au passage à l'usine). Le stock baisse quand l'usine scanne le bon. Aucune vente, aucun argent.
+
+!> Si la fiche affiche **« Bloqué »** avec un encadré rouge, **on ne sert pas**. Seul l'administrateur peut accorder une exception ou relever les plafonds.
+
+**Réimprimer** : « Derniers bons » → **« Réimprimer »** (même bon, même QR). L'état du bon : « À remettre », « Remis en partie », « Remis », « Annulé ».
+
+**Annuler un bon** (admin, gestionnaire ; seulement si l'usine n'a **rien** remis) : « Derniers bons » → tapez le **« Motif »** → **« Annuler »**. La quantité redevient disponible pour le membre. Un bon annulé réimprimé porte « BON ANNULÉ — ne pas remettre de sachets ».
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Quantité épuisée aujourd’hui / cette semaine / ce mois (P pris sur Q) : retrait refusé. L’admin peut accorder une exception. » | Ne servez pas ; appelez l'administrateur. |
+| « Au plus N sachet(s) aujourd’hui / cette semaine / ce mois (P déjà pris sur Q). » | Baissez la quantité à N. |
+| « Aucune quantité n’a encore été réglée pour ce membre par l’admin : retrait refusé. » | L'administrateur doit régler les plafonds du membre. |
+| « La quantité doit être un nombre entier de sachets (au moins 1). » | Tapez un nombre entier. |
+| « Ce n’est pas une carte famille. » | Vous avez scanné une carte client. |
+| « Cette carte est désactivée (remplacée ou retirée) : utilisez la nouvelle carte. » | Ne servez pas. |
+| « Ce membre de la famille est désactivé : retrait refusé. » | Ne servez pas. |
+| « Les cartes servent avec les bons d’enlèvement, qui ne sont pas encore activés : dotation et retrait impossibles pour l’instant. » | Les bons d'enlèvement ne sont pas en service : prévenez l'administrateur. |
+| « Bon annulé : la quantité redevient disponible pour le membre. » | Annulation faite. |
+| « L’usine a déjà remis des sachets sur ce bon : il ne peut plus être annulé. » | Trop tard pour annuler. |
+| « Indiquez le motif de l’annulation. » / « Ce bon est déjà annulé. » | Tapez un motif / rien à faire. |
+
+> Les compteurs comptent sur **toutes** les cartes du membre : une carte remplacée ne remet pas les compteurs à zéro. La semaine va du lundi au dimanche, le mois est le mois du calendrier.
+
+### Carte famille : accorder une exception
+
+**Qui :** admin seulement.
+
+**Où :** Caisse → « Lire une carte » → carte famille → cadre **« Accorder une exception (admin) »** (en rouge « : le membre est bloqué » s'il est bloqué). Le cadre n'apparaît que si le membre a au moins un plafond réglé.
+
+1. Tapez les **« Sachets en plus »**.
+2. Tapez le **« Motif »** (ex. « invités, cérémonie »).
+3. Cliquez sur **« Accorder »**. Si la quantité dépasse le plus grand plafond, confirmez : « N sachets, c'est plus que le plus grand plafond du membre (M). Confirmer l'exception ? ».
+
+> **Après :** les sachets s'ajoutent aux plafonds d'aujourd'hui, de la semaine et du mois. La caisse peut doter tout de suite. La même action existe dans Paramètres → Membres de la famille.
+
+**Annuler une exception** : tableau « Exceptions accordées » → **« Motif »** → **« Annuler »**. C'est possible même si l'exception a déjà servi : le membre peut alors se retrouver bloqué.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Exception de N sachet(s) accordée : le membre peut être servi. » | C'est fait. |
+| « Exception annulée. » | C'est fait. |
+| « Indiquez le motif de l’exception. » | Tapez le motif. |
+| « Ce membre n’a pas de carte famille active. » | Imprimez d'abord une carte au membre. |
+| « Une annulation ne s’annule pas. » / « Cette opération est déjà annulée. » | Rien à faire. |
+
+### Carte client : charger (le client paie d'avance)
+
+**Qui :** caissier, gestionnaire, admin.
+
+**Où :** Caisse → « Lire une carte » → carte client → cadre **« Charger la carte (paiement total) »**.
+
+**Avant :** l'admin ou le gestionnaire a créé la fiche du client et imprimé sa carte (voir 1.18).
+
+1. **« Sachets »** : le nombre de sachets achetés.
+2. **« Prix du sachet (F) »** : déjà rempli avec le prix du dernier chargement de ce client. Vérifiez-le.
+3. Le **« Montant à payer »** se calcule tout seul.
+4. Cliquez sur **« Encaisser et charger »**. Confirmez « Encaisser N F et charger Q sachet(s) sur la carte ? ».
+5. Encaissez l'argent. Le **reçu** s'ouvre et s'imprime : donnez-le au client.
+
+> **Après :** le solde de la carte augmente. Une vente « Chargement carte » payée en totalité est créée au nom du client, et l'argent est dans **votre** caisse du jour. **Pas de bon, pas de sortie de stock** : les sachets sortiront au moment des retraits.
+
+Le reçu « Entreprise BAMTI — Reçu de chargement » porte : client, carte, date, sachets chargés, prix du sachet, montant payé, ancien solde, nouveau solde, caissier, et « Les sachets se retirent à la caisse avec la carte, en une ou plusieurs fois. Le solde est en sachets : il ne change pas si le prix change. Gardez ce reçu. ». Pour le réimprimer : bouton **« Reçu »** sur la ligne « Chargement » (fiche ou relevé).
+
+> Le paiement se fait **en totalité seulement**. Le reste d'une carte n'est jamais remboursé.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Saisissez le prix du sachet (plus de 0 F). » | Tapez le prix. |
+| « La quantité doit être un nombre entier de sachets (au moins 1). » | Tapez un nombre entier. |
+| « La carte du client « Anonyme » ne peut pas être chargée : créez d’abord la fiche du client et imprimez sa carte. » | Faites créer la fiche et la carte du client. |
+| « Votre journée du JJ/MM/AAAA est déjà clôturée : vous ne pouvez plus enregistrer de paiement à cette date. » | Demandez à un collègue non clôturé ou à l'administrateur. |
+| « Ce n’est pas une carte client. » | Vous avez scanné une carte famille. |
+| « Cette carte est désactivée (remplacée ou retirée) : utilisez la nouvelle carte. » | Ne chargez pas. |
+| « Erreur lors du chargement de la carte. » | Rien n'est enregistré : réessayez. |
+
+### Carte client : retirer des sachets
+
+**Qui :** caissier, gestionnaire, admin.
+
+**Où :** Caisse → « Lire une carte » → carte client → cadre **« Retirer des sachets »**.
+
+1. **Vérifiez le nom** affiché (et le téléphone en cas de doute) : il n'y a pas de code secret.
+2. Tapez la quantité dans **« Sachets (au plus N) »** (N = le solde).
+3. Cliquez sur **« Retirer et imprimer le bon »**. Le bon s'ouvre et s'imprime.
+4. Donnez le bon au client : il le présente à l'usine.
+
+Le bon « Entreprise BAMTI — Bon carte client » porte le QR, le numéro, « N sachets », le client, la carte, et le « Récapitulatif de la carte » : « Ancien solde », « Retiré avec ce bon », « Reste sur la carte », « Dernier chargement ».
+
+> **Après :** le solde est **débité dès le bon**. Il n'y a **pas de vente** (le client a déjà payé). Le stock baisse quand l'usine scanne le bon ; si elle remet moins, le reste du bon reste valable.
+
+**Réimprimer** : « Derniers bons » → **« Réimprimer »**. **Annuler un bon** (admin, gestionnaire ; rien remis par l'usine) : **« Motif »** → **« Annuler »** : les sachets reviennent sur la carte.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Solde insuffisant : la carte n’a que N sachet(s). » | Baissez la quantité ou chargez la carte. |
+| « Solde épuisé : chargez la carte pour pouvoir retirer. » | Le client doit d'abord recharger. |
+| « Bon annulé : les sachets reviennent sur la carte. » | Annulation faite. |
+| « L’usine a déjà remis des sachets sur ce bon : il ne peut plus être annulé. » | Trop tard pour annuler. |
+| « Erreur lors du retrait. » | Rien n'est enregistré : réessayez. |
+
+### Relevé de la carte client
+
+**Qui :** caissier, gestionnaire, admin.
+
+**Où :** fiche de la carte → bouton **« Relevé »** ; ou Paramètres → Clients → « Actions » → **« Relevé de la carte »**.
+
+1. Choisissez la période : « Tout », « Ce mois », « Le mois dernier » ou « Période libre » (« Du » / « Au »).
+2. Cliquez sur **« Afficher »**, puis **« Imprimer »** si besoin.
+
+Le relevé « Relevé de la carte — {nom} » montre « Solde au début », « Chargé », « Retiré », « Solde à la fin », puis chaque ligne : « Date », « Opération », « Entrée », « Sortie », « Solde », « Par ». Une ligne annulée porte le badge **« annulé »**. Les anciennes cartes du client sont marquées « (remplacée) ».
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Aucune opération sur la période. » | Choisissez une autre période. |
+| « Indiquez les deux dates de la période (du … au …). » / « La date de début doit être avant la date de fin. » | Corrigez les dates (le mois en cours est affiché en attendant). |
+| « Ce client n’a pas de carte. » | Générez sa carte (Paramètres → Clients). |
+
+### Annuler un chargement de carte client
+
+**Qui :** admin seulement.
+
+**Où :** fiche de la carte (« Dernières opérations ») ou relevé → ligne « Chargement » → tapez le **« Motif »** → **« Annuler »**.
+
+1. Confirmez : « Annuler ce chargement ? La vente sera annulée et il faudra rendre l’argent au client. »
+2. **Rendez l'argent** au client.
+
+> **Après :** les sachets sont retirés de la carte (ligne « Annulation » avec le badge « annulé ») et la vente part dans « Ventes annulées ».
+
+!> Si la journée de caisse de la personne qui avait encaissé est déjà clôturée, son montant clôturé ne change pas : prévenez-la pour qu'elle explique l'écart.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Chargement annulé : les sachets sont retirés de la carte et la vente est annulée. Rendez N F au client. » | Rendez l'argent. |
+| « Ce chargement a déjà été utilisé en partie : la carte n’a plus que N sachet(s). » | Annulez d'abord le bon de retrait (si l'usine n'a rien remis), puis recommencez. |
+| « Cette carte a été remplacée : son chargement ne peut plus être annulé (le solde est passé sur la nouvelle carte). » | Impossible : voyez la nouvelle carte. |
+| « Cette opération est déjà annulée. » | Rien à faire. |
+
+## 1.9 Facture proforma
+
+**Qui :** admin, gestionnaire.
+
+**Où :** menu → **« Facture proforma »**.
+
+La facture proforma est un devis à remettre à un client. **Rien n'est enregistré** : pas de vente, pas de bon, pas de stock.
+
+1. **« Client »** : tapez le nom du client (texte libre).
+2. **« Quantité (sachets) »** et **« Prix unitaire »**.
+3. **« Date d'élaboration »**.
+4. Cliquez sur **« Élaborer la facture »**.
+
+> **Après :** un PDF s'ouvre dans un nouvel onglet (« Sachet Pure Water », numéro « PF-… », montant en lettres). Imprimez-le ou enregistrez-le. S'il n'y a pas de PDF, un fichier Word est téléchargé à la place.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Tous les champs sont obligatoires. » | Remplissez les quatre champs. |
+| « La quantité doit être un nombre positif. » / « Le prix unitaire doit être un nombre positif. » | Corrigez le nombre. |
+| « Erreur lors de la génération de la facture proforma. » | Prévenez l'informaticien. |
+
+## 1.10 Revendeurs
+
+Le revendeur est un agent de l'entreprise : chaque matin il prend des sachets, il les vend en ville et il revient le soir. Il reçoit un **bonus** de sachets gratuits (en pratique 2 par tranche de 50), qu'il vend pour lui : le bonus compte **seulement pour le stock**, jamais pour ses ventes.
+
+|~ 8 | 50 | 42 |
+| N° | Étape | Qui, où |
+|---|---|---|
+| 1 | Demande du matin (ex. « 1 000 sachets ») | Le revendeur, dans son application |
+| 2 | **Validation + bonus** : un seul bon du total (ex. 1 000 + 40) | Admin ou gestionnaire, « Revendeurs du jour » |
+| 3 | Chargement en totalité au magasin | L'usine, dans « BAMTI Usine » |
+| 4 | Ventes en ville (ouvertes seulement après le chargement) | Le revendeur, dans son application |
+| 5 | Clôture de la journée + remise de l'argent | Le revendeur, dans son application → arrive dans Caisse → « À recevoir » |
+| 6 | Retour du soir : sachets ramenés, dette ou anomalie | L'usine, dans « BAMTI Usine » |
+| 7 | Vérifications | Admin, « À vérifier » |
+
+### Revendeurs du jour
+
+**Qui :** admin, gestionnaire, usine. Chacun voit seulement les boutons de son rôle.
+
+**Où :** menu → **Revendeurs** → **« Revendeurs du jour »** (pastille).
+
+La page « Revendeurs du jour — {jour} » liste tous les revendeurs actifs. Elle se met à jour toute seule chaque minute. Pour voir un autre jour : choisissez la date puis **« Afficher »** (« Jour passé : consultation seulement. »).
+
+|~ 25 | 75 |
+| Colonne | Ce qu'elle montre |
+|---|---|
+| « Demande » | Quantité et heure ; « (saisie web) » ; « annulée : motif » ; « aucune » |
+| « Validé (+ bonus) » | « Q + B », le numéro du bon ; badge « À valider » |
+| « Chargé » | Badge « Chargé » et l'heure, ou « À charger » |
+| « Vendu », « Reste à vendre » | Les ventes reçues de l'application |
+| « Journée » | « Pas commencée », « Ouverte », « Clôturée », « Retour fait » ; badges « Clôture de secours », « Dette : N », « Anomalie : +N » |
+
+Une **ligne jaune** est une demande à valider.
+
+!> Le bandeau « Journées non clôturées : {nom} (JJ/MM/AAAA) … » signale un revendeur qui n'a pas clôturé un jour précédent. **Il ne peut pas faire de nouvelle demande** tant que ce n'est pas fait. Appelez-le pour qu'il clôture depuis son téléphone ; sinon, faites une clôture de secours.
+
+### Valider la demande d'un revendeur
+
+**Qui :** admin, gestionnaire.
+
+**Où :** Revendeurs → « Revendeurs du jour » → ligne jaune → **« Valider »**.
+
+**Avant :** le revendeur a fait sa **demande** dans son application (ou l'usine ou le gestionnaire l'a saisie en secours).
+
+1. La fenêtre « Valider la demande de {nom} » s'ouvre.
+2. **« Sachets à charger »** : déjà rempli avec la demande ; changez-le si besoin (« Comptent pour ses ventes. »).
+3. **« Bonus »** : tapez le nombre de sachets gratuits (obligatoire, 0 si aucun ; « Sachets gratuits (stock seulement). »). Le total s'affiche : « Bon d'enlèvement : N sachets au total. »
+4. Cliquez sur **« Enregistrer »**.
+
+> **Après :** un bon du total est créé. Le téléphone du revendeur affiche « Demande validée — Bon n° … » avec le QR. Il va à l'usine se faire charger. Ses ventes restent bloquées jusqu'au chargement.
+
+#### Modifier ou annuler avant le chargement
+
+- **« Modifier »** : même fenêtre « Modifier le chargement de {nom} » → **« Enregistrer »**. Message : « Chargement modifié : Q sachets + B de bonus. » À utiliser quand l'usine vous dit qu'elle n'a pas assez de stock pour tout donner (ex. 900 + 38).
+- **« Annuler »** : tapez un motif (facultatif) dans « Motif de l’annulation (facultatif) : » → OK. Message : « Demande annulée. » Le bon est annulé.
+
+Une fois le revendeur chargé, plus rien ne se modifie jusqu'au retour du soir.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Demande validée : Q sachets + B de bonus. Le revendeur peut passer au magasin. » | C'est fait. |
+| « Le bonus doit être un nombre entier positif ou nul. » | Tapez le bonus (0 si aucun). |
+| « La quantité à charger doit être un nombre entier positif. » | Tapez une quantité. |
+| « Cette demande n’est plus en attente de validation. » | Déjà validée ou annulée : rechargez la page. |
+| « Ce chargement est déjà fait : il ne peut plus être modifié. » / « … annulé. » | Trop tard : le revendeur est chargé. |
+| « Seule une demande validée et pas encore chargée peut être modifiée. » | Rien à modifier. |
+| « Erreur lors de l’enregistrement. Rien n’a été modifié. » | Réessayez. |
+
+### Demande de secours (téléphone du revendeur en panne)
+
+**Qui :** gestionnaire, usine.
+
+**Où :** Revendeurs du jour → ligne sans demande → **« Demande… »**.
+
+1. La fenêtre « Demande pour {nom} » rappelle : « À utiliser si le téléphone du revendeur ne marche pas. La demande devra ensuite être validée par le gestionnaire ou l’admin. »
+2. Tapez les **« Sachets demandés »**.
+3. Cliquez sur **« Enregistrer la demande »**.
+
+> **Après :** « Demande de N sachets enregistrée : elle attend la validation du gestionnaire ou de l’admin. » Validez-la ensuite comme une demande normale.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Clôturez d’abord votre journée du JJ/MM/AAAA avant de faire une nouvelle demande. » | Le revendeur doit clôturer le jour précédent (ou clôture de secours). |
+| « Une demande de chargement existe déjà pour aujourd’hui. » | Validez celle qui existe. |
+| « La journée de ce revendeur est clôturée : plus rien n’est possible pour aujourd’hui. » | Attendez demain. |
+
+### Charger et faire le retour du soir sur le web (usine)
+
+**Qui :** usine. En temps normal, l'usine fait ces deux opérations dans **« BAMTI Usine »** (chapitre 2). Le site sert de secours.
+
+#### Charger
+
+1. Sur la ligne « À charger », cliquez sur **« Charger »** et confirmez « Charger N sachets (Q + B de bonus) pour {nom} ? ».
+2. Ou, en haut de la page, tapez ou scannez le numéro dans « Chargement : numéro du bon (lecteur ou saisie) » → **« Chercher »** → **« Valider le chargement »**.
+
+« Si vous ne pouvez pas tout donner, ne chargez pas : prévenez le gestionnaire ou l’admin, qui corrige le bon. » Message : « Chargement validé pour {nom} : N sachets (Q + B de bonus). Ses ventes sont ouvertes. »
+
+#### Retour du soir
+
+**Avant :** le revendeur a **clôturé sa journée** (sinon : « Le revendeur n’a pas encore clôturé sa journée : le retour n’est pas encore possible. »).
+
+1. Cliquez sur **« Retour »** sur la ligne « Clôturée » (ou sur le lien du bandeau « Retours en attente »).
+2. L'écran « Retour du soir — {nom} — journée du … » affiche « Chargé », « Vendu (application) », « Doit ramener », « Argent encaissé ».
+3. **Comptez** puis tapez **« Sachets ramenés »** et **« Bonus ramené »** (les champs sont vides exprès).
+4. Bonus : **« Correct »** ou **« Il manque »** + le nombre de sachets.
+5. Ajoutez un **« Commentaire (facultatif) »**.
+6. Lisez l'aperçu (manque, dette, anomalie), puis cliquez sur **« Enregistrer le retour »** et confirmez.
+
+!> Le retour est **définitif**. Une erreur se signale dans le commentaire ; le stock se corrige par un inventaire.
+
+> **Après :** « Retour enregistré : N sachets + B de bonus remis en stock. » (avec « Dette du revendeur : N sachet(s). » ou « Anomalie à vérifier : N sachet(s) de plus que prévu. »). La journée passe « Retour fait ». La dette apparaît dans « Dettes revendeurs », l'anomalie dans « À vérifier ».
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Bon de revendeur introuvable pour aujourd’hui. Vérifiez le numéro. » | Retapez le numéro. |
+| « La demande de {nom} n’a pas encore été validée. » | Demandez au gestionnaire de valider. |
+| « Le chargement de {nom} a déjà été fait. » | Ne rien remettre. |
+| « Le retour de cette journée a déjà été enregistré. » | Un collègue l'a déjà fait. |
+| « Indiquez « Bonus correct », ou le nombre de sachets qui manquent sur le bonus. » | Choisissez une des deux réponses. |
+
+### Clôture de secours
+
+**Qui :** admin, gestionnaire.
+
+**Où :** Revendeurs du jour → **« Clôture de secours »** (journée ouverte et chargée), ou lien du bandeau « Journées non clôturées ».
+
+**Quand :** **seulement** si le revendeur n'a **aucun téléphone** (volé, cassé). Normalement, il se reconnecte sur un autre téléphone et clôture lui-même.
+
+1. Lisez l'avertissement : seules les ventes déjà envoyées par son téléphone sont connues ; les autres seront perdues.
+2. Tapez **« Pourquoi une clôture de secours ? (obligatoire) »** (ex. « téléphone volé »).
+3. S'il y a de l'argent encaissé : choisissez **« Argent remis à »** (« — moi » par défaut : « Si c'est vous, l'argent est considéré comme reçu tout de suite. »), vérifiez le **« Montant remis (F) »** et ajoutez un commentaire s'il est inférieur.
+4. Cliquez sur **« Clôturer pour le revendeur »** et confirmez « Clôturer la journée à la place du revendeur ? Ses ventes non envoyées seront perdues. Cette action est enregistrée à votre nom. ».
+
+> **Après :** la journée est « Clôturée » avec le badge « Clôture de secours ». Si l'argent est remis à quelqu'un d'autre, la remise attend dans son « À recevoir ». L'**usine** peut faire le retour du soir ; l'**administrateur** vérifie la clôture dans « À vérifier ». Le revendeur peut refaire une demande le lendemain.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Clôture de secours faite pour {nom} (journée du JJ/MM/AAAA). … Le retour du soir peut maintenant être fait. » | C'est fait : prévenez l'usine. |
+| « Indiquez pourquoi vous clôturez à la place du revendeur (téléphone volé, cassé…). » | Tapez le motif. |
+| « Cette journée n’a pas de chargement fait : annulez plutôt la demande (rien n’est sorti). » | Annulez la demande au lieu de clôturer. |
+| « Un chargement a été validé mais pas encore fait au magasin : voyez le gestionnaire (il doit le faire charger ou l’annuler) avant de clôturer. » | Faites charger ou annulez la demande, puis clôturez. |
+| « Cette journée est déjà clôturée. » | Rien à faire. |
+| « Pour la journée …, expliquez l’écart de N F dans le commentaire. » | Écrivez la raison de l'écart. |
+
+### Liste des revendeurs (créer un revendeur)
+
+**Qui :** admin, gestionnaire.
+
+**Où :** menu → **Revendeurs** → **« Liste des revendeurs »**.
+
+1. Dans « Gestion des Revendeurs », tapez **« Nom »**, **« Prénom »**, **« Téléphone »**, **« Adresse »** et **« Gain / sachet (FCFA) »** (nom, prénom et gain obligatoires).
+2. Cliquez sur **« Ajouter »**.
+3. **Notez le login** affiché : « Revendeur créé. Compte: login="xxx", mot de passe par défaut: "1234". »
+4. Donnez le login et le mot de passe 1234 au revendeur pour son application. Il change son mot de passe à la première connexion.
+
+- **Modifier** : icône crayon → « Mode modification — {nom} » → **« Modifier »** (ou **« Annuler »**). Message : « Revendeur mis à jour avec succès. »
+- **Détail** : icône œil (nom, téléphone, adresse, gain, login, statut du compte).
+- **Supprimer** : icône corbeille → « Supprimer ce revendeur ? Son compte sera désactivé. ». Message : « Revendeur "Prénom Nom" supprimé. » Il ne peut plus se connecter à l'application.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Nom, prénom et gain par sachet sont obligatoires. » | Remplissez ces trois champs. |
+| « Ce numéro de téléphone est déjà utilisé. » | Vérifiez le numéro. |
+| « Erreur lors de la création/modification du revendeur. » | Réessayez. |
+
+> Mot de passe oublié par un revendeur : l'administrateur le remet à 1234 dans Utilisateurs (voir 1.19).
+
+### Recette du jour et recette par période
+
+**Qui :** admin, gestionnaire.
+
+**Où :** Revendeurs → **« Recette du jour »** ou **« Recette par période »**.
+
+1. Choisissez le **« Revendeur »** (et pour la période, **« Date début »** et **« Date fin »**).
+2. Cliquez sur **« Afficher »**.
+
+La page montre « Total Ventes », « Total Encaissé », « Reste à Encaisser », le gain du revendeur, et chaque vente (client, quantité, prix, montant, encaissé, reste, type de paiement). « Aucune vente enregistrée aujourd'hui pour ce revendeur. » si rien.
+
+### Suivi des revendeurs (et anciennes données)
+
+**Qui :** admin, gestionnaire (valider les anciennes données : admin).
+
+**Où :** Revendeurs → **« Suivi des revendeurs »**.
+
+1. Choisissez « Tous les revendeurs » ou un revendeur, et les dates (7 derniers jours par défaut).
+2. Cliquez sur **« Afficher »**.
+
+Une ligne par journée : « Date », « Revendeur », « Journée » (Ouverte / Clôturée / Retour fait, badge « Secours : {nom} »), « Chargé », « Vendu », « Encaissé », « Remise d'argent » (montant → destinataire et statut, ou « Rien à remettre »), « Retour » (« Ramené X + Y », dette, anomalie, ou « À faire »).
+
+> « Les ventes des revendeurs sont validées automatiquement à la clôture de leur journée (plus de validation à la main). »
+
+#### Anciennes données en attente
+
+Le cadre « Anciennes données — En attente de validation (envoyées avant la journée du revendeur) » liste les ventes envoyées par l'ancienne application. L'**administrateur** clique sur **« Valider »** sur chaque ligne et confirme « Valider les anciennes données de {nom} du JJ/MM/AAAA ? ».
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Anciennes données validées pour {nom} — JJ/MM/AAAA : N client(s), N vente(s), N versement(s). » | C'est fait. |
+| « … N versement(s) restent en attente : leur vente n’est pas encore validée. » | Validez d'abord la date de la vente concernée. |
+| « Cette date a une journée revendeur : ses ventes sont validées automatiquement à la clôture, pas à la main. » | Rien à faire à la main. |
+| « Aucune donnée à synchroniser pour cette date. » | Rien à valider. |
+
+### Dettes revendeurs
+
+**Qui :** admin, gestionnaire.
+
+**Où :** Revendeurs → **« Dettes revendeurs »**.
+
+1. Choisissez la période « Du » / « au » (90 jours par défaut) → **« Afficher »**.
+2. Le tableau montre par revendeur : « Jours avec dette », « Manque sachets », « Manque bonus », « Dette totale », « Dernière ».
+3. Cliquez sur **« Détail »** pour voir chaque journée (chargé, bonus, vendu, ramené, manque, dette, qui a fait le retour, commentaire).
+4. **« Imprimer »** imprime la liste ou le détail.
+
+> Le remboursement des dettes n'est pas encore géré : les dettes sont seulement enregistrées et affichées.
+
+### Envois refusés (ventes et versements des revendeurs)
+
+**Qui :** gestionnaire, admin.
+
+**Où :** Revendeurs → **« Envois refusés »**. La pastille compte les envois qui attendent votre décision.
+
+**Pourquoi :** une vente ou un versement saisi sur le téléphone d'un revendeur a été **refusé par le serveur** à l'envoi (journée déjà clôturée, plus assez de sachets à vendre parce que le même revendeur a vendu sur deux téléphones, versement plus grand que ce que le client doit…). **Tant que vous n'avez pas décidé, le revendeur ne peut pas clôturer sa journée.**
+
+Chaque ligne montre le revendeur, la vente ou le versement (client, quantité, prix, montant, commande éventuelle), le **motif du refus** et le nombre d'envois. En rouge : « Le revendeur a encaissé N F sur cette vente ».
+
+1. Appelez le revendeur pour comprendre (doublon ? deux téléphones ? vente du bonus ?).
+2. Choisissez :
+   - **« Forcer l'acceptation »** (seulement si les sachets sont vraiment partis : reste à vendre insuffisant, livraison de commande) : la vente compte dans la journée du revendeur ; une livraison de commande forcée devient une vente normale, sans toucher à la commande. L'administrateur la vérifiera dans « À vérifier ».
+   - **« Rejeter »** avec un **motif** : la vente (et ses versements) est abandonnée. Si le revendeur avait encaissé de l'argent, **récupérez-le et enregistrez la vente sur le web** (Ventes).
+
+> **Après :** au prochain envoi du téléphone, une vente forcée passe « Envoyée » ; une vente rejetée disparaît du téléphone, et le revendeur voit votre motif. Il peut alors clôturer. Les 50 dernières décisions restent visibles en bas de la page.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Envoi accepté (forcé)… » / « Envoi rejeté… » | C'est fait. |
+| « Ce refus ne peut pas être forcé : rejetez-le. » | Ce cas ne se force pas (journée clôturée, quantité invalide, versement trop grand) : rejetez. |
+| « La journée de ce revendeur est clôturée : rejetez cet envoi et enregistrez la vente sur le web (Ventes). » | Rejetez, puis saisissez la vente sur le web. |
+| « Indiquez pourquoi vous rejetez cet envoi. » | Tapez le motif. |
+
+### À vérifier (anomalies)
+
+**Qui :** admin seulement.
+
+**Où :** Revendeurs → **« À vérifier »** (ou Stocks → Sachets → « À vérifier » : c'est la même page). La pastille compte ce qui reste à vérifier.
+
+La page a trois parties :
+- **« Anomalies de retour »** : un revendeur a ramené plus que prévu (« Ce n'est pas un crédit. ») ;
+- **« Clôtures de secours »** : journées clôturées par un gestionnaire à la place du revendeur ;
+- **« Envois forcés par le gestionnaire »** : ventes de revendeurs refusées par le serveur puis acceptées à la main (page « Envois refusés ») ;
+- **« Opérations de l'application à vérifier »** : opérations de « BAMTI Usine » acceptées malgré un problème (même bon servi deux fois sans réseau, bon déjà soldé ou annulé, opération reçue plus de 24 h après). Badge « En retard » après 48 h ;
+- **« Commandes livrées après leur libération »** : un revendeur a livré une commande (sans réseau) alors qu'elle venait d'être libérée. La livraison est acceptée (ses sachets sont partis) : vérifiez avec lui et avec le client.
+
+1. Renseignez-vous (usine, gestionnaire, revendeur).
+2. Sur la ligne, tapez **« Ce que vous avez constaté »** (obligatoire).
+3. Cliquez sur **« Marquer vérifiée »**.
+
+!> « Marquer vérifiée » **ne corrige rien** dans le stock : les sachets sont déjà partis. Pour corriger le stock, faites faire un inventaire ou un retour sur le bon.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Anomalie marquée comme vérifiée. » / « Clôture de secours marquée comme vérifiée. » / « Anomalie de l’application marquée comme vérifiée. » | C'est fait. |
+| « Indiquez ce que vous avez constaté (commentaire obligatoire). » | Tapez votre constat. |
+| « Cette anomalie a déjà été vérifiée. » | Rien à faire. |
+
+Le tableau « Historique des vérifications (20 dernières de chaque sorte) » garde la trace des vérifications.
+
+## 1.11 Stocks → Sachets (stock d'eau)
+
+Le stock d'eau se lit avec trois chiffres :
+
+|~ 25 | 75 |
+| Chiffre | Signification |
+|---|---|
+| **Stock physique** | Les sachets réellement dans le magasin : production + retours − retraits − pertes ± inventaires |
+| **Stock engagé** | Les sachets déjà vendus mais pas encore retirés (reste des bons ouverts) |
+| **Stock disponible** | Physique − engagé : ce qu'on peut encore vendre |
+
+Un bon d'enlèvement peut être « Ouvert », « Partiellement retiré », « Entièrement retiré » (soldé), « Annulé » (vente annulée) ou « Clôturé » (commande terminée, journée du revendeur terminée).
+
+> L'**usine** saisit la production, les pertes et l'inventaire, surtout dans « BAMTI Usine ». Sur le site, le **gestionnaire** peut le faire **en secours**. L'**administrateur** consulte seulement (« Consultation : … ») ; il peut annuler une perte.
+
+### Production
+
+**Qui :** voir = admin, gestionnaire, usine ; saisir = usine (gestionnaire en secours).
+
+**Où :** menu → **Sachets** → **« Production »**.
+
+La page montre :
+1. trois cartes : « Stock physique » (« sachets dans le magasin »), « Stock engagé » (« déjà vendus, pas encore retirés », lien « Voir les bons non soldés → ») et « Stock disponible » (« ce qu’on peut encore vendre ») ;
+2. le tableau « D’où vient le stock physique » (entrées, retraits, retours, pertes, ajustements d'inventaire…) ;
+3. le tableau « Sachets vendus pas encore retirés (stock engagé) » par origine (Ventes, Commandes, Réservations, Tickets, Cartes famille, Cartes prépayées, Revendeurs) ;
+4. « Stock des sachets produits » et l'« Historique des productions (entrées) ».
+
+!> Si la page affiche « Attention : on a vendu N sachets de plus que ce qu’il y a dans le magasin. Il faut produire avant que ces clients viennent retirer, ou vérifier le stock par un inventaire. », prévenez tout de suite l'usine et le patron.
+
+#### Enregistrer une production
+
+1. **« Quantité produite »** (au moins 1).
+2. **« Date de production »**.
+3. **« Observation »** (facultatif).
+4. Cliquez sur **« Enregistrer »**.
+
+> **Après :** la ligne apparaît dans l'historique ; le stock physique et le disponible augmentent. Une production ne se modifie pas et ne se supprime pas : une erreur se corrige par un **inventaire**.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Production enregistrée avec succès. » | C'est fait (le message disparaît après 3 secondes). |
+| « La quantité et la date de production sont obligatoires. » | Remplissez les deux champs. |
+| « La quantité doit être un nombre positif. » | Corrigez la quantité. |
+| « Erreur lors de l'enregistrement de la production. » | Réessayez ; sinon prévenez l'administrateur. |
+
+### Statistiques des sachets
+
+**Qui :** admin, gestionnaire, usine. **Où :** Sachets → **« Statistiques »**.
+
+1. Choisissez **« Une date précise »** ou **« Du »** + **« Au »**.
+2. Cliquez sur **« Filtrer »**.
+
+La page montre « Sachets produits (entrées) », « Sachets sortis (ventes + annulations) » et « Stock actuel (global) ». Sans filtre : « Aucun filtre appliqué : les totaux ci-dessous portent sur toute la période. Le stock actuel, lui, est toujours global. »
+
+> « Sachets sortis » compte seulement les sorties d'**avant** la mise en service des bons d'enlèvement : ce chiffre n'augmente plus. Pour les sorties actuelles, regardez la page Production (tableau « D’où vient le stock physique ») et la page Pertes.
+
+### Retrait de sachets (secours de l'usine)
+
+**Qui :** **usine seulement**. Cet écran sert quand la tablette « BAMTI Usine » est en panne ou sans réseau.
+
+**Où :** Sachets → **« Retrait de sachets »**.
+
+**Avant :** le client présente un bon imprimé (reçu de vente, bon de carte, bon de ticket, bon de réservation).
+
+1. Le curseur est dans **« Numéro du bon »**. Scannez le QR avec le lecteur ou tapez les 10 chiffres imprimés sous le QR.
+2. Appuyez sur Entrée ou cliquez sur **« Chercher le bon »**.
+3. La carte du bon s'affiche : « Bon n° … », son statut, « Origine », « Client / bénéficiaire », « Sachets dus », « Déjà retirés », « Reste à retirer ».
+4. **« Sachets remis maintenant »** : le reste est proposé ; baissez-le si le client prend moins (« Au plus N. Baissez si le client n'emporte qu'une partie. »).
+5. Cliquez sur **« Remettre les sachets »** et remettez les sachets.
+
+> **Après :** « N sachet(s) remis. Reste à retirer sur ce bon : N. » Le stock baisse. Un ticket passe « LIVRE » tout seul quand tout est retiré.
+
+#### Enregistrer un retour de sachets
+
+Si des sachets ont été retirés par erreur (client absent, erreur de quantité), ouvrez « Retour de sachets (le client ou le chauffeur ramène des sachets) », tapez **« Sachets ramenés »** et un **« Motif (facultatif) »**, puis cliquez sur **« Enregistrer le retour »**. Message : « Retour de N sachet(s) enregistré : ils sont revenus en stock. Reste à retirer sur ce bon : N. » C'est ce retour qui permet ensuite à l'administrateur d'annuler une vente.
+
+L'écran montre aussi l'« Historique du bon » et « Mes retraits du jour ».
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Bon introuvable. Vérifiez le code. » | Retapez le numéro. |
+| « Ce bon a déjà été entièrement retiré le JJ/MM/AAAA à HH:MM par {nom}. » | **Ne remettez rien** : le bon a déjà été servi. Prévenez le gestionnaire. |
+| « Ce bon est annulé : aucun sachet ne peut être remis. » | Ne remettez rien : la vente a été annulée. |
+| « Ce bon est clôturé (…) : aucun sachet ne peut être remis. » | Ne remettez rien. |
+| « Il ne reste que N sachet(s) à retirer sur ce bon. » | Baissez la quantité. |
+| « Ce bon de revendeur se charge depuis la page « Revendeurs du jour » (chargement en totalité). » | Utilisez « Revendeurs du jour », ou le bouton « Valider le chargement (N) » affiché. |
+| « Les sachets d’un revendeur se ramènent par le retour du soir (page « Revendeurs du jour »). » | Faites le retour du soir. |
+| « Seulement N sachet(s) ont été retirés sur ce bon : impossible d'en ramener M. » | Baissez la quantité ramenée. |
+| « Opération déjà enregistrée (formulaire envoyé deux fois) : rien n’a été compté en plus. » | Double clic : rien à faire. |
+| « Erreur lors de l’enregistrement. Rien n’a été modifié. » | Réessayez. |
+
+### Bons non soldés
+
+**Qui :** admin, gestionnaire, usine.
+
+**Où :** Sachets → **« Bons non soldés »** (ou lien « Voir les bons non soldés » sur la page Production).
+
+Cette page liste les clients **qui ont payé et doivent encore venir chercher des sachets**. Ces bons restent valables. En haut : « Sachets payés pas encore retirés : N sachets ». **Orange** à partir de 7 jours, **rouge** à partir de 30 jours (client à appeler).
+
+1. Filtrez si besoin : **« Recherche »** (« Nom, téléphone ou numéro de bon »), **« Origine »**, **« Ancienneté »** (« 7 jours et plus », « 30 jours et plus »), puis **« Filtrer »** (**« Tout afficher »** pour revenir).
+2. Choisissez l'onglet **« Par bon »** ou **« Par client »**.
+3. Cliquez sur **« Imprimer la liste »** pour l'imprimer.
+
+> **Après :** appelez les clients en rouge pour qu'ils viennent retirer. Cette page n'annule rien : pour annuler un bon, l'administrateur annule la vente.
+
+Messages : « Aucun bon en attente : tous les sachets payés ont été retirés. » ; « Aucun bon ne correspond à ces filtres. ».
+
+### Pertes et casse
+
+**Qui :** voir = admin, gestionnaire, usine ; saisir = usine (gestionnaire en secours) ; annuler = admin.
+
+**Où :** Sachets → **« Pertes et casse »**.
+
+1. **« Sachets perdus »** (au moins 1).
+2. **« Motif »** : « Sachets percés / éclatés », « Mauvaise soudure », « Eau trouble / non conforme », « Casse au chargement ou au transport » ou « Autre ».
+3. **« Précision »** : obligatoire pour « Autre ». La date enregistrée est celle du jour : pour une perte plus ancienne, écrivez-le ici.
+4. Cliquez sur **« Enregistrer »**.
+
+> **Après :** « Perte de N sachet(s) enregistrée : le stock physique a baissé d’autant. » La perte apparaît dans l'historique.
+
+L'historique (« Du » / « au » → **« Afficher »**) montre le « Total perdu sur la période », un tableau par motif et chaque perte (« Enregistrée » ou « Annulée »).
+
+#### Annuler une perte (admin)
+
+Sur la ligne, tapez **« Pourquoi ? »** puis cliquez sur **« Annuler »**. Confirmez « Annuler cette perte de N sachet(s) ? Les sachets reviennent dans le stock physique. ». La perte reste visible, barrée, « Annulée ».
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Choisissez le motif de la perte. » | Choisissez un motif. |
+| « Pour le motif « Autre », précisez ce qui s’est passé. » | Remplissez « Précision ». |
+| « Impossible : le stock physique n’est que de N sachet(s). Vérifiez la quantité, ou faites un inventaire. » | Vérifiez la quantité. |
+| « Perte n° X annulée : N sachet(s) remis dans le stock physique. » | Annulation faite. |
+| « Indiquez pourquoi la perte est annulée (ex. erreur de saisie). » | Tapez la raison. |
+| « Cette perte a déjà été annulée. » | Rien à faire. |
+
+### Inventaire du stock d'eau
+
+**Qui :** voir = admin, gestionnaire, usine ; saisir = usine (gestionnaire en secours).
+
+**Où :** Sachets → **« Inventaire »**.
+
+**Quand :** au moins une fois par semaine. Le bandeau rappelle « Le dernier inventaire date de plus de 7 jours. » si c'est le cas. Comptez **quand rien ne bouge** (pas de retrait, pas de production), par exemple le soir, magasin fermé.
+
+1. Comptez tous les sachets.
+2. Tapez le total dans **« Sachets comptés »** et une **« Observation (facultatif) »** (ex. « magasin + camion, compté par Ali et Moussa »).
+3. Cliquez sur **« Comparer »**. Le chiffre du logiciel n'est montré qu'après.
+4. L'écran « Confirmer l'inventaire » affiche « Vous avez compté », « Le logiciel calcule », « Écart » et une explication (« Il manque N sachet(s)… », « Il y a N sachet(s) de plus… », « Aucun écart… »).
+5. Si l'écart est grand, cliquez sur **« Recompter »**. Sinon, cliquez sur **« Valider l'inventaire »**.
+
+> **Après :** « Inventaire enregistré (…) : le stock physique est maintenant de N sachets. » Un inventaire ne s'annule pas : une erreur se corrige par un nouvel inventaire.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Le stock calculé a changé pendant la confirmation (A → B : un retrait ou une production a eu lieu). Rien n’a été enregistré : vérifiez l’écart ci-dessous, ou recomptez. » | Quelqu'un a fait un retrait ou une production : recomptez. |
+| « Le nombre de sachets comptés doit être un nombre entier positif ou nul. » | Tapez un nombre. |
+| « Cet inventaire est déjà enregistré (bouton cliqué deux fois) : rien n’a été compté en plus. » | Rien à faire. |
+
+L'historique (90 derniers jours) montre chaque inventaire et le « Total des écarts sur la période ».
+
+### Tournées de livraison
+
+**Qui :** admin, gestionnaire, usine.
+
+**Où :** Sachets → **« Tournées »** (la pastille compte les tournées en retard).
+
+**Avant :** la caisse a imprimé la feuille de tournée (voir 1.4 et 1.5). Le départ et le retour se font normalement dans « BAMTI Usine ».
+
+1. Choisissez « Du », « Au », « Type » (Tous, Commandes, Réservations) et « Statut », puis **« Filtrer »**.
+2. Le tableau montre chaque tournée : « Chauffeur », « Véhicule », « Clients », « Prévu », « Chargé », « Livré », « Revenu », « Statut ». Le badge rouge **« En retard »** signale une tournée partie un jour précédent et pas rentrée.
+3. Cliquez sur le **N° de feuille** pour voir le détail.
+
+Le détail montre qui a créé la feuille, le départ, le retour, et chaque ligne avec son état (commande : « À valider », « Validée », « Reste N à livrer »… ; réservation : « Livrée », « Non livrée »…). Boutons **« Toutes les tournées »** et **« Réimprimer la feuille »**. Si des commandes attendent : « N commande(s) livrée(s) à valider (vente et paiement) : page des commandes. » → la caisse doit les valider (voir 1.4).
+
+!> Une tournée « En retard » doit être rentrée au plus vite : ses sachets sont dehors sans contrôle et ses bons sont bloqués. Appelez le livreur et l'usine.
+
+#### Départ et retour en secours (usine, gestionnaire)
+
+À utiliser **seulement** si la tablette de l'usine ne fonctionne pas (« Secours : à utiliser seulement si la tablette de l'usine ne fonctionne pas. Mêmes règles que l'application. »).
+
+- **Départ** (tournée « Pas encore partie ») : vérifiez la colonne **« À charger »** (baissez si le stock manque), cliquez sur **« Enregistrer le départ (secours) »** et confirmez. Message : « Départ enregistré (web) : N sachets chargés. »
+- **Retour** (tournée « Partie ») : tapez pour chaque ligne ce qui est **« Revenu »** (0 si tout est livré) ou cliquez sur **« Tout a été livré (0 partout) »**, ajoutez un commentaire, cliquez sur **« Enregistrer le retour (secours) »** et confirmez (« Il ne pourra plus être modifié. »). Message : « Retour enregistré (web) : N sachets livrés, M remis en stock. »
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Rien à charger : toutes les lignes sont à 0. » | Mettez au moins une ligne au-dessus de 0. |
+| « Bon … : indiquez ce qui revient (0 si tout est livré). » | Remplissez chaque ligne « Revenu ». |
+| « Bon … : N ramené(s) pour M chargé(s). » | Il revient plus que chargé : recomptez. |
+| « Cette tournée est déjà partie. » / « Cette tournée est déjà rentrée. » | Déjà fait (souvent par la tablette). |
+| « Cette tournée n’est pas encore partie. » | Faites d'abord le départ. |
+| « Cette tournée a été annulée. » | Rien à faire. |
+
+## 1.12 Matières
+
+Le **magasinier** gère les matières premières : « SACHET PURE WATER » (rouleaux) et « EMBALLAGE », en kilos. Le stock compte **seulement les mouvements validés**.
+
+### Enregistrer un mouvement de matière
+
+**Qui :** admin, gestionnaire, magasinier.
+
+**Où :** menu → **Matières** → **« Gestion »**.
+
+En haut de la page : « Quantite Stock du SACHET PURE WATER : N KG » et « Quantite Stock d' EMBALLAGE : N KG ». En rouge avec ⚠ et « (seuil critique : S KG) » si le stock est trop bas : il faut acheter.
+
+1. **« Type Matière »** : « SACHET PURE WATER » ou « EMBALLAGE ».
+2. **« Type Mouvement »** : « Achat », « Utilisation » ou « Rebus ».
+3. **« Prix Unitaire »** : pour un achat seulement.
+4. **« Quantité en KG »** : toujours un nombre positif (le site le compte en moins pour une utilisation ou un rebus).
+5. **« Date »** et **« Observation »**.
+6. Cliquez sur **« Enregistrer »**.
+
+> **Après :** « Mouvement de matière ajouté avec succès. » Le mouvement est **non validé** : il ne compte pas encore dans le stock. Un responsable doit le valider (voir ci-dessous).
+
+Dans la « Liste des Mouvements », le menu ▾ propose **« Modifier »** (« Mode modification activé pour : … »), **« Supprimer »** (« Voulez vous supprimer ? ») et **« Valider »**. Un mouvement validé affiche « ✔ Validé » et ne se modifie plus.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Mouvement de matière mis à jour avec succès. » | Modification faite. |
+| « Mouvement validé avec succès. Modification et suppression désactivées. » | Validation faite. |
+| « Mouvement supprimé avec succès. » | Suppression faite. |
+| « Veuillez remplir les champs obligatoires. » | Remplissez les champs. |
+| « Le prix et la quantité doivent être positifs pour un achat. » | Corrigez le prix ou la quantité. |
+| « Ce mouvement est validé, modification impossible. » / « Mouvement validé, suppression impossible. » | Un mouvement validé est définitif. |
+
+### Valider les mouvements (Non validées)
+
+**Qui :** admin, gestionnaire (le magasinier voit aussi la page).
+
+**Où :** Matières → **« Non validées »** (pastille).
+
+1. Contrôlez chaque mouvement (quantité, date, prix).
+2. Menu ▾ → **« Valider »**, ou « Modifier » / « Supprimer » s'il est faux.
+
+!> Le site permet à **toute personne qui a accès à la page** de valider, y compris le magasinier. Règle de l'entreprise : c'est le **gestionnaire ou l'administrateur** qui valide, chaque jour, les saisies du magasinier.
+
+### Filtrage des matières
+
+**Où :** Matières → **« Filtrage »**.
+
+1. **« Type de matière »**, **« Type de mouvement »**, **« Date début »**, **« Date fin »**.
+2. Cliquez sur **« Filtrer »** (**« Retour »** pour revenir).
+3. La page montre les totaux (achat, utilisation, rebus pour chaque matière) et le tableau des mouvements **validés**. Bouton **« Imprimer les mouvements »**.
+
+« Aucun mouvement trouvé pour ce filtre. » si rien.
+
+## 1.13 Matériel
+
+**Qui :** admin, gestionnaire, magasinier. **Où :** menu → **Matériel**.
+
+> Les entrées, sorties et rebuts ne se modifient pas et ne se suppriment pas. Une erreur se corrige par un mouvement inverse (par exemple une entrée pour corriger une sortie en trop).
+
+### Gestion : la liste du matériel
+
+**Où :** Matériel → **« Gestion »**.
+
+1. Tapez le **« Libellé »** (unique) et le **« Stock critique (optionnel) »** (seuil d'alerte).
+2. Cliquez sur **« Ajouter »**.
+3. Pour corriger : menu ▾ → **« Modifier »** (« Mode modification activé pour : … »), puis enregistrez ; **« Annuler »** pour abandonner.
+
+La liste montre le « Stock actuel » (entrées − sorties − rebuts) et le « Stock critique ».
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Matériel ajouté avec succès. » / « Matériel modifié avec succès. » | C'est fait. |
+| « Le libellé est obligatoire. » | Tapez le libellé. |
+| « Ce libellé existe déjà. » | Ce matériel existe : utilisez-le. |
+| « Le stock critique doit être un nombre positif. » | Corrigez le seuil. |
+
+### Entrée de matériel
+
+**Où :** Matériel → **« Entrée »**.
+
+1. **« Date d'entrée »**.
+2. Pour chaque article : choisissez le **« Matériel »** et tapez la **« Quantité »**. **« Ajouter une ligne »** pour un autre article ; la corbeille retire une ligne.
+3. Cliquez sur **« Enregistrer l'entrée »**.
+
+Message : « Entrée enregistrée (N ligne(s)). » Erreurs : « La date d'entrée est obligatoire. » ; « Veuillez renseigner au moins une ligne matériel / quantité valide. »
+
+### Sortie de matériel
+
+**Où :** Matériel → **« Sortie »**.
+
+1. **« Date de sortie »** et **« Remis à »** (nom de la personne qui reçoit).
+2. Les lignes « Matériel » + « Quantité » (**« Ajouter une ligne »**).
+3. Cliquez sur **« Enregistrer la sortie »**.
+
+> Si une seule ligne dépasse le stock, **rien n'est enregistré** : corrigez la ligne et recommencez.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Sortie enregistrée (N ligne(s)). » | C'est fait. |
+| « La date et le bénéficiaire sont obligatoires. » | Remplissez la date et « Remis à ». |
+| « Stock insuffisant pour "{libellé}" (stock disponible : N). » | Baissez la quantité, ou enregistrez d'abord l'entrée. |
+
+### Rebut de matériel
+
+**Où :** Matériel → **« Rebut »**.
+
+1. **« Date du rebut »** et **« Motif »** (ex. « cassé, usé, perdu... »).
+2. Les lignes « Matériel » + « Quantité ».
+3. Cliquez sur **« Enregistrer le rebut »**.
+
+Message : « Rebut enregistré (N ligne(s)). » Erreurs : « La date et le motif sont obligatoires. » ; « Stock insuffisant pour "{libellé}" (stock disponible : N). »
+
+### Statistiques du matériel
+
+**Où :** Matériel → **« Statistiques »**. Choisissez « Une date précise » ou « Du » / « Au », puis **« Filtrer »**. Le tableau montre pour chaque matériel les entrées, sorties, rebuts et le stock actuel.
+
+## 1.14 Dépenses
+
+**Avant :** les **types de dépense** et les **engins** existent dans Paramètres (voir 1.18).
+
+### Saisir une dépense
+
+**Qui :** admin, gestionnaire.
+
+**Où :** menu → **Dépenses** → **« Gestion »**.
+
+1. **« Type de dépense »** (« -- Sélectionner -- »).
+2. **« Engin (optionnel) »** : pour le carburant ou une réparation (« -- Aucun -- » sinon).
+3. **« Date »**, **« Montant (F) »**, **« Observation »**.
+4. Cliquez sur **« Ajouter »**.
+
+> **Après :** la dépense est **« En attente »**. Elle ne compte dans le filtrage et le tableau de bord qu'après la **validation par l'administrateur**.
+
+Dans la « Liste des Dépenses », « Actions » propose **« Modifier »** et **« Supprimer »** (vos propres dépenses non validées ; l'administrateur : toutes) et **« Valider »** (administrateur). Supprimer demande « Supprimer la dépense de "…" ? » → **« Oui, supprimer »**.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Dépense ajoutée avec succès. » | C'est fait. |
+| « Dépense mise à jour avec succès. » / « Dépense supprimée avec succès. » | C'est fait. |
+| « Veuillez remplir les champs obligatoires. » | Remplissez type, date et montant. |
+| « Vous ne pouvez modifier que les dépenses que vous avez saisies. » / « … supprimer … » | Demandez à l'auteur ou à l'administrateur. |
+| « Dépense validée, modification impossible. » / « Dépense validée, suppression impossible. » | Une dépense validée est définitive. |
+
+### Valider les dépenses
+
+**Qui :** admin.
+
+**Où :** Dépenses → **« Non validées »** (pastille).
+
+1. Contrôlez chaque dépense (justificatif, montant).
+2. **« Actions »** → **« Valider »**.
+
+Message : « Dépense validée, modification/suppression bloquée. » Le gestionnaire voit la même liste avec « En attente de validation ».
+
+### Filtrage des dépenses
+
+**Qui :** admin, gestionnaire. **Où :** Dépenses → **« Filtrage »**.
+
+1. **« Type de dépense »** (« Tous les types »), **« Engin »** (« Tous les engins »), **« Date début »**, **« Date fin »**.
+2. Cliquez sur **« Filtrer »**, puis **« Imprimer »** si besoin.
+
+Seules les dépenses **validées** apparaissent.
+
+!> Si le filtrage par dates ne donne rien ou affiche « Erreur lors du filtrage des depenses. », le filtre par date ne fonctionne pas correctement pour l'instant : filtrez par type ou par engin et prévenez l'informaticien.
+
+## 1.15 Personnel
+
+**Qui :** admin, gestionnaire.
+
+**Où :** menu → **« Personnel »**.
+
+> Le personnel n'est **pas** un compte du site. Les comptes se créent dans Utilisateurs (voir 1.19). Les postes (« Profil » de l'employé) se créent dans Utilisateurs → Profils.
+
+### Ajouter ou modifier un employé
+
+1. Dans « Gestion du personnel », tapez **« Nom »** et **« Prénom »** (obligatoires), **« Téléphone »** (unique).
+2. **« Date prise de service »** (jamais dans le futur).
+3. **« Profil »** : le poste (« -- Choisir un profil -- »).
+4. Cliquez sur **« Ajouter »** (**« Annuler »** pour vider).
+
+Pour modifier : menu ▾ de la ligne → **« Modifier »**, puis enregistrez.
+
+La « Liste du personnel » montre « Durée de service », « État » (« Actif » / « Inactif », icône « En congé ») et les « Actions ».
+
+### Fin de service et reprise
+
+1. Menu ▾ → **« Fin service »** (employé actif) ou **« Reprise service »** (employé inactif).
+2. Dans la fenêtre, tapez la **« Date fin de service »** (ou **« Date de reprise de service »**) et le **« Motif »**.
+3. Cliquez sur **« Enregistrer »**.
+
+> Un employé en fin de service (inactif) ne peut plus avoir de congé, de planification, d'avance ni de salaire. **« Détails »** montre l'« Historique de service ».
+
+### Liste complète et impression
+
+Bouton **« Liste complète »** : une fenêtre montre Total, Actifs, Inactifs, En congé, avec une recherche « Rechercher nom ou téléphone... » et des cases à cocher. **« Imprimer »** imprime « Entreprise BAMTI — Liste du personnel ».
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Personnel ajouté avec succès. » / « Personnel modifié avec succès. » | C'est fait. |
+| « Fin de service enregistrée pour "{nom}". » / « Reprise de service enregistrée pour "{nom}". » | C'est fait. |
+| « Nom et prénom sont obligatoires. » | Remplissez-les. |
+| « Téléphone déjà utilisé. » | Vérifiez le numéro. |
+| « La date de prise de service ne peut pas être postérieure à aujourd'hui. » | Corrigez la date. |
+| « La date et le motif sont obligatoires. » | Remplissez les deux champs. |
+| « Impossible de mettre fin au service : "{nom}" est actuellement en congé. » | Attendez la fin du congé. |
+
+## 1.16 Congés
+
+**Qui :** admin, gestionnaire.
+
+> Pour avoir droit à un congé, l'employé doit être **actif** et avoir **au moins 12 mois de service** depuis sa dernière prise de service, à la date de départ.
+
+### Enregistrer un congé
+
+**Où :** menu → **Congés** → **« Gestion des congés »**.
+
+1. **« Personnel »** (employés actifs).
+2. **« Date de départ »** et **« Nombre de jours »** : la date de retour se calcule.
+3. **« Motif »**.
+4. Cliquez sur **« Ajouter »**.
+
+Pour annuler un congé pas encore commencé : **« Annuler »** sur la ligne → **« Oui, annuler »** (« Retour » pour abandonner).
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Congé enregistré pour "{nom}". » / « Congé annulé. » | C'est fait. |
+| « Personnel, date de départ et nombre de jours sont obligatoires. » | Remplissez ces champs. |
+| « Le nombre de jours doit être supérieur à 0. » | Corrigez. |
+| « "{nom}" n'a pas encore un an de service (N mois) : non éligible au congé. » | Pas de congé possible pour l'instant. |
+| « "{nom}" n'est pas éligible au congé : il a été mis en fin de service (inactif). » | Faites d'abord une reprise de service si besoin. |
+| « Impossible d'annuler : la date de départ est déjà atteinte. » | Le congé a commencé. |
+
+### Planifier un congé
+
+**Où :** Congés → **« Planifier un congé »**.
+
+1. Cherchez l'employé (« Rechercher un agent... »).
+2. Sur sa ligne, choisissez la date de départ et les **« Jours »**.
+3. Cliquez sur **« Planifier »**.
+
+Messages : « Congé planifié pour "{nom}". » ; « "{nom}" a déjà une planification sur cette période. » ; « Agent introuvable ou inactif. »
+
+### Valider les planifications
+
+**Où :** Congés → **« Planifications »**.
+
+- **« Valider »** : possible à partir de **7 jours avant le départ** (avant, la ligne affiche « Dans N jours »). Le congé est créé avec les mêmes règles. Message : « Congé validé et créé pour "{nom}". »
+- **« Supprimer »** → **« Oui, supprimer »**. Message : « Planification supprimée. »
+
+« La validation n'est possible qu'à partir d'une semaine avant la date de départ. » : attendez.
+
+## 1.17 Paie
+
+**Qui :** admin seulement.
+
+!> **L'ordre à respecter chaque mois :** 1) salaires de base à jour ; 2) avances, retenues, jours non payés et gratifications du mois ; 3) « EFFECTUER SALAIRE » ; 4) « RECHERCHE SALAIRE » pour contrôler et imprimer. Après la génération, plus aucune avance n'est possible pour ce mois.
+
+### Salaires de base
+
+**Où :** menu → **Paie** → **« Salaires de base »**.
+
+1. Sur la ligne de l'employé, cliquez sur **« Définir »** (pas encore de salaire) ou **« Modifier »**.
+2. Dans la fenêtre « Définir le salaire du personnel », tapez le **« Salaire (FCFA) »** (ex. « 150 000 »).
+3. Cliquez sur **« Enregistrer »**.
+
+> Tout employé actif **doit** avoir un salaire de base, sinon la paie du mois est refusée.
+
+Messages : « Salaire du personnel {nom} mis à jour avec succès. » ; « Veuillez remplir tous les champs. » ; « Le salaire doit être un montant entier en FCFA. »
+
+### Avances et retenues
+
+**Où :** Paie → **« Avances & retenues »**.
+
+1. **« Personnel »**, **« Jour »**, **« Mois »**, **« Année »**.
+2. **« Type »** : « Crédit » (avance), « Gratification » (prime), « Retenue (sanction) » ou « Jours non payés ».
+3. **« Montant »** et **« Observation »** (tout est obligatoire).
+4. Cliquez sur **« Ajouter »**.
+
+> La gratification s'ajoute au salaire ; le crédit, la retenue et les jours non payés se retirent. Une avance ne se modifie pas et ne se supprime pas : vérifiez avant d'ajouter.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Avance enregistrée avec succès . » | C'est fait. |
+| « Tous les champs sont obligatoires. » | Remplissez tout. |
+| « Le montant doit être différent de zéro. » | Corrigez. |
+| « Impossible de créer une avance pour un personnel inactif. » | L'employé est en fin de service. |
+| « Le salaire de MM/AAAA a déjà été effectué : impossible d’ajouter un crédit ou une gratification pour ce mois. » | Ce mois est clos (pour tous les types) : mettez l'avance sur le mois suivant. |
+
+### Générer et consulter les salaires
+
+**Où :** Paie → **« Salaires »**.
+
+1. Choisissez le **« Mois »** et l'**« Année »**.
+2. Pour générer la paie : cliquez sur **« EFFECTUER SALAIRE »** et confirmez « Etes vous sûre de vouloir preparer le salaire pour le mois et annee choisi. ».
+3. Pour voir ou imprimer : cliquez sur **« RECHERCHE SALAIRE »**. Le tableau montre « Salaires », « Total crédits », « Total gratifications », « Montant à payer » et les « Totaux généraux ».
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Salaire de {mois} {année} généré pour N personnel(s). » | C'est fait. |
+| « Le salaire de {mois} {année} a déjà été effectué. » | Une seule génération par mois : utilisez « RECHERCHE SALAIRE ». |
+| « Ces personnels n'ont pas de salaire défini : {noms}. … » | Définissez leur salaire dans « Salaires de base ». |
+| « Le salaire de {période} n'a pas été généré. Corrigez les avances de ce mois pour ces personnels, puis relancez : » + « salaire négatif » ou « montant à payer négatif » | Les retenues dépassent le salaire : revoyez les avances de ces employés. |
+| « Veuillez sélectionner un mois et une année. » | Choisissez le mois et l'année. |
+| « Aucun salaire trouvé pour ce mois. » | La paie de ce mois n'a pas encore été générée. |
+
+## 1.18 Paramètres
+
+### Clients (et leurs cartes bleues)
+
+**Qui :** admin, gestionnaire.
+
+**Où :** menu → **Paramètres** → **« Clients »**.
+
+#### Ajouter ou modifier un client
+
+1. Dans « Gestion des clients », tapez **« Nom »** (obligatoire), **« Prénom »**, **« Téléphone »**, **« Adresse »**.
+2. Cliquez sur **« Ajouter »**.
+3. Pour corriger : « Actions » → **« Modifier »**, changez, puis cliquez sur **« Modifier »** (**« Annuler »** pour abandonner).
+
+> Un client n'est jamais supprimé depuis l'écran.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Client ajouté avec succès. » / « Client mis à jour avec succès. » | C'est fait. |
+| « Le nom du client est obligatoire. » | Tapez le nom. |
+| « Erreur lors de la création ou modification du client. » | Réessayez. |
+
+#### Générer et imprimer la carte d'un client
+
+**Avant :** la fiche du client existe. Préparez des cartes PVC vierges dans l'imprimante.
+
+1. Sur la ligne du client, « Actions » → **« Générer et imprimer la carte »** (ou **« Imprimer la carte »** s'il en a déjà une).
+2. La page d'impression s'ouvre dans un nouvel onglet : « N carte(s) client — 2N pages » (recto avec code-barres et nom, verso). Les cartes créées à l'instant portent l'étiquette « nouvelle ».
+3. Cliquez sur **« Imprimer / Enregistrer en PDF »**.
+4. Donnez la carte au client. Son numéro apparaît dans la colonne « Carte ».
+
+**Imprimer plusieurs cartes** : cochez les clients (« N clients sélectionnés »), puis cliquez sur **« Imprimer les cartes sélectionnées »**. Si rien n'est coché : « Cochez au moins une personne dans la liste. »
+
+> **Après :** la caisse peut charger la carte (voir 1.8).
+
+#### Remplacer une carte perdue ou abîmée
+
+1. « Actions » → **« Remplacer la carte (perdue / abîmée) »**.
+2. La fenêtre « Remplacer la carte » explique : « La carte n° … de … sera désactivée : elle ne fonctionnera plus. Une nouvelle carte, avec un nouveau numéro, la remplace et reprend son solde. »
+3. Tapez le **« Motif »** (« Carte perdue, abîmée, volée… »).
+4. Cliquez sur **« Désactiver et créer la nouvelle carte »**.
+5. **Imprimez la nouvelle carte** (« Imprimer la carte ») et donnez-la au client.
+
+> **Après :** l'ancienne carte est refusée à la caisse ; le solde passe sur la nouvelle. Les bons déjà imprimés avec l'ancienne carte restent valables à l'usine.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Carte n° … désactivée. Nouvelle carte n° … pour {nom} : imprimez-la. » | Imprimez la nouvelle carte. |
+| « Indiquez pourquoi la carte est remplacée (perdue, abîmée…). » | Tapez le motif. |
+| « Cette personne n’a pas encore de carte : utilisez « Générer / imprimer la carte ». » | Générez d'abord une carte. |
+| « Ce client est introuvable ou désactivé. » | Vérifiez le client. |
+| « Erreur lors de la préparation des cartes. » / « Erreur lors du remplacement de la carte. » | Réessayez. |
+
+Le menu « Actions » propose aussi **« Relevé de la carte »** (voir 1.8).
+
+### Membres de la famille (cartes orange)
+
+**Qui :** admin seulement.
+
+**Où :** menu → **Paramètres** → **« Membres de la famille »**.
+
+« Chaque membre reçoit sa propre carte famille (orange). Ajoutez le membre, puis imprimez sa carte. »
+
+#### Ajouter un membre et imprimer sa carte
+
+1. Tapez **« Nom »**, **« Prénom »**, **« Téléphone »**.
+2. Cliquez sur **« Ajouter »**. Message : « Membre ajouté. Vous pouvez imprimer sa carte. »
+3. « Actions » → **« Générer et imprimer la carte »** → **« Imprimer / Enregistrer en PDF »**.
+4. **Réglez ses plafonds** (ci-dessous) : sans plafond, la carte est refusée à la caisse.
+
+La liste montre pour chaque membre : « Carte », « Plafonds (jour / semaine / mois) » (avec « Modifiés le … par … »), « Pris / reste » (« Non réglé », ou « J : N pris, reste R »…, badge « Bloqué » ou « Peut prendre N »), « État » (« Actif » / « Désactivé »).
+
+Pour modifier le nom : « Actions » → **« Modifier »**. Message : « Membre modifié. Réimprimez sa carte si le nom a changé. »
+
+#### Régler les plafonds
+
+1. « Actions » → **« Plafonds (jour / semaine / mois) »**.
+2. La fenêtre « Plafonds de {nom} » rappelle : « Nombre de sachets au plus. Vide = pas de plafond sur cette période. Sans aucun plafond, la carte est refusée à la caisse. Effet immédiat (ce qui a déjà été pris reste compté). »
+3. Tapez **« Par jour »**, **« Par semaine »**, **« Par mois »** (nombres entiers, ou vide). Le jour doit être plus petit ou égal à la semaine, et la semaine au mois.
+4. Cliquez sur **« Enregistrer »**.
+
+> **Après :** « Plafonds de {nom} enregistrés (effet immédiat). » La caisse peut doter le membre. Si vous baissez un plafond sous ce qui a déjà été pris, le membre est bloqué jusqu'à la période suivante.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Plafonds de {nom} retirés : sa carte est refusée à la caisse tant qu'ils ne sont pas réglés. » | Vous avez tout vidé : réglez au moins un plafond. |
+| « Le plafond du jour doit être un nombre entier de sachets (au moins 1), ou vide. » (idem semaine, mois) | Corrigez le nombre. |
+| « Le plafond de la semaine (N) ne peut pas être plus petit que le plafond du jour (M). » (idem mois) | Remettez les plafonds dans l'ordre jour ≤ semaine ≤ mois. |
+
+#### Accorder une exception
+
+1. « Actions » → **« Accorder une exception »**.
+2. La fenêtre « Exception pour {nom} » rappelle : « Sachets en plus, comptés aujourd'hui, cette semaine et ce mois (ils s'ajoutent aux plafonds). Le motif est obligatoire. »
+3. Tapez **« Sachets en plus »** et le **« Motif »**, puis cliquez sur **« Accorder »**.
+
+Message : « Exception de N sachet(s) accordée à {nom} (aujourd'hui, cette semaine, ce mois). » Les « Dernières exceptions » (10) peuvent être annulées : **« Motif »** → **« Annuler »** (« Exception annulée. »). La même action existe sur la fiche de la carte (voir 1.8).
+
+#### Remplacer une carte, désactiver un membre
+
+- **« Remplacer la carte (perdue / abîmée) »** : comme pour un client, puis imprimez la nouvelle carte.
+- **« Désactiver le membre »** : confirmez « Désactiver ce membre ? Sa carte ne fonctionnera plus. ». Message : « {nom} désactivé ; sa carte n° … ne fonctionne plus. »
+- **« Réactiver le membre »** : confirmez « Réactiver ce membre ? ». Message : « {nom} réactivé : imprimez-lui une nouvelle carte. »
+
+### Statistiques famille
+
+**Qui :** admin seulement.
+
+**Où :** Paramètres → **« Statistiques famille »**.
+
+1. Choisissez la période : « Aujourd’hui », « Cette semaine », « Ce mois » (par défaut), « Le mois dernier » ou « Période libre » (« Du » / « Au »).
+2. Cliquez sur **« Afficher »** (**« Imprimer »** pour imprimer).
+
+Le tableau montre par membre : « Bons », « Donnés » (sachets des bons imprimés à la caisse : c'est ce que comptent les plafonds), « Remis par l'usine », « Reste à remettre », « Exceptions », « Plafond du mois », « Valeur estimée » (350 F le sachet), et le total de la famille. Les bons annulés ne comptent pas.
+
+Cliquez sur un membre pour voir ses bons (« Date », « Bon », « Quantité », « Remis », « État », « Par ») et ses exceptions (« Valable » ou « Annulée par … »). **« Toute la famille »** revient au tableau.
+
+### Engins
+
+**Qui :** admin, gestionnaire. **Où :** Paramètres → **« Engins »**.
+
+Les engins (camions, motos, tricycles…) servent à classer les dépenses de carburant ou de réparation.
+
+1. Tapez le **« Libellé »**.
+2. Cliquez sur **« Ajouter »** (pour corriger : « Actions » → **« Modifier »**).
+
+Messages : « Engin ajouté avec succès. » ; « Engin modifié avec succès. » ; « Le libellé est obligatoire. » ; « Ce libellé existe déjà. »
+
+### Types de dépense
+
+**Qui :** admin, gestionnaire. **Où :** Paramètres → **« Types de dépense »**.
+
+Un type de dépense doit exister **avant** de saisir une dépense de ce type (voir 1.14).
+
+1. Tapez le **« Libellé »** (ex. « Carburant », « Électricité »).
+2. Cliquez sur **« Ajouter »** (ou **« Modifier »**).
+
+Messages : « Type de dépense ajouté avec succès. » ; « Type de dépense modifié avec succès. » ; « Le libellé est obligatoire. » ; « Ce libellé existe déjà. »
+
+## 1.19 Utilisateurs, profils et logs
+
+### Utilisateurs (les comptes du site)
+
+**Qui :** admin seulement.
+
+**Où :** menu → **Utilisateurs** → **« Utilisateurs »**.
+
+#### Créer un compte
+
+1. Dans « Gestion des utilisateurs », tapez **« Nom »**, **« Téléphone »**, **« Login »** (l'identifiant, unique).
+2. Choisissez le **« Profil »** : « Admin », « Gestionnaire », « Caissier », « Magasinier (matières, matériel) », « Usine (sachets d'eau : production, sorties, revendeurs) » ou « Visualisation ».
+3. Cliquez sur **« Ajouter »**.
+4. Donnez le login à la personne : son mot de passe de départ est **1234**. Elle le change à la première connexion.
+
+> **Une personne = un compte.** Ne créez jamais un compte partagé : chaque opération porte le nom de la personne connectée. Les comptes **revendeur** se créent dans Revendeurs → « Liste des revendeurs » (voir 1.10), pas ici.
+
+#### Modifier, désactiver, réinitialiser le mot de passe
+
+Menu ▾ de la ligne :
+- **« Modifier »** : « Mode modification activé pour l'utilisateur : {nom} » (bouton « Retour » pour abandonner). Après un changement de profil, la personne doit se déconnecter puis se reconnecter.
+- **« Désactiver »** / **« Activer »** : un compte désactivé ne peut plus se connecter (site, application revendeur, « BAMTI Usine »). Désactivez le compte de toute personne qui quitte l'entreprise.
+- **« Réinitialiser mot de passe »** : remet le mot de passe à 1234 (mot de passe oublié, magasinier, revendeur).
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Utilisateur ajouté avec le mot de passe par défaut : "1234". » | Donnez le login et 1234 à la personne. |
+| « Utilisateur mis à jour avec succès. » | C'est fait. |
+| « Utilisateur "{nom}" désactivé avec succès. » / « … activé avec succès. » | C'est fait. |
+| « Mot de passe réinitialisé à "1234" pour {nom}. » | Prévenez la personne. |
+| « Tous les champs obligatoires doivent être remplis. » | Remplissez tout. |
+| « Login déjà utilisé. » | Choisissez un autre login. |
+
+### Profils (les postes du personnel)
+
+**Qui :** admin. **Où :** Utilisateurs → **« Profils »**.
+
+Ce sont les **postes** proposés dans la fiche Personnel (ex. « Chauffeur », « Agent de production »). Ils ne changent **pas** les droits sur le site.
+
+1. Tapez le **« Libellé »**, puis cliquez sur **« Ajouter »** (menu ▾ → « Modifier » pour corriger).
+
+Messages : « Profil ajouté avec succès. » ; « Profil modifié avec succès. » ; « Le libellé est obligatoire. »
+
+### Logs de connexion
+
+**Qui :** admin, gestionnaire. **Où :** Utilisateurs → **« Logs de connexion »**.
+
+- **« Utilisateurs connectés »** : qui travaille en ce moment (activité depuis moins de 15 minutes), avec la source (web ou mobile), l'heure de connexion, la dernière activité et l'adresse IP.
+- **« Logs de connexion »** : choisissez la **« Date »** et un utilisateur (badges « Inactif », « En ligne »), puis cliquez sur **« Voir l'historique »** : chaque « Connexion » et « Déconnexion » avec l'heure.
+
+## 1.20 Système
+
+### Sauvegardes
+
+**Qui :** admin, gestionnaire.
+
+**Où :** menu → **Système** → **« Sauvegardes »**.
+
+1. Dans « Créer une nouvelle sauvegarde », cliquez sur **« Lancer la sauvegarde »**. Message : « Sauvegarde créée avec succès : sauv_….sql ».
+2. Dans « Sauvegardes disponibles », cliquez sur **« Télécharger »** sur la ligne de la sauvegarde.
+3. **Copiez le fichier hors du serveur** (clé USB, cloud).
+
+✓> Faites une sauvegarde au moins une fois par semaine, et toujours avant une mise à jour du site. La liste est triée par nom (le jour en premier) : regardez bien la date dans le nom du fichier.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Erreur lors de la sauvegarde : … » | Notez le message et prévenez l'informaticien. |
+| « Aucune sauvegarde trouvée. » | Lancez une sauvegarde. |
+
+### Rapports d'activité
+
+**Qui :** admin seulement.
+
+**Où :** Système → **« Rapports d'activité »**.
+
+Le rapport résume les ventes, les encaissements, le reste à encaisser, les créances, les dépenses validées, le stock de sachets et les mouvements de matières et de matériel.
+
+1. **« Type de rapport »** : « Journalier », « Hebdomadaire » ou « Mensuel ».
+2. **« Date de référence »** (hier par défaut) : « Le rapport couvre le jour, la semaine ou le mois de cette date. »
+3. Cliquez sur **« Aperçu PDF »** pour le voir, ou sur **« Envoyer par email »**.
+
+En haut, « Envoi automatique : activé / désactivé » indique si le rapport part tout seul chaque matin, et à qui. L'« Historique des envois automatiques » montre chaque envoi et son statut.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Rapport {type} {période} envoyé à {adresses}. » | C'est fait. |
+| « Erreur lors de l'envoi du rapport : … » | L'envoi par email n'est pas réglé : prévenez l'informaticien. Utilisez « Aperçu PDF » en attendant. |
+| « Erreur lors de la génération du rapport : … » | Prévenez l'informaticien. |
+
+## 1.21 En résumé : qui fait quoi
+
+#### La journée type
+
+|~ 16 | 28 | 28 | 28 |
+| Qui | Le matin | Dans la journée | Le soir |
+|---|---|---|---|
+| **Caisse** | Se connecte avec **son** compte | Ventes et reçus (copie client avec QR) ; réservations ; cartes (charger, retirer, doter) ; « Remettre le bon » des tickets ; feuilles de tournée (Commandes du jour, Réservations du jour) | « Valider » les commandes livrées ; **clôture** sa caisse et remet l'argent ; se déconnecte |
+| **Gestionnaire** | **Valide** les demandes des revendeurs (+ bonus) | Crée commandes et tickets ; corrige un chargement si l'usine manque de stock ; saisit les dépenses ; renfort caisse et cartes | **Reçoit** les remises (« À recevoir ») ; « Effectuer vente » des tickets ; clôture sa propre caisse ; remet l'argent à l'admin |
+| **Admin** | Lit les pastilles (« À vérifier », « Non validées ») | Ouvre les tickets ; règle les plafonds et exceptions famille ; annule les ventes et chargements erronés ; valide les dépenses | Reçoit l'argent ; contrôle « Suivi » de la caisse, « Dettes revendeurs », « Bons non soldés » ; vérifie les anomalies |
+| **Usine** | Charge les revendeurs et les tournées (« BAMTI Usine ») | Scanne les bons des clients ; production ; pertes | Retours du soir des revendeurs ; retours des tournées ; inventaire chaque semaine |
+| **Revendeur** | Fait sa demande dans son application | Vend (après le chargement) | Clôture sa journée et remet l'argent ; ramène les sachets |
+
+#### Qui doit agir après qui
+
+|~ 34 | 33 | 33 |
+| Quand… | … alors | … ensuite |
+|---|---|---|
+| La caisse fait une vente | L'usine scanne le reçu et remet les sachets | Rien (bons jamais retirés : « Bons non soldés ») |
+| L'admin veut annuler une vente déjà retirée | L'usine enregistre d'abord le retour des sachets | L'admin annule, la caisse rend l'argent |
+| Le revendeur fait sa demande | Le gestionnaire ou l'admin valide (+ bonus) | L'usine charge, le revendeur vend |
+| Le revendeur clôture | Le destinataire clique « Reçu » ; l'usine fait le retour du soir | L'admin vérifie dettes et anomalies |
+| Le patron ouvre un ticket | La caissière vérifie et « Remettre le bon » ; l'usine scanne | Le soir, admin ou gestionnaire : « Effectuer vente » |
+| La caisse imprime une feuille de tournée | L'usine scanne au départ et au retour | Commandes : « Valider » ; réservations : livrées toutes seules |
+| L'admin crée un membre de la famille | L'admin imprime sa carte et règle ses plafonds | La caisse dote ; l'usine scanne le bon |
+| Le gestionnaire crée un client et sa carte | La caisse charge la carte (encaisse) | La caisse imprime les bons de retrait ; l'usine scanne |
+| Le caissier clôture sa caisse | Le gestionnaire ou l'admin clique « Reçu » | Le gestionnaire remet à l'admin |
+| Le gestionnaire saisit une dépense | L'admin la valide | Elle compte dans le filtrage et le tableau de bord |
+| Le magasinier saisit un mouvement de matière | Le gestionnaire ou l'admin le valide | Il compte dans le stock des matières |
+
+✓> Deux fiches d'une page, à imprimer et à afficher, résument les gestes de la caisse : **« fiche-caisse.html »** (ventes, feuilles de tournée, tickets, clôture de caisse) et **« fiche-cartes.html »** (lecture des cartes, dotation famille, chargement et retrait sur carte client). Elles se trouvent dans le dossier server du projet ; ouvrez-les dans le navigateur et imprimez-les.

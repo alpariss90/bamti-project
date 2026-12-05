@@ -2,7 +2,9 @@ import { reactive, toRaw } from 'vue';
 import { mobileDataService } from '@/services/mobileDataService';
 import { localDataStorage } from '@/services/localDataStorage';
 import { genererUuid } from '@/services/uuid';
+import { alertesStore } from '@/stores/alertesStore';
 import type {
+  RefusEnvoi,
   LocalClient,
   LocalPaiement,
   LocalVente,
@@ -180,11 +182,69 @@ async function rechargerDepuisServeur(token: string): Promise<{ clients: number;
   };
 }
 
+// Résultat d'un envoi. refusees : éléments refusés qui attendent la décision du gestionnaire (correction G1) ;
+// rejetes : textes des éléments rejetés par le gestionnaire (retirés du téléphone, une alerte est ajoutée).
+export interface ResultatEnvoi {
+  synced: number;
+  errors: string[];
+  refusees?: number;
+  rejetes?: string[];
+}
+
+const fmtF = (n: number) => `${new Intl.NumberFormat('fr-FR').format(n)} F`;
+const dateFR = (d: string) => String(d || '').slice(0, 10).split('-').reverse().join('/');
+
+// Correction G1 : applique l'état des éléments refusés renvoyé par le serveur.
+//   en_attente → l'élément reste dans la file, marqué « Refusée » avec le motif ;
+//   rejetee → l'élément (et les versements d'une vente rejetée) sort du téléphone, avec une alerte.
+function appliquerRefus(refuses: RefusEnvoi[]): { refusees: number; rejetes: string[] } {
+  const rejetes: string[] = [];
+  for (const r of refuses) {
+    if (r.statut === 'en_attente') {
+      const element = r.type === 'vente' ? state.ventes.find((v) => v.uuid === r.uuid) : state.paiements.find((p) => p.uuid === r.uuid);
+      if (element) { element.statut = 'refusee'; element.motif_refus = r.motif; }
+    } else if (r.statut === 'rejetee') {
+      const motif = r.motif_decision ? ` : ${r.motif_decision}` : '';
+      if (r.type === 'vente') {
+        const vente = state.ventes.find((v) => v.uuid === r.uuid);
+        const encaisse = vente ? state.paiements.filter((p) => p.id_vente === vente.id).reduce((t, p) => t + Number(p.montant), 0) : 0;
+        const texte = vente
+          ? `Vente du ${dateFR(vente.date_vente)} (${vente.quantite} sachets) rejetée par le gestionnaire${motif}.`
+            + (encaisse > 0 ? ` ${fmtF(encaisse)} ne comptent plus dans votre argent : remettez-les au gestionnaire, qui enregistrera la vente.` : '')
+          : `Une vente a été rejetée par le gestionnaire${motif}.`;
+        if (vente) {
+          const idsPaiements = new Set(state.paiements.filter((p) => p.id_vente === vente.id).map((p) => p.uuid));
+          state.paiements = state.paiements.filter((p) => p.id_vente !== vente.id);
+          state.pendingPaiements = state.pendingPaiements.filter((p) => p.vente_uuid !== r.uuid && !idsPaiements.has(p.uuid));
+          state.ventes = state.ventes.filter((v) => v.uuid !== r.uuid);
+        }
+        state.pendingVentes = state.pendingVentes.filter((p) => p.uuid !== r.uuid);
+        alertesStore.ajouter(r.uuid, texte);
+        rejetes.push(texte);
+      } else {
+        const paiement = state.paiements.find((p) => p.uuid === r.uuid);
+        const texte = paiement
+          ? `Versement de ${fmtF(Number(paiement.montant))} du ${dateFR(paiement.date)} rejeté par le gestionnaire${motif}. Ce montant ne compte plus dans votre argent : remettez-le au gestionnaire.`
+          : `Un versement a été rejeté par le gestionnaire${motif}.`;
+        state.paiements = state.paiements.filter((p) => p.uuid !== r.uuid);
+        state.pendingPaiements = state.pendingPaiements.filter((p) => p.uuid !== r.uuid);
+        // Versement d'une vente rejetée dans le même envoi : déjà retiré avec elle, l'alerte de la vente suffit
+        if (paiement) {
+          alertesStore.ajouter(r.uuid, texte);
+          rejetes.push(texte);
+        }
+      }
+    }
+  }
+  const refusees = state.ventes.filter((v) => v.statut === 'refusee').length + state.paiements.filter((p) => p.statut === 'refusee').length;
+  return { refusees, rejetes };
+}
+
 // Envoi de la file d'attente (appelé par dataStore.syncPendingData, un envoi à la fois)
 async function envoyerFile(
   token: string,
   options: { exclureClientsSansVente?: boolean }
-): Promise<{ synced: number; errors: string[] }> {
+): Promise<ResultatEnvoi> {
   if (!state.pendingClients.length && !state.pendingVentes.length && !state.pendingPaiements.length) {
     return { synced: 0, errors: [] };
   }
@@ -226,6 +286,7 @@ async function envoyerFile(
       type_paiement: vente.type_paiement,
       date_vente: vente.date_vente,
       observation: vente.observation,
+      ...(vente.id_commande ? { id_commande: vente.id_commande } : {}),
     })),
     paiements: state.pendingPaiements
       .filter((paiement) => paiement.vente_uuid)
@@ -251,11 +312,20 @@ async function envoyerFile(
   state.pendingVentes = state.pendingVentes.filter((p) => !p.uuid || !uuidsAcceptes.has(p.uuid));
   state.pendingPaiements = state.pendingPaiements.filter((p) => !p.uuid || !uuidsAcceptes.has(p.uuid));
   for (const vente of state.ventes) {
-    if (vente.uuid && uuidsAcceptes.has(vente.uuid) && vente.statut === 'telephone') vente.statut = 'envoyee';
+    if (vente.uuid && uuidsAcceptes.has(vente.uuid) && (vente.statut === 'telephone' || vente.statut === 'refusee')) {
+      vente.statut = 'envoyee';
+      vente.motif_refus = null;
+    }
   }
   for (const paiement of state.paiements) {
-    if (paiement.uuid && uuidsAcceptes.has(paiement.uuid) && paiement.statut === 'telephone') paiement.statut = 'envoyee';
+    if (paiement.uuid && uuidsAcceptes.has(paiement.uuid) && (paiement.statut === 'telephone' || paiement.statut === 'refusee')) {
+      paiement.statut = 'envoyee';
+      paiement.motif_refus = null;
+    }
   }
+  // Correction G1 : refusés en attente (marqués) et rejetés par le gestionnaire (retirés, avec une alerte)
+  const avecRefus = Array.isArray(response.resultats.refuses);
+  const { refusees, rejetes } = appliquerRefus(response.resultats.refuses || []);
   await persistBusinessData();
   await persistPendingData();
 
@@ -266,14 +336,18 @@ async function envoyerFile(
     // Les données locales restent correctes ; la prochaine mise à jour s'en chargera.
   }
 
+  // Avec un serveur récent, ventes et versements refusés sont suivis à part (refusees, rejetes) : seules les autres
+  // erreurs restent (ex. client sans nom)
+  const erreursServeur = (response.resultats.erreurs || [])
+    .filter((e) => !avecRefus || !(e.startsWith('Vente du ') || e.startsWith('Versement de ')));
   const errors = [
-    ...(response.resultats.erreurs || []),
+    ...erreursServeur,
     ...paiementsSansVente.map(
       (paiement) => `Versement de ${paiement.montant} F du ${paiement.date} : vente introuvable, a ressaisir.`
     ),
   ];
 
-  return { synced: uuidsAcceptes.size, errors };
+  return { synced: uuidsAcceptes.size, errors, refusees, rejetes };
 }
 
 // Un seul envoi à la fois (bouton « Synchroniser » et envoi automatique) : le suivant attend la fin du précédent
@@ -337,7 +411,12 @@ export const dataStore = {
     date_vente: string;
     montant_verse?: number;
     observation?: string;
-  }): Promise<void> {
+    id_commande?: number | null; // livraison d'une commande (montant versé 0 accepté : « Pas payé »)
+  }): Promise<LocalVente> {
+    // Le serveur refuse une quantité à virgule : on l'arrête dès la saisie (correction B3)
+    if (!Number.isInteger(Number(payload.quantite)) || Number(payload.quantite) <= 0) {
+      throw new Error('La quantité doit être un nombre entier de sachets (pas de virgule).');
+    }
     const now = new Date().toISOString();
     const venteId = nextLocalId();
     const total = Number(payload.quantite) * Number(payload.prix_unitaire);
@@ -367,6 +446,7 @@ export const dataStore = {
       date_vente: payload.date_vente,
       id_client: payload.client.id,
       user: payload.userId,
+      id_commande: payload.id_commande ?? null,
       createdAt: now,
       updatedAt: now,
     };
@@ -386,6 +466,7 @@ export const dataStore = {
         type_paiement: vente.type_paiement,
         date_vente: vente.date_vente,
         observation: vente.observation,
+        id_commande: vente.id_commande ?? null,
       },
     ];
 
@@ -421,6 +502,7 @@ export const dataStore = {
 
     await persistBusinessData();
     await persistPendingData();
+    return vente;
   },
 
   async addPaiementOffline(payload: {
@@ -487,10 +569,15 @@ export const dataStore = {
   syncPendingData(
     token: string,
     options: { exclureClientsSansVente?: boolean } = {}
-  ): Promise<{ synced: number; errors: string[] }> {
+  ): Promise<ResultatEnvoi> {
     const envoi = fileEnvoi.then(() => envoyerFile(token, options));
     fileEnvoi = envoi.catch(() => undefined);
     return envoi;
+  },
+
+  // Ventes et versements refusés par le serveur qui attendent la décision du gestionnaire (correction G1)
+  getRefuseesCount(): number {
+    return state.ventes.filter((v) => v.statut === 'refusee').length + state.paiements.filter((p) => p.statut === 'refusee').length;
   },
 
   getPendingCount(): number {

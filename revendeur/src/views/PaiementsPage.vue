@@ -87,6 +87,7 @@
                   <span v-if="paiement.statut" :class="['statut-envoi', 'statut-' + paiement.statut]">
                     {{ libelleStatut(paiement.statut) }}
                   </span>
+                  <p v-if="paiement.statut === 'refusee'" class="motif-refus">{{ paiement.motif_refus }} — appelez le gestionnaire.</p>
                 </div>
                 <ion-icon :icon="checkmarkCircleOutline" class="check-icon" />
               </div>
@@ -492,4 +493,9 @@ function formatDate(dateValue: string): string {
   background: rgba(45, 175, 109, 0.15);
   color: #2daf6d;
 }
+.statut-refusee {
+  background: rgba(235, 68, 90, 0.15);
+  color: #c5000f;
+}
+.motif-refus { font-size: 12px; color: #c5000f; margin: 2px 0 0; }
 </style>

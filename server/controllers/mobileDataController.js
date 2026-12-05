@@ -5,6 +5,8 @@
 const db = require('../models');
 const { Client, Vente, Paiement, Revendeur, ClientTmp, VenteTmp, PaiementTmp, ClientClientTmp, JourneeRevendeur, sequelize } = db;
 const journeeRevendeur = require('../services/journeeRevendeur');
+const commandesRevendeur = require('../services/commandesRevendeur');
+const envoisRefuses = require('../services/envoisRefuses');
 const { Op } = require('sequelize');
 const { aujourdhui } = require('../services/rapport/periode'); // date du jour à Niamey ('AAAA-MM-JJ')
 
@@ -98,6 +100,7 @@ async function donneesRevendeur(id_user) {
     date_vente: v.date_vente,
     id_client: idClientPourTelephone(v.id_client),
     user: v.user,
+    id_commande: v.id_commande || null, // livraison d'une commande (F2)
     statut: v.is_sync ? 'validee' : 'envoyee',
     createdAt: v.createdAt,
     updatedAt: v.updatedAt,
@@ -429,6 +432,8 @@ exports.sync = async (req, res) => {
     deja_recus: 0,
     acceptes: { clients: [], ventes: [], paiements: [] },
     erreurs: [],
+    // Correction G1 : état de chaque vente / versement refusé (en_attente, rejetee) — voir services/envoisRefuses.js
+    refuses: [],
   };
 
   const t = await sequelize.transaction();
@@ -502,18 +507,35 @@ exports.sync = async (req, res) => {
           if (existante.user !== id_user) throw new Error('identifiant déjà utilisé par un autre revendeur');
           resultats.deja_recus++;
           resultats.acceptes.ventes.push(v.uuid);
+          await envoisRefuses.noterAcceptation(v.uuid, t);
           continue;
         }
 
-        const quantite = Number(v.quantite);
-        const prix = Number(v.prix_unitaire);
+        // Rejetée par le gestionnaire (page « Envois refusés ») : le téléphone la retire de sa file
+        const venteRejetee = await envoisRefuses.rejete(v.uuid, t);
+        if (venteRejetee) {
+          resultats.refuses.push(envoisRefuses.fiche(venteRejetee));
+          resultats.erreurs.push(`Vente du ${v.date_vente || '?'} (${v.quantite || '?'} sachets) : rejetée par le gestionnaire${venteRejetee.motif_decision ? ` (${venteRejetee.motif_decision})` : ''}`);
+          continue;
+        }
+
+        // Livraison d'une commande prise en charge (commandes livrées par les revendeurs, F2) : client, quantité et
+        // prix IMPOSÉS par la commande (services/commandesRevendeur.js)
+        const livraison = v.id_commande
+          ? await commandesRevendeur.preparerLivraison({ id_commande: v.id_commande, id_revendeur: id_user }, t)
+          : null;
+
+        const quantite = livraison ? livraison.quantite : Number(v.quantite);
+        const prix = livraison ? livraison.prix : Number(v.prix_unitaire);
         if (!Number.isInteger(quantite) || quantite <= 0) throw new Error('quantité invalide');
         if (!(prix > 0)) throw new Error('prix invalide');
         if (!v.date_vente) throw new Error('date manquante');
 
         // Client : par son uuid (client saisi sur un téléphone) sinon par son id (client officiel)
         let clientTmp = null;
-        if (v.client_uuid) {
+        if (livraison) {
+          clientTmp = await ensureClientTmpFromServer(Number(livraison.id_client));
+        } else if (v.client_uuid) {
           clientTmp = await ClientTmp.findOne({ where: { uuid: v.client_uuid }, transaction: t });
         } else if (v.id_client) {
           clientTmp = await ensureClientTmpFromServer(Number(v.id_client));
@@ -522,11 +544,14 @@ exports.sync = async (req, res) => {
 
         // Journée du revendeur : pas de vente sans chargement fait, ni sur une journée clôturée,
         // ni au-delà du reste à vendre (services/journeeRevendeur.js)
-        await journeeRevendeur.verifierVente({ id_revendeur: id_user, date: v.date_vente, quantite }, t);
+        await journeeRevendeur.verifierVente({
+          id_revendeur: id_user, date: v.date_vente, quantite,
+          saufCommande: livraison && !livraison.anomalie ? livraison.commande.id : undefined,
+        }, t);
 
-        await VenteTmp.create({
+        const venteTmp = await VenteTmp.create({
           uuid:          v.uuid,
-          type_vente:    v.type_vente === 'livrer' ? 'livrer' : 'usine',
+          type_vente:    livraison || v.type_vente === 'livrer' ? 'livrer' : 'usine',
           quantite,
           prix_unitaire: prix,
           montant:       arrondi(quantite * prix),
@@ -534,12 +559,20 @@ exports.sync = async (req, res) => {
           type_paiement: v.type_paiement === 'echellonner' ? 'echellonner' : 'total',
           date_vente:    v.date_vente,
           user:          id_user,
-          observation:   v.observation || null
+          observation:   v.observation || (livraison ? `Livraison de la commande n° ${livraison.commande.id}` : null),
+          id_commande:   livraison ? livraison.commande.id : null
         }, { transaction: t });
+        if (livraison) {
+          const revendeur = await db.User.findByPk(id_user, { transaction: t });
+          await commandesRevendeur.terminerLivraison(livraison, { venteTmp, revendeur }, t);
+        }
         resultats.ventes++;
         resultats.acceptes.ventes.push(v.uuid);
+        await envoisRefuses.noterAcceptation(v.uuid, t);
       } catch (e) {
         resultats.erreurs.push(`Vente du ${v.date_vente || '?'} (${v.quantite || '?'} sachets) : ${e.message}`);
+        const refus = await envoisRefuses.noterRefus({ uuid: v.uuid, id_revendeur: id_user, type: 'vente', contenu: v, motif: e.message }, t);
+        resultats.refuses.push(envoisRefuses.fiche(refus));
       }
     }
 
@@ -550,6 +583,21 @@ exports.sync = async (req, res) => {
         if (existant) {
           resultats.deja_recus++;
           resultats.acceptes.paiements.push(p.uuid);
+          await envoisRefuses.noterAcceptation(p.uuid, t);
+          continue;
+        }
+
+        // Rejeté par le gestionnaire, ou versement d'une vente rejetée : le téléphone le retire de sa file
+        let versementRejete = await envoisRefuses.rejete(p.uuid, t);
+        if (!versementRejete) {
+          const venteRejetee = await envoisRefuses.rejete(p.vente_uuid, t);
+          if (venteRejetee) {
+            versementRejete = await envoisRefuses.rejeterVersementDeVenteRejetee({ uuid: p.uuid, id_revendeur: id_user, contenu: p, vente_uuid: p.vente_uuid }, venteRejetee, t);
+          }
+        }
+        if (versementRejete) {
+          resultats.refuses.push(envoisRefuses.fiche(versementRejete));
+          resultats.erreurs.push(`Versement de ${p.montant || '?'} F du ${p.date || '?'} : rejeté par le gestionnaire${versementRejete.motif_decision ? ` (${versementRejete.motif_decision})` : ''}`);
           continue;
         }
 
@@ -577,8 +625,11 @@ exports.sync = async (req, res) => {
         }, { transaction: t });
         resultats.paiements++;
         resultats.acceptes.paiements.push(p.uuid);
+        await envoisRefuses.noterAcceptation(p.uuid, t);
       } catch (e) {
         resultats.erreurs.push(`Versement de ${p.montant || '?'} F du ${p.date || '?'} : ${e.message}`);
+        const refus = await envoisRefuses.noterRefus({ uuid: p.uuid, id_revendeur: id_user, type: 'versement', contenu: p, motif: e.message, vente_uuid: p.vente_uuid || null }, t);
+        resultats.refuses.push(envoisRefuses.fiche(refus));
       }
     }
 

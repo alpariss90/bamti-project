@@ -1152,6 +1152,15 @@ ALTER TABLE `journees_revendeur`
 --    prendre N » ou « Bloqué », doter → bon ; client : charger → reçu (paiement total, jamais la carte d'« Anonyme »),
 --    retirer → bon (ancien solde → reste), relevé ; carte perdue → l'admin la remplace ; fiche à afficher à côté du
 --    lecteur : server/fiche-cartes.html ; ADMIN : plafonds, exceptions, Statistiques famille, annuler un chargement),
+--    ENVOIS REFUSÉS (correction G1, décembre 2026) : GESTIONNAIRE / ADMIN (Revendeurs → « Envois refusés » : forcer
+--    l'acceptation seulement si les sachets sont vraiment partis, sinon rejeter avec un motif et saisir la vente sur
+--    le web ; l'admin vérifie les envois forcés dans « À vérifier »), REVENDEURS (vente « Refusée » en rouge = appeler
+--    le gestionnaire ; clôture impossible tant qu'il n'a pas décidé ; message en cas de rejet, argent à lui remettre).
+--    TOUS les téléphones des revendeurs doivent avoir la NOUVELLE application (sinon un rejet reste en erreur).
+--    COMMANDES LIVRÉES PAR LES REVENDEURS (décembre 2026) : REVENDEURS (menu « Commandes à livrer » : prendre en charge
+--    avec Internet, livrer avec SES sachets, « Payé tout / une partie / Pas payé », renoncer), GESTIONNAIRE / ADMIN
+--    (badge « Prise en charge par … », case grisée dans « Commandes du jour », « Libérer » + motif, paiement affiché,
+--    « À vérifier » : commandes livrées après leur libération),
 --    LIVREURS (la feuille de tournée : colonne « Livré » et signature du client à remplir,
 --    feuille rendue au retour ; la consigne est imprimée sur la feuille), USINE (scanner la feuille : chargement le
 --    matin, retour le soir — taper ce qui REVIENT, « Tout a été livré »), PATRON / GESTIONNAIRE (Stocks → Sachets →
@@ -1183,6 +1192,10 @@ ALTER TABLE `journees_revendeur`
 --      n. « Étape 4, fonctionnalité 1 : le compte des cartes »          (carte_mouvements ; membres_famille.plafond_semaine)
 --      o. « Étape 4, fonctionnalité 3 : plafonds de la famille »        (membres_famille.plafonds_modifies_le, _par)
 --      p. « Étape 4, fonctionnalité 7 : chargement de la carte client » (ventes.type_vente et ventes_annuler.type_vente + carte)
+--      q. « Commandes livrées par les revendeurs, fonctionnalité 1 : prise en charge » (commandes.id_revendeur_prise…, commande_prises)
+--      r. « Commandes livrées par les revendeurs, fonctionnalité 2 : livraison » (ventes_tmp.id_commande, commandes.id_vente_tmp, commande_prises.anomalie…)
+--      s. « Envois refusés (correction G1), fonctionnalité 1 » (table envois_refuses)
+--      t. « Envois refusés (correction G1), fonctionnalité 2 » (envois_refuses.verifie_par…)
 --    Puis relancer « node scripts/verifierBase.js » : il doit répondre « Tout est en place ».
 --    Créer ensuite, sur le web (Utilisateurs), les comptes du profil « usine » (une personne = un compte : chaque
 --    opération porte le nom de son auteur).
@@ -1271,6 +1284,10 @@ ALTER TABLE `journees_revendeur`
 --      - TICKET : le patron l'ouvre → la caissière « Remettre le bon » (vérification) → l'usine scanne → « LIVRE » →
 --        le soir, « Effectuer vente » (vente du retiré) ;
 --      - le soir : aucune tournée « en retard » (pastille de Stocks → Sachets → Tournées à 0).
+--    Commandes livrées par les revendeurs : un revendeur chargé prend une commande (« Commandes à livrer ») → sur le web
+--    elle est grisée dans « Commandes du jour » → il la livre (« Pas payé ») → sur le web « Livrée » + « Pas payé » →
+--    un versement dans l'application → « Payé en partie » ; à sa clôture, une commande prise et pas livrée est libérée.
+--    Envois refusés : la page Revendeurs → « Envois refusés » s'ouvre (vide, pastille à 0) pour le gestionnaire.
 --
 -- 8. RETOUR ARRIÈRE (problème grave le jour même) : remettre l'ancien code serveur et l'ancienne APK, puis restaurer
 --    la sauvegarde de l'étape 2. ATTENTION : tout ce qui a été saisi depuis le déploiement est alors perdu (ventes,
@@ -1476,3 +1493,111 @@ ALTER TABLE `ventes_annuler` MODIFY COLUMN `type_vente` enum('livrer','usine','c
 -- Retour arrière (seulement s'il n'y a aucune vente « carte ») :
 --   ALTER TABLE `ventes` MODIFY COLUMN `type_vente` enum('livrer','usine') NOT NULL;
 --   ALTER TABLE `ventes_annuler` MODIFY COLUMN `type_vente` enum('livrer','usine') NOT NULL;
+
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- ── Commandes livrées par les revendeurs, fonctionnalité 1 : prise en charge (2026-12-03) ──
+-- Un revendeur prend en charge une commande et la livre avec ses propres sachets : la commande garde le revendeur,
+-- la date et la quantité réservée ; chaque prise / renoncement / libération / livraison est gardé dans commande_prises.
+-- Déjà exécuté sur bamti_test. À EXÉCUTER SUR bamti_gestion.
+-- ════════════════════════════════════════════════════════════════════════════
+ALTER TABLE `commandes`
+  ADD COLUMN `id_revendeur_prise` int(11) DEFAULT NULL,
+  ADD COLUMN `date_prise` datetime DEFAULT NULL,
+  ADD COLUMN `quantite_prise` int(11) DEFAULT NULL,
+  ADD KEY `idx_commande_revendeur_prise` (`id_revendeur_prise`);
+
+CREATE TABLE IF NOT EXISTS `commande_prises` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `id_commande` int(11) NOT NULL,
+  `id_revendeur` int(11) NOT NULL,
+  `action` enum('prise','renoncee','liberee','livree') NOT NULL,
+  `quantite` int(11) DEFAULT NULL,
+  `motif` varchar(255) DEFAULT NULL,
+  `id_user` int(11) DEFAULT NULL,                   -- qui a fait l'action
+  `date_action` datetime NOT NULL,
+  `createdAt` datetime NOT NULL,
+  `updatedAt` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_commande_prise_commande` (`id_commande`),
+  KEY `idx_commande_prise_revendeur` (`id_revendeur`, `date_action`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Contrôle : SHOW COLUMNS FROM commandes LIKE '%prise%'; SHOW TABLES LIKE 'commande_prises';
+-- Retour arrière : DROP TABLE `commande_prises`;
+--   ALTER TABLE `commandes` DROP KEY `idx_commande_revendeur_prise`, DROP COLUMN `id_revendeur_prise`,
+--     DROP COLUMN `date_prise`, DROP COLUMN `quantite_prise`;
+
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- ── Commandes livrées par les revendeurs, fonctionnalité 2 : livraison (2026-12-03) ──
+-- La vente du revendeur reçue du téléphone est reliée à la commande qu'elle livre (dans les deux sens) ; une livraison
+-- acceptée après la libération de la commande est marquée « à vérifier » dans l'historique (page « À vérifier »).
+-- À passer APRÈS la section « fonctionnalité 1 ». Déjà exécuté sur bamti_test. À EXÉCUTER SUR bamti_gestion.
+-- ════════════════════════════════════════════════════════════════════════════
+ALTER TABLE `ventes_tmp`
+  ADD COLUMN `id_commande` int(11) DEFAULT NULL,
+  ADD KEY `idx_vente_tmp_commande` (`id_commande`);
+
+ALTER TABLE `commandes`
+  ADD COLUMN `id_vente_tmp` int(11) DEFAULT NULL;
+
+ALTER TABLE `commande_prises`
+  ADD COLUMN `anomalie` tinyint(1) NOT NULL DEFAULT 0,
+  ADD COLUMN `anomalie_verifiee_par` int(11) DEFAULT NULL,
+  ADD COLUMN `anomalie_verifiee_le` datetime DEFAULT NULL,
+  ADD COLUMN `anomalie_commentaire` varchar(500) DEFAULT NULL;
+
+-- Contrôle : SHOW COLUMNS FROM ventes_tmp LIKE 'id_commande'; SHOW COLUMNS FROM commandes LIKE 'id_vente_tmp';
+--   SHOW COLUMNS FROM commande_prises LIKE 'anomalie%';
+-- Retour arrière : ALTER TABLE `ventes_tmp` DROP KEY `idx_vente_tmp_commande`, DROP COLUMN `id_commande`;
+--   ALTER TABLE `commandes` DROP COLUMN `id_vente_tmp`;
+--   ALTER TABLE `commande_prises` DROP COLUMN `anomalie`, DROP COLUMN `anomalie_verifiee_par`,
+--     DROP COLUMN `anomalie_verifiee_le`, DROP COLUMN `anomalie_commentaire`;
+
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- ── Envois refusés de l'application revendeur (correction G1), fonctionnalité 1 (2026-12-03) ──
+-- Chaque vente ou versement refusé à la synchronisation est gardé (une ligne par uuid) : contenu envoyé, dernier
+-- motif, nombre d'envois, décision du gestionnaire / de l'admin (forcer ou rejeter). Gardé pour toujours.
+-- Déjà exécuté sur bamti_test. À EXÉCUTER SUR bamti_gestion.
+-- ════════════════════════════════════════════════════════════════════════════
+CREATE TABLE IF NOT EXISTS `envois_refuses` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `uuid` char(36) NOT NULL,
+  `id_revendeur` int(11) NOT NULL,
+  `type` enum('vente','versement') NOT NULL,
+  `vente_uuid` char(36) DEFAULT NULL,               -- versement : sa vente
+  `contenu` text NOT NULL,                          -- ce que le téléphone a envoyé (JSON)
+  `motif` varchar(500) NOT NULL,                    -- dernier motif du refus
+  `statut` enum('en_attente','acceptee','rejetee') NOT NULL DEFAULT 'en_attente',
+  `nb_envois` int(11) NOT NULL DEFAULT 1,
+  `premier_envoi` datetime NOT NULL,
+  `dernier_envoi` datetime NOT NULL,
+  `decide_par` int(11) DEFAULT NULL,
+  `decide_le` datetime DEFAULT NULL,
+  `motif_decision` varchar(255) DEFAULT NULL,
+  `createdAt` datetime NOT NULL,
+  `updatedAt` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_envoi_refuse_uuid` (`uuid`),
+  KEY `idx_envoi_refuse_statut` (`statut`, `id_revendeur`),
+  KEY `idx_envoi_refuse_vente` (`vente_uuid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Contrôle : SHOW TABLES LIKE 'envois_refuses';
+-- Retour arrière : DROP TABLE `envois_refuses`;
+
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- ── Envois refusés (correction G1), fonctionnalité 2 : page « Envois refusés » (2026-12-03) ──
+-- Un envoi forcé par le gestionnaire est ensuite vérifié par l'admin (page « À vérifier ») : qui, quand, commentaire.
+-- À passer APRÈS la section « fonctionnalité 1 ». Déjà exécuté sur bamti_test. À EXÉCUTER SUR bamti_gestion.
+-- ════════════════════════════════════════════════════════════════════════════
+ALTER TABLE `envois_refuses`
+  ADD COLUMN `verifie_par` int(11) DEFAULT NULL,
+  ADD COLUMN `verifie_le` datetime DEFAULT NULL,
+  ADD COLUMN `verifie_commentaire` varchar(500) DEFAULT NULL;
+
+-- Contrôle : SHOW COLUMNS FROM envois_refuses LIKE 'verifie%';
+-- Retour arrière : ALTER TABLE `envois_refuses` DROP COLUMN `verifie_par`, DROP COLUMN `verifie_le`, DROP COLUMN `verifie_commentaire`;

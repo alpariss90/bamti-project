@@ -50,6 +50,8 @@ const ChargementRevendeurModel = require('./chargement_revendeur')(sequelize, Da
 const RetourRevendeurModel = require('./retour_revendeur')(sequelize, DataTypes);
 const TourneeModel = require('./tournee')(sequelize, DataTypes);
 const TourneeLigneModel = require('./tournee_ligne')(sequelize, DataTypes);
+const CommandePriseModel = require('./commande_prise')(sequelize, DataTypes);
+const EnvoiRefuseModel = require('./envoi_refuse')(sequelize, DataTypes);
 const CarteMouvementModel = require('./carte_mouvement')(sequelize, DataTypes);
 //relations entre les tables
 ClientModel.hasMany(VenteModel, { foreignKey: 'id_client', onDelete: 'CASCADE' });
@@ -142,6 +144,15 @@ RetourRevendeurModel.belongsTo(JourneeRevendeurModel, { foreignKey: 'id_journee'
 TourneeModel.hasMany(TourneeLigneModel, { foreignKey: 'id_tournee', as: 'lignes', constraints: false });
 TourneeLigneModel.belongsTo(TourneeModel, { foreignKey: 'id_tournee', as: 'tournee', constraints: false });
 TourneeLigneModel.belongsTo(BonEnlevementModel, { foreignKey: 'id_bon', as: 'bon', constraints: false });
+// Commandes livrées par les revendeurs (F1) : revendeur qui a pris la commande, historique des prises en charge
+CommandeModel.belongsTo(UserModel, { foreignKey: 'id_revendeur_prise', as: 'revendeurPrise', constraints: false });
+CommandeModel.hasMany(CommandePriseModel, { foreignKey: 'id_commande', as: 'prises', constraints: false });
+CommandePriseModel.belongsTo(CommandeModel, { foreignKey: 'id_commande', as: 'commande', constraints: false });
+CommandePriseModel.belongsTo(UserModel, { foreignKey: 'id_revendeur', as: 'revendeur', constraints: false });
+CommandePriseModel.belongsTo(UserModel, { foreignKey: 'id_user', as: 'auteur', constraints: false });
+// Envois refusés (correction G1)
+EnvoiRefuseModel.belongsTo(UserModel, { foreignKey: 'id_revendeur', as: 'revendeur', constraints: false });
+EnvoiRefuseModel.belongsTo(UserModel, { foreignKey: 'decide_par', as: 'decideur', constraints: false });
 MouvementStockModel.belongsTo(TourneeModel, { foreignKey: 'id_tournee', as: 'tournee', constraints: false });
 
 // Relevé des cartes (services/carteComptes.js)
@@ -206,5 +217,7 @@ module.exports = {
   RetourRevendeur: RetourRevendeurModel,
   Tournee: TourneeModel,
   TourneeLigne: TourneeLigneModel,
+  CommandePrise: CommandePriseModel,
+  EnvoiRefuse: EnvoiRefuseModel,
   CarteMouvement: CarteMouvementModel,
 };

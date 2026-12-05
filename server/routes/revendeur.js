@@ -39,5 +39,11 @@ router.get('/verifier', autorise('revendeurs.verifier'), suiviController.aVerifi
 router.post('/verifier/anomalie/:id', autorise('revendeurs.verifier'), suiviController.verifierAnomalie);
 router.post('/verifier/secours/:id', autorise('revendeurs.verifier'), suiviController.verifierSecours);
 router.post('/verifier/operation/:id', autorise('revendeurs.verifier'), suiviController.verifierOperation);
+router.post('/verifier/livraison/:id', autorise('revendeurs.verifier'), suiviController.verifierLivraison);
+router.post('/verifier/envoi/:id', autorise('revendeurs.verifier'), suiviController.verifierEnvoiForce);
+// Envois refusés de l'application revendeur (correction G1, F2) : gestionnaire, admin
+router.get('/envois-refuses', autorise('revendeurs.envois'), suiviController.envoisRefuses);
+router.post('/envois-refuses/:id/forcer', autorise('revendeurs.envois'), suiviController.forcerEnvoi);
+router.post('/envois-refuses/:id/rejeter', autorise('revendeurs.envois'), suiviController.rejeterEnvoi);
 
 module.exports = router;

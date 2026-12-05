@@ -1,0 +1,1188 @@
+@titre Cahier de conception
+@soustitre Serveur et application web · Application « BAMTI Usine » · Application revendeur
+@meta Version 2 — novembre 2026
+
+# Vue d'ensemble du système
+
+## 0.1 Objet du document
+
+Ce cahier décrit la conception du système informatique de l'entreprise BAMTI (eau en sachets, Niamey). Il remplace le document « Stock d'eau réel : bons d'enlèvement, scan et cartes » du 31 octobre 2026, dont il garde les principes et qu'il met à jour avec ce qui a réellement été construit.
+
+Il s'adresse à deux lecteurs :
+- le **développeur** ou le **responsable informatique** qui reprend le projet : architecture, fichiers, tables, routes, règles, tests, déploiement, anomalies connues ;
+- le **chef d'entreprise**, pour les parties « principes » (section 0.4 et premières sections de chaque chapitre).
+
+> Le code fait foi. Ce document décrit l'état du code au 28 novembre 2026 (branche `claude`, dépôt Git unique à la racine `bamti/`). Les décisions métier et l'historique détaillé sont dans `PROMPT_00.md` (racine du projet).
+
+Le document a trois chapitres, un par application :
+- Chapitre 1 : le serveur central et l'application web (dossier `server/`) ;
+- Chapitre 2 : l'application Android « BAMTI Usine » (dossier `usine/`) ;
+- Chapitre 3 : l'application Android des revendeurs (dossier `revendeur/`).
+
+## 0.2 Les trois applications et leurs utilisateurs
+
+|~ 22 | 30 | 48 |
+| Application | Utilisateurs | Rôle |
+|---|---|---|
+| **Serveur et application web** <br> `server/` | Admin, gestionnaire, caissier, usine, magasinier, visualisation | Gestion complète : ventes, caisse, commandes, réservations, tickets, cartes, stock d'eau, revendeurs, matières, matériel, personnel, paie, dépenses, rapports. Héberge aussi les deux API mobiles. |
+| **BAMTI Usine** <br> `usine/` (Android) | Usine (tout) ; gestionnaire (consultation et saisies de secours) | Faire sortir et rentrer les sachets : scan des bons, chargement et retour du soir des revendeurs, départ et retour des tournées, production, pertes, inventaire. |
+| **Application revendeur** <br> `revendeur/` (Android) | Revendeur seulement | Journée du revendeur : demande de sachets, ventes et versements en ville (même hors ligne), clôture de la journée et remise de l'argent. |
+
+Les profils sont fixes (colonne `users.profil`) : `admin`, `gestionnaire`, `caissier`, `magasinier`, `usine`, `visualisation`, `revendeur`. Le revendeur n'a aucun accès au web ; le profil usine et le gestionnaire utilisent le web et « BAMTI Usine ».
+
+> Décision du 26 novembre 2026 : le profil **usine** gère tout ce qui touche aux sachets d'eau ; le **magasinier** ne garde que les matières premières et le matériel ; l'**admin consulte** le stock d'eau ; le **gestionnaire** peut saisir en secours la production, les pertes et l'inventaire. **Seule l'usine fait sortir ou rentrer des sachets.**
+
+## 0.3 Schéma des échanges
+
+Un seul serveur (Node.js, base MySQL) sert les trois applications. Les deux applications mobiles ne parlent qu'au serveur, jamais entre elles.
+
+|~ 30 | 25 | 45 |
+| Qui | Canal | Ce qui circule |
+|---|---|---|
+| Navigateurs du bureau, de la caisse, de l'usine | Pages web, session (cookie) | Toutes les saisies web ; impression des reçus, bons, feuilles de tournée, cartes |
+| Application revendeur | API `/api/mobile/...`, jeton JWT « revendeur » | Demande du matin, état de la journée (avec le QR du bon), ventes et versements (envoi groupé par uuid), clôture et remise d'argent |
+| Application « BAMTI Usine » | API `/api/scan/...`, jeton JWT « scan » + heure du serveur | Lecture des bons et feuilles, retraits et retours (y compris envoi groupé hors ligne), chargements et retours des revendeurs, tournées, production, pertes, inventaire |
+| Serveur → patron | Courriel (SMTP) | Rapports d'activité automatiques en PDF |
+
+Circuit type d'un sachet vendu à la caisse :
+
+1. La caisse enregistre la vente sur le web : le serveur crée la vente, le paiement et un **bon d'enlèvement** (QR + numéro de 10 chiffres imprimés sur le reçu).
+2. Le client présente le reçu à l'usine ; la tablette « BAMTI Usine » scanne le QR et envoie le retrait au serveur.
+3. Le serveur enregistre le mouvement de stock : le stock physique baisse, le bon passe « partiel » ou « soldé ».
+
+Circuit type d'un revendeur :
+
+1. Le revendeur demande des sachets dans son application.
+2. Le gestionnaire ou l'admin valide sur le web (quantité + bonus) : un bon du total est créé, son QR s'affiche sur le téléphone du revendeur.
+3. L'usine scanne ce QR dans « BAMTI Usine » et charge la totalité : les ventes s'ouvrent dans l'application revendeur.
+4. Le soir, le revendeur clôture sa journée dans l'application ; la remise d'argent arrive sur le web (Caisse → À recevoir) ; l'usine enregistre le retour des sachets dans « BAMTI Usine ».
+
+## 0.4 Principes métier communs
+
+### Séparer la vente de l'enlèvement
+
+Avant le projet, le stock était calculé ainsi : production − ventes. Il baissait au moment de la vente, pas quand les sachets quittaient l'usine. Il était donc faux : achats payés mais non retirés, livraisons partielles, famille servie sans trace, réservations sans sortie de stock, pertes jamais saisies.
+
+Principe retenu : **la vente est un événement d'argent seulement.** Chaque source crée un **bon d'enlèvement** ; seul le retrait du bon à l'usine fait sortir des sachets.
+
+|~ 26 | 74 |
+| Source | Bon créé |
+|---|---|
+| Vente (caisse, admin, gestionnaire) | À l'enregistrement de la vente, pour la quantité vendue |
+| Commande | À la création de la commande ; la vente est créée le soir pour le livré |
+| Réservation | À la création (réservation payée d'avance) |
+| Ticket | À l'ouverture par le patron ; remis par la caissière (« Remettre le bon ») |
+| Carte famille | À la dotation à la caisse (aucune vente) |
+| Carte client prépayée | Au retrait à la caisse (le chargement de la carte, lui, est une vente sans bon) |
+| Revendeur | À la validation de la demande du matin, pour le total quantité + bonus |
+
+Le bon a un **code de 10 chiffres** aléatoire et opaque (jamais l'identifiant de la vente), dessiné en QR et imprimé en clair (« 48210 93756 ») pour une saisie à la main. Un enlèvement partiel est possible : le reste demeure sur le bon. Un bon soldé est refusé avec la date, l'heure et l'auteur du dernier retrait.
+
+|~ 20 | 80 |
+| Statut du bon | Sens |
+|---|---|
+| `ouvert` | Rien n'a encore été retiré |
+| `partiel` | Une partie a été retirée, il reste des sachets dus |
+| `solde` | Tout a été retiré |
+| `annule` | Vente, commande, ticket ou bon de carte annulé : plus aucun retrait |
+| `cloture` | Journée du revendeur terminée (retour fait), commande validée ou ticket vendu : le reste est abandonné et ne compte plus dans l'engagé |
+
+### Les trois chiffres du stock
+
+- **Stock physique** = production − sorties de l'ancien système + retours − retraits − pertes ± ajustements d'inventaire. Ce sont les sachets réellement dans le magasin.
+- **Stock engagé** = somme des restes à retirer des bons ouverts ou partiels. Ce sont les sachets déjà vendus mais pas encore partis.
+- **Stock disponible** = physique − engagé. C'est ce qu'on peut encore vendre. Il s'affiche en rouge s'il est négatif.
+
+|~ 26 | 10 | 64 |
+| Mouvement (`mouvements_stock.type`) | Effet | Déclenché par |
+|---|---|---|
+| Production (`stock_sachet_entrees`) | + | Saisie de production (usine, gestionnaire en secours) |
+| `enlevement` | − | Retrait d'un bon (scan à l'usine, chargement revendeur, départ de tournée) |
+| `retour` | + | Sachets ramenés sur un bon, retour de tournée, retour du soir d'un revendeur |
+| `perte` | − | Saisie avec motif ; annulation par un mouvement inverse |
+| `ajustement` | ± | Écart d'un inventaire (comptage − calcul) |
+
+> Il n'y a pas de type « dotation » : une dotation famille est un `enlevement` sur un bon d'origine `carte_famille`. Les bons jamais retirés ne sont jamais purgés : ils restent dans l'engagé et dans la page « Bons non soldés », avec leur ancienneté.
+
+### La règle d'or : aucun sachet ne sort sans scan
+
+!> Les ventes ne retirant plus rien du stock, un sachet qui sortirait sans retrait de bon rendrait le stock pire qu'avant. La règle « **Aucun sachet ne sort sans scan** » est affichée à l'usine (fiche `usine/fiche-usine.html`) et rappelée en formation. Un inventaire par semaine permet de la contrôler.
+
+L'interrupteur unique `server/config/stock.js` (`bonsActifs`) fait basculer toutes les sources en même temps. À `false`, l'ancien fonctionnement s'applique (la vente fait sortir les sachets) ; à `true`, toutes les sources créent un bon.
+
+### La journée du revendeur
+
+Le revendeur est un agent de l'entreprise. Chaque matin il demande des sachets, l'usine les lui charge, il les vend en ville, puis il revient le soir. Il reçoit un **bonus** de sachets gratuits (saisi à la main par le gestionnaire, en pratique 2 par tranche de 50) qu'il vend pour son compte : le bonus ne sert **qu'au stock**, jamais aux ventes.
+
+|~ 6 | 44 | 50 |
+| # | Étape | Qui et où |
+|---|---|---|
+| 1 | Demande du matin | Revendeur (application) ; secours : gestionnaire ou usine (web) |
+| 2 | Validation + bonus → un seul bon du total | Admin ou gestionnaire (web « Revendeurs du jour ») |
+| 3 | Chargement en totalité, sans modifier les quantités | Usine (« BAMTI Usine » ; secours web) |
+| 4 | Ventes, limitées au chargé hors bonus | Revendeur (application, même hors ligne) |
+| 5 | Clôture à l'usine + remise de l'argent encaissé | Revendeur (application) ; secours : gestionnaire ou admin (web) |
+| 6 | Réception de la remise | Le destinataire choisi (web, Caisse → À recevoir) |
+| 7 | Retour du soir : sachets et bonus ramenés, dette, anomalie | Usine (« BAMTI Usine » ; secours web) |
+| 8 | Vérification des anomalies et des clôtures de secours | Admin (web « À vérifier ») |
+
+Règles clés : ventes bloquées tant que le bon n'est pas chargé ; plus rien pour ce jour après la clôture ; une journée précédente chargée et non clôturée bloque la demande du jour ; si l'usine n'a pas assez de sachets, elle prévient le gestionnaire, qui modifie le bon avant le chargement. Dette = manque de sachets + manque de bonus ; un surplus est une anomalie (jamais un crédit). Le remboursement des dettes n'est pas encore géré (décision du patron en attente).
+
+### Les tournées de livraison
+
+Les commandes et les réservations livrées par camion partent sur une **feuille de tournée** imprimée sur le web. La feuille porte un QR de 10 chiffres (unique parmi les bons et les tournées : un seul scanner reconnaît les deux). L'usine scanne la feuille au **départ** (chaque bon est retiré de la quantité chargée) et au **retour** (saisie ligne par ligne de ce qui revient). Une tournée partie doit obligatoirement être rentrée ; un bon n'est jamais sur deux tournées non rentrées. Une réservation livrée en entier passe « livrée » automatiquement ; une commande est validée le soir sur le web (vente du livré, reste abandonné).
+
+### Les tickets
+
+Un client appelle le patron, qui ouvre le ticket (client, quantité, personne envoyée, voiture) : un bon est créé mais pas imprimé. Quand la personne arrive, la caissière vérifie le nom et la voiture, puis clique « Remettre le bon » (fiche A5 avec QR). L'usine scanne ; le ticket passe « LIVRE » tout seul quand tout est retiré. Le soir, le patron ou le gestionnaire fait « Effectuer vente » (vente du retiré à 350 F le sachet).
+
+### Les cartes à code-barres
+
+Deux cartes, une par personne, lues à la caisse par le lecteur USB AQ-2210 :
+- **carte famille** (orange) : un membre de la famille du patron ; pas d'argent ; plafonds jour, semaine et mois réglés par l'admin ; exceptions de l'admin ;
+- **carte client** (bleue) : carte prépayée ; le client paie d'avance, la carte est créditée en **sachets** (prix figé) ; il retire ensuite à la caisse en une ou plusieurs fois.
+
+Le numéro a 12 chiffres (11 aléatoires + clé de Luhn), unique pour toutes les cartes, en Code 128. Le code-barres ne contient que le numéro : la personne et le solde restent sur le serveur. Sans carte, on ne sert pas. La dotation et le retrait créent un bon que l'usine scanne comme les autres. Toute opération laisse une ligne dans le relevé, jamais effacée : une erreur se corrige par une annulation (ligne inverse avec motif).
+
+#### Lecteur de code-barres et clavier AZERTY
+
+Le lecteur AQ-2210 se comporte comme un clavier QWERTY. Sur un PC en AZERTY, les chiffres arrivent en symboles : `&é"'(-è_çà` au lieu de `1234567890`. Solution retenue : lecteur laissé en « USA » ; les champs de saisie (carte à la caisse, numéro de bon sur le web et dans « BAMTI Usine ») convertissent ces caractères en chiffres. Les numéros sont uniquement en chiffres (pas de lettres inversées A/Q, Z/W). Un numéro mal lu est rejeté (clé de contrôle des cartes, bon inconnu), jamais confondu.
+
+### La caisse et les remises
+
+Une **journée de caisse** est tout ce qu'une personne a encaissé un jour donné (somme des paiements dont elle est l'encaisseur, `paiements.id_user`). Le caissier, le gestionnaire et le revendeur **clôturent** chaque journée et **remettent** l'argent à un gestionnaire ou à l'admin. L'argent reste chez l'expéditeur tant que le destinataire n'a pas cliqué « Reçu ». Après clôture, plus aucun paiement n'est accepté à cette date pour cette personne. Une remise peut être refusée (motif obligatoire) ou annulée par l'expéditeur tant qu'elle est en attente. Premier jour clôturable : 25 octobre 2026.
+
+### Une vente n'est jamais modifiée
+
+Une vente n'est ni modifiée ni supprimée : elle est seulement **annulée** par l'admin (copie dans `ventes_annuler`, paiements supprimés, bon annulé). L'annulation est refusée si des sachets ont déjà été retirés : l'usine doit d'abord enregistrer leur retour.
+
+## 0.5 Glossaire
+
+|~ 24 | 76 |
+| Terme | Définition |
+|---|---|
+| **Bon d'enlèvement** | Droit de retirer N sachets à l'usine, créé par une source (vente, commande, réservation, ticket, carte, revendeur). Code de 10 chiffres + QR. Table `bons_enlevement`. |
+| **Retrait** (enlèvement) | Sortie de sachets sur un bon, enregistrée par l'usine. Seule façon de faire baisser le stock (hors pertes et inventaire). |
+| **Retour** | Sachets ramenés sur un bon (erreur, client qui rend, retour de tournée, retour du soir). Ils rentrent en stock. |
+| **Stock physique** | Sachets réellement dans le magasin selon le calcul. |
+| **Stock engagé** | Reste à retirer de tous les bons ouverts ou partiels (vendu, pas encore parti). |
+| **Stock disponible** | Physique − engagé : ce qu'on peut encore vendre. |
+| **Bascule** | Jour où `bonsActifs` passe à `true` en production, après l'inventaire initial ; le script `bascule.js` crée les bons des achats en cours. |
+| **Bonus** | Sachets gratuits donnés au revendeur en plus de sa quantité ; comptés dans le stock, jamais dans ses ventes. |
+| **Journée du revendeur** | Une ligne par revendeur et par date : demande, chargement, ventes, clôture, retour (`journees_revendeur`). |
+| **Retour du soir** | Comptage par l'usine des sachets et du bonus ramenés par le revendeur ; calcule la dette et l'anomalie. |
+| **Dette** | Sachets manquants au retour du soir (manque de sachets + manque de bonus). |
+| **Anomalie** | Fait accepté mais à vérifier par l'admin : surplus au retour du soir, ou opération hors ligne de « BAMTI Usine » en conflit (bon déjà soldé, annulé, dépassement, réception tardive). |
+| **Clôture de secours** | Clôture de la journée d'un revendeur faite sur le web par un gestionnaire ou l'admin quand le revendeur n'a plus de téléphone. |
+| **Tournée** | Feuille de livraison (commandes ou réservations) avec un QR ; départ et retour scannés à l'usine. |
+| **Ticket** | Commande téléphonique ouverte par le patron pour une personne envoyée avec une voiture. |
+| **Dotation** | Sachets donnés à un membre de la famille avec sa carte, sans vente, dans la limite de ses plafonds. |
+| **Plafond** | Nombre maximal de sachets par jour, par semaine (lundi à dimanche) ou par mois pour un membre de la famille. |
+| **Exception** | Sachets accordés par l'admin en plus des plafonds, comptés dans les trois périodes en cours. |
+| **Chargement de carte** | Achat d'avance par un client : vente de type `carte` qui crédite sa carte en sachets, sans bon. |
+| **Journée de caisse** | Total encaissé par une personne un jour donné ; se clôture et se remet. |
+| **Remise** | Envoi de l'argent d'une ou plusieurs journées de caisse à un destinataire (gestionnaire ou admin) ; en attente, reçue, refusée ou annulée. |
+| **uuid** | Identifiant unique créé sur le téléphone (ou dans un formulaire web) pour chaque opération ; le serveur le reconnaît et ne compte jamais deux fois la même opération. |
+| **Jeton JWT** | Preuve de connexion des applications mobiles, valable 7 jours, marquée « revendeur » ou « scan ». |
+| **File d'attente** | Opérations gardées sur le téléphone en attendant le réseau, puis envoyées automatiquement. |
+
+# Chapitre 1 — Serveur et application web
+
+## 1.1 Architecture
+
+### Pile technique
+
+|~ 28 | 72 |
+| Élément | Choix |
+|---|---|
+| Serveur | Node.js + Express 4 ; démarrage `npm start` → `bin/www` (lance aussi la planification des rapports) |
+| Base de données | MySQL (MariaDB en local, XAMPP) via Sequelize ; bases `bamti_gestion` (développement / production) et `bamti_test` (tests) |
+| Vues | EJS, thème Bootstrap 5 (Velzon), icônes Remix et Bootstrap Icons, DataTables |
+| Sessions web | `express-session` (mémoire) + `connect-flash` ; mots de passe `bcrypt` |
+| API mobiles | `jsonwebtoken` (JWT) |
+| QR et codes-barres | `bwip-js` (SVG dessiné par le serveur, aucun service externe) |
+| Documents | `docxtemplater` / `pizzip` (modèles Word), `libreoffice-convert` (PDF), PDF des rapports |
+| Tâches et courriel | `node-cron`, `nodemailer` (SMTP) |
+| Tests | Jest + Supertest |
+
+### Organisation des dossiers (`server/`)
+
+|~ 24 | 76 |
+| Dossier | Contenu |
+|---|---|
+| `app.js` | Montage des middlewares et des routes, chaque module web protégé par `autorise('<droit>')` |
+| `routes/` | Un fichier par module web ; `routes/api/auth.js`, `mobile.js`, `scan.js` pour les API |
+| `controllers/` | Logique des pages et des API |
+| `services/` | Règles métier partagées : `stockEau.js`, `tournees.js`, `journeeRevendeur.js`, `caisse.js`, `cartes.js`, `carteComptes.js`, `carteOperations.js`, `carteReleve.js`, `statsFamille.js`, `commandesBons.js`, `ticketsBons.js`, `validationRevendeur.js`, `premierPaiement.js`, `rapport/` |
+| `models/` | Modèles Sequelize, chargés et associés dans `models/index.js` (`sequelize.sync` désactivé : la structure vient des SQL de `commandes.txt`) |
+| `middleware/` | `autorise.js`, `sessionUser.js`, `authJwt.js`, `authScan.js`, `heureServeur.js` |
+| `config/` | `stock.js`, `caisse.js`, `constantes.js`, `carte.js`, `permissions.js`, `menu.js`, `db.js` |
+| `views/` | Vues EJS par module ; `partials/` (header, menu, alertes, morceaux communs) |
+| `public/` | Fichiers statiques, scripts d'impression (`js/recu-vente.js`, `js/bon-qr.js`, `js/caisse.js`), modèles Word |
+| `scripts/` | Scripts d'exploitation (voir 1.20) |
+| `tests/` | Tests Jest (voir 1.22) |
+| `commandes.txt` | Tous les SQL d'évolution de la base et les procédures de déploiement |
+
+### Ordre des middlewares (`app.js`)
+
+1. CORS ouvert (`*`, pour les applications Capacitor), `morgan`, lecture JSON et formulaires, `cookie-parser`, fichiers statiques.
+2. Session web (secret écrit en dur), `connect-flash`.
+3. `middleware/sessionUser.js` : prépare `res.locals` pour les vues.
+4. Routes API sans session : `/api/mobile/auth`, `/api/mobile`, `/api/scan` (avec `heureServeur`).
+5. `/login`, puis chaque module web monté avec `autorise('<droit>')`. La route `/` exige le droit `accueil`, que le revendeur n'a pas.
+
+### Contexte de chaque page (`middleware/sessionUser.js`)
+
+À chaque requête web, ce middleware fournit aux vues : `peut('<droit>')` (pour cacher boutons et formulaires), `currentUser`, l'activité de l'utilisateur (écrite au plus une fois par minute), le **stock d'eau** du bas du menu (physique, et disponible si `bonsActifs`), le **menu latéral** construit pour le profil avec ses pastilles (requêtes GET seulement) et, une fois après la connexion, l'alerte « Stock critique » (matières et matériel) pour les profils qui ont `alerte_stock`.
+
+### Heure et fuseau
+
+Les dates métier sont à l'heure de Niamey : `services/rapport/periode.js` (`aujourdhui()`, `ajouterJours`, `timezone()`), Sequelize en `timezone: '+01:00'`, fuseau `RAPPORT_TIMEZONE` (Africa/Niamey). Le middleware `heureServeur.js`, monté sur `/api/scan`, ajoute à chaque réponse JSON `heure_serveur` (ISO) et `fuseau_minutes` (60 pour Niamey) : « BAMTI Usine » s'en sert pour contrôler l'horloge de la tablette.
+
+### Messages flash
+
+Convention principale : `req.flash('message', { text, type })`, lu par le contrôleur et affiché par la vue (vert `success`, orange `warning`, rouge `danger`). Quelques modules anciens passent une simple chaîne (utilisateurs, sauvegardes, mot de passe). Les listes `success` / `error` / `warning` sont affichées par `partials/header.ejs`.
+
+!> Ne jamais passer une variable `error` de type texte à une vue qui inclut `partials/header.ejs` (il attend une liste) : utiliser `erreur`.
+
+### Transactions et anti-doublon
+
+- Les opérations d'argent et de stock se font en transaction Sequelize avec verrous `LOCK.UPDATE` (bons, journées de caisse, remises, cartes, tournées).
+- Les formulaires de stock portent un `uuid` caché (`crypto.randomUUID()`) : `mouvements_stock.uuid` est unique, un double envoi n'est compté qu'une fois. Inventaire : uuids validés gardés en session. Tournées : `uuid_depart` / `uuid_retour`.
+
+## 1.2 Authentification, autorisations et menu
+
+|~ 26 | 74 |
+| Mécanisme | Fonctionnement |
+|---|---|
+| Connexion web | `controllers/loginController.js` : bcrypt, compte actif, `req.session.user = { id, nom, login, profil }`, journal `user_logs` (`utils/journalConnexion.js`). Déconnexion `/login/logout`. |
+| Autorisation web | `middleware/autorise.js` : `aLaPermission(profil, perm)` lit `config/permissions.js` (droit inconnu = refus + avertissement) ; `autorise(perm)` renvoie vers `/login` sans session, et vers `/dashboard/index` avec « Accès refusé » sans droit. Les droits d'action sont revérifiés sur les routes POST. |
+| JWT revendeur | `middleware/authJwt.js` : en-tête `Authorization: Bearer`, jeton refusé s'il n'a pas `profil: 'revendeur'` ou s'il est marqué `app: 'scan'`. |
+| JWT scan | `middleware/authScan.js` : jeton `app: 'scan'`, utilisateur **relu en base à chaque appel** (actif, profil usine ou gestionnaire), puis `exigerDroit(perm)`. Un compte désactivé perd l'accès immédiatement. |
+| Menu | `config/menu.js` (sections, groupes, liens avec `perm`, `profils`, `compteur`, `si`) + `utils/menu.js` (filtrage, lien actif, pastilles) + `views/partials/menu.ejs`. Un lien apparaît si le profil a le droit, figure dans `profils` (si précisé) et si la condition `si` est vraie (ex. `bonsActifs`). Un groupe vide disparaît. |
+
+Pastilles du menu (`utils/menu.js`, `calculerCompteurs`) :
+
+|~ 24 | 46 | 30 |
+| Pastille | Calcul | Profils |
+|---|---|---|
+| `commandesJour` | Commandes « en attente » du jour | Droit `commandes` |
+| `reservationsJour` | Réservations à livrer aujourd'hui, non livrées | Droit `reservations` |
+| `journeesACloturer` | Jours (depuis le 25/10/2026) encaissés et non clôturés | Droit `caisse.cloturer` |
+| `remisesARecevoir` | Remises en attente adressées à l'utilisateur | Droit `caisse.recevoir` |
+| `depensesNonValidees` | Dépenses non validées | Droit `depenses` |
+| `matieresNonValidees` | Mouvements de matières non validés | Droit `mvt_matieres` |
+| `revendeursJour` | Admin, gestionnaire : demandes à valider ; usine : chargements à faire + retours du soir en attente | Droit `journees_revendeur` |
+| `tourneesEnRetard` | Tournées parties un jour précédent et non rentrées | Droit `tournees.suivi` |
+| `aVerifier` | Anomalies de retour + clôtures de secours + anomalies de « BAMTI Usine » non vérifiées | Admin |
+
+## 1.3 Profils et droits
+
+Tous les droits sont dans `config/permissions.js` (table droit → profils). Changer un droit = modifier cette liste, rien d'autre.
+
+### Accès aux menus
+
+|~ 34 | 11 | 11 | 11 | 11 | 11 | 11 |
+| Groupe de menus | admin | gest. | caiss. | usine | magas. | visu. |
+|---|---|---|---|---|---|---|
+| Tableau de bord (lien) | – | – | – | – | – | oui |
+| Ventes, redevables, facture proforma | oui | oui | ventes caissier | – | – | – |
+| Commandes, réservations, tickets | oui | oui | oui | – | – | – |
+| Caisse : Ma caisse, Suivi, Lire une carte | oui | oui | oui | – | – | – |
+| Caisse : À recevoir | oui | oui | – | – | – | – |
+| Revendeurs du jour | oui | oui | – | oui | – | – |
+| Revendeurs : liste, recettes, suivi, dettes | oui | oui | – | – | – | – |
+| À vérifier | oui | – | – | – | – | – |
+| Sachets : Production, Statistiques | consult. | oui | – | oui | – | – |
+| Sachets : Retrait de sachets (B) | – | – | – | oui | – | – |
+| Sachets : Bons non soldés, Tournées (B) | oui | oui | – | oui | – | – |
+| Sachets : Pertes, Inventaire (B) | consult. | secours | – | oui | – | – |
+| Matières, Matériel | oui | oui | – | – | oui | – |
+| Personnel, Congés | oui | oui | – | – | – | – |
+| Paie | oui | – | – | – | – | – |
+| Paramètres : Clients, Engins, Types de dépense ; Dépenses | oui | oui | – | – | – | – |
+| Paramètres : Membres de la famille, Statistiques famille | oui | – | – | – | – | – |
+| Utilisateurs, Profils, Rapports | oui | – | – | – | – | – |
+| Logs de connexion, Sauvegardes | oui | oui | – | – | – | – |
+| Changer mon mot de passe | oui | oui | oui | oui | – | oui |
+
+(B) : lien visible seulement si `bonsActifs` est vrai. Le revendeur n'a aucun accès web. Admin, gestionnaire et caissier ont le droit `dashboard` mais seul le profil visualisation voit le lien.
+
+### Droits d'action
+
+|~ 30 | 32 | 38 |
+| Droit | Profils | Effet |
+|---|---|---|
+| `ventes.annuler` | admin | Annuler une vente |
+| `commandes.gerer` | admin, gestionnaire | Créer, annuler une commande ; annuler une feuille de commandes |
+| `tournees.annuler` | admin, gestionnaire | Annuler une feuille de réservations |
+| `tickets.gerer` | admin, gestionnaire | Ouvrir, annuler un ticket ; « Effectuer vente » |
+| `caisse.cloturer` | gestionnaire, caissier | Clôturer, remettre, annuler sa remise |
+| `caisse.recevoir` | admin, gestionnaire | Recevoir ou refuser une remise |
+| `cartes` | admin, gestionnaire | Générer, imprimer, remplacer les cartes client |
+| `membres` | admin | Membres de la famille, plafonds, statistiques, cartes famille |
+| `cartes.lire`, `cartes.doter`, `cartes.charger`, `cartes.retirer` | admin, gestionnaire, caissier | Lire une carte, relevé ; doter ; charger ; retirer |
+| `cartes.annuler` | admin, gestionnaire | Annuler un bon de carte pas encore remis |
+| `cartes.annuler_chargement`, `cartes.exception` | admin | Annuler un chargement ; accorder ou annuler une exception |
+| `stock_sachet.produire` | gestionnaire, usine | Saisir une production |
+| `stock.scanner` | usine | Écran Retrait ; retraits, retours et tournées par l'API de scan |
+| `stock.bons` | admin, gestionnaire, usine | Bons non soldés |
+| `stock.perte` / `stock.perte.annuler` | gestionnaire, usine / admin | Saisir / annuler une perte |
+| `stock.inventaire` | gestionnaire, usine | Saisir un inventaire |
+| `tournees.suivi` / `tournees.secours` | admin, gest., usine / gest., usine | Suivi des tournées / départ et retour web de secours |
+| `journees_revendeur.valider` | admin, gestionnaire | Valider, modifier, annuler une demande |
+| `journees_revendeur.demande` | gestionnaire, usine | Demande de secours |
+| `journees_revendeur.charger`, `.retour` | usine | Chargement, retour du soir |
+| `journees_revendeur.secours` | admin, gestionnaire | Clôture de secours |
+| `revendeurs.verifier`, `revendeurs.rattrapage` | admin | Page « À vérifier » ; valider les anciennes données |
+| `scan.consulter` | gestionnaire, usine | Se connecter à « BAMTI Usine » et consulter |
+| `depenses.valider`, `depenses.modifier_toutes` | admin | Valider une dépense ; modifier celle d'un autre |
+| `alerte_stock` | admin, gestionnaire | Fenêtre « Stock critique » à la connexion |
+
+> L'admin n'a pas `stock.scanner` : pour annuler une vente dont des sachets sont déjà retirés, l'usine enregistre d'abord le retour.
+
+## 1.4 Module Stock d'eau (production, retrait, bons, pertes, inventaire)
+
+**But** : enregistrer les entrées et les sorties réelles de sachets et afficher les trois chiffres du stock.
+
+**Règles métier**
+- Physique = Σ `stock_sachet_entrees` − Σ `stock_sachet_sorties` (ancien système) + Σ `mouvements_stock` (signés). Engagé = Σ max(dû − enlevé, 0) des bons ouverts ou partiels. Disponible = physique − engagé.
+- Retrait : quantité entière ≤ reste ; bon soldé refusé (date, heure, auteur du dernier retrait) ; bon annulé ou clôturé refusé ; un bon de revendeur ne se retire que par le chargement (en totalité) et ne reçoit de retour que par le retour du soir. Le statut du bon est recalculé à chaque mouvement.
+- Retour : au plus ce qui a été retiré ; motif obligatoire dans l'application, facultatif sur le web.
+- Synchronisation hors ligne (`accepterDepassement`) : un conflit est **accepté et marqué en anomalie**, jamais refusé (les sachets sont partis).
+- Perte : motif obligatoire, quantité ≤ stock physique (contrôle de l'écran web) ; annulation par l'admin = mouvement inverse unique (`id_mouvement_annule`), la perte reste visible « Annulée ».
+- Inventaire : comptage à l'aveugle, puis confirmation ; refusé si le stock calculé a changé entre les deux ; l'écart devient un mouvement `ajustement` ; pas d'annulation (on refait un inventaire).
+- Production : pas de modification ni de suppression ; une erreur se corrige par un inventaire.
+- Ticket : passe « LIVRE » quand son bon est soldé, revient « BON REMIS » après un retour (`ticketsBons.majApresMouvement`).
+- Aucun contrôle de stock disponible à la création d'un bon (on peut vendre au-delà ; le disponible devient rouge).
+
+|~ 22 | 78 |
+| Élément | Fichiers |
+|---|---|
+| Routes | `routes/stockSachet.js` (`/stock-sachet` : index, create, statistiques) ; `routes/retrait.js` (`/retrait` : index, enlever, retour) ; `routes/bon.js` (`/bons/index`) ; `routes/perte.js` (`/pertes` : index, create, annuler/:id) ; `routes/inventaire.js` (`/inventaires` : index, verifier, valider) |
+| Contrôleurs | `stockSachetController.js` (aussi `enregistrerSortieSachet` / `enregistrerEntreeSachet` de l'ancien système), `retraitController.js`, `bonController.js`, `perteController.js`, `inventaireController.js` |
+| Service | `services/stockEau.js` : `ErreurStock`, `normaliserCode` (conversion AZERTY), `formaterCode`, `qrCodeSVG`, `genererCode`, `creerBon`, `trouverBon`, `annulerBon`, `modifierQuantiteBon`, `cloturerBon`, `enlever`, `retourner`, `enregistrerPerte`, `annulerPerte`, `enregistrerInventaire`, `calculerStocks`, `detailStocks`, `resteBon` |
+| Vues | `stock_sachet/index.ejs`, `statistiques.ejs` ; `retrait/index.ejs` ; `bons/index.ejs` ; `pertes/index.ejs` ; `inventaires/index.ejs`, `confirmer.ejs` |
+| Tables | `stock_sachet_entrees`, `stock_sachet_sorties`, `bons_enlevement`, `mouvements_stock`, `inventaires` |
+| Réglages | `config/stock.js` : `bonsActifs`, `ancienneteOrange` (7 j), `ancienneteRouge` (30 j), `rappelInventaireJours` (7 j) |
+
+L'écran web « Retrait de sachets » est le secours de la tablette (profil usine seul). Les statistiques sachets ne comptent que les sorties de l'ancien système.
+
+## 1.5 Module Tournées de livraison
+
+**But** : faire sortir et rentrer les sachets des commandes et réservations livrées par camion, avec une feuille à QR.
+
+**Règles métier**
+- Feuille : bons d'un même type (commande ou réservation), reste > 0, ligne = reste du bon ; chauffeur et immatriculation obligatoires ; un bon jamais sur deux feuilles non rentrées.
+- Statuts : `preparee` → `partie` → `rentree` ; `annulee` seulement depuis `preparee`, motif obligatoire.
+- Départ : par défaut tout le prévu (au plus le reste) ; une ligne peut être baissée ou mise à 0 ; chaque bon est retiré de la quantité chargée (mouvements rattachés à la tournée).
+- Retour : saisie obligatoire de ce qui revient pour chaque ligne chargée ; livré = chargé − revenu ; ce qui revient rentre en stock ; réservation soldée → `is_livre` + livreur = chauffeur ; un bon livré en partie reste ouvert.
+- Départ et retour envoyés deux fois ne comptent qu'une fois (uuid). Secours web : mêmes règles, source « web ».
+
+|~ 22 | 78 |
+| Élément | Fichiers |
+|---|---|
+| Routes | `routes/commande.js` (`POST /tournee`, `GET /tournee/:id/feuille`, `POST /tournee/:id/annuler`) ; `routes/reservation.js` (mêmes chemins) ; `routes/tournees.js` (`/tournees` : index, `:id`, `:id/feuille`, `:id/depart`, `:id/retour`) |
+| Contrôleurs | `tourneeController.js` (création, feuille, annulation), `suiviTourneeController.js` (suivi web et secours), `scanTourneeController.js` (API) |
+| Service | `services/tournees.js` : `ErreurTournee`, `creerTournee`, `modifierLivreur`, `annulerTournee`, `depart`, `retour`, `totaux`, `tourneesActivesDesBons` |
+| Vues | `tournees/index.ejs`, `detail.ejs`, `feuille.ejs` ; `partials/tournee_feuilles.ejs`, `tournee_selection.ejs`, `tournee_case.ejs` |
+| Tables | `tournees`, `tournee_lignes`, `bons_enlevement`, `mouvements_stock` |
+
+## 1.6 Module Ventes
+
+**But** : enregistrer les ventes de la caisse et de l'administration, leurs paiements et leurs reçus.
+
+**Règles métier**
+- Vente jamais modifiée ni supprimée ; annulation par l'admin seulement (refusée pour une vente `carte` et si des sachets sont retirés du bon).
+- Livreur obligatoire pour une vente « livrée » ; date pas dans le futur ; le caissier vend à la date du jour, paiement total uniquement.
+- Vente échelonnée : montant reçu obligatoire (0 permis, supérieur au total refusé, égal au total → vente « total ») ; un paiement est toujours créé, même à 0 F.
+- Le paiement est attribué à l'utilisateur connecté (sa caisse) et refusé si sa journée est clôturée (`caisse.verifierJourneeNonCloturee`).
+- `bonsActifs` vrai : bon de la quantité vendue, aucune sortie de stock ; faux : sortie immédiate.
+- Reçu (`public/js/recu-vente.js`) : cadre « Bon d'enlèvement » avec QR sur la copie client seulement ; copie caissier sans QR.
+- Annulation : copie dans `ventes_annuler`, paiements supprimés, bon annulé (ou restitution du stock pour l'ancien système ; pour une réservation, seulement ce qui est sorti).
+
+|~ 22 | 78 |
+| Élément | Fichiers |
+|---|---|
+| Route | `routes/vente.js` (`/ventes` : index, createOrUpdate, createOrUpdateCaissier, AjouterVersement, versements/:id_client, filtre, redevable, redevable/print, index/caissier, annuler/:id, annulees, bon-qr/:code) |
+| Contrôleur | `venteController.js` (`sortieOuBonVente`, `bonsParVente`, `ventesAvecMontantsEtBon`, `annuler`, `ventesFiltrees`) |
+| Services | `premierPaiement.js`, `caisse.js`, `stockEau.js` |
+| Vues | `ventes/index.ejs`, `caissier.ejs`, `filtre.ejs`, `redevable.ejs`, `redevableprint.ejs`, `versements_client.ejs`, `annulees.ejs` |
+| Tables | `ventes` (type_vente `livrer` / `usine` / `carte`, type_paiement `total` / `echellonner`), `paiements`, `ventes_annuler` (sans modèle Sequelize), `bons_enlevement`, `clients` |
+
+## 1.7 Module Commandes
+
+**But** : enregistrer les commandes à livrer, les mettre sur une feuille de tournée et les valider le soir.
+
+**Règles métier**
+- Téléphone obligatoire pour le client Anonyme (au moins 8 chiffres) ; bon créé à la création si `bonsActifs`.
+- Modification ou annulation seulement si rien n'est parti et si la commande n'est pas sur une feuille active ; avec un bon, la suppression devient une annulation (commande « annulée » + bon annulé).
+- Validation (« Valider la livraison ») : vente du **livré** (retiré du bon, retours de tournée déduits), livreur repris des tournées, bon clôturé (reste abandonné) ; refusée si une tournée n'est pas rentrée ou si rien n'est livré. Sans bon : vente de la quantité commandée + sortie de stock.
+
+|~ 22 | 78 |
+| Élément | Fichiers |
+|---|---|
+| Route | `routes/commande.js` (`/commandes` : index, jour, createOrUpdate, delete/:id, valider/:id + routes de tournée) |
+| Contrôleurs | `commandeController.js`, `tourneeController.js` |
+| Service | `services/commandesBons.js` (`bonDeCommande`, `creerBonCommande`, `livraisonsDesCommandes`, `verifierModifiable`, `verifierValidable`, `creerBonsManquants`) |
+| Vues | `commandes/index.ejs`, `commandes/jour.ejs` ; fiche papier `server/fiche-caisse.html` |
+| Tables | `commandes` (statut « en attente » / « livrée » / « annulée »), `bons_enlevement`, `tournees`, `tournee_lignes`, `ventes`, `paiements` |
+
+### Commandes livrées par les revendeurs (décembre 2026)
+
+Un revendeur prend en charge une commande et la **livre avec ses propres sachets** : la livraison est une **vente du revendeur** liée à la commande (pas de tournée, pas de scan usine pour cette commande ; « BAMTI Usine » ne change pas).
+
+- **Prise en charge** (`services/commandesRevendeur.js`, API `GET /api/mobile/commandes`, `POST …/:id/prendre`, `…/:id/renoncer`) : commande « en attente », du jour ou en retard, **bon intact**, sur aucune feuille non rentrée, libre ; verrou (commande, bon, journée) ; journée **chargée et ouverte** ; reste à vendre ≥ reste du bon **en entier**. Quantité réservée (`commandes.quantite_prise`) : **reste à vendre = chargé − vendu − réservé** (`journeeRevendeur.etat`, `verifierVente`). Renoncer ; libérer (web, admin / gestionnaire, motif, `POST /commandes/liberer/:id`) ; libération automatique à la clôture. Une commande prise ne part pas dans une tournée (`tournees.bonsPrisParRevendeur`) et ne se modifie / s'annule / se valide pas.
+- **Livraison** (synchronisation `POST /api/mobile/sync`, vente avec `id_commande`) : `preparerLivraison` impose client, quantité, prix de la commande et type « livrer » ; « Pas payé » = vente « echellonner » sans paiement ; `terminerLivraison` : commande « livrée » (livreur « Nom (revendeur) », `id_vente_tmp`), **bon clôturé**, historique « livree ». Commande libérée entre-temps (toujours en attente, bon intact) : acceptée **« à vérifier »** (page « À vérifier ») ; sinon refusée.
+- **Web** : badge, case grisée dans « Commandes du jour », « Libérer », paiement (`infosDesCommandes`), historique (`views/commandes/_liberer.ejs`, `commandes/index.ejs`, `commandes/jour.ejs`).
+- **Données** : `commandes.id_revendeur_prise`, `date_prise`, `quantite_prise`, `id_vente_tmp` ; `ventes_tmp.id_commande` ; table `commande_prises` (prise / renoncee / liberee / livree, qui, quand, motif, anomalie et sa vérification).
+- **Application revendeur** : menu « Commandes à livrer » (`views/CommandesPage.vue`, `stores/commandesStore.ts`, clé locale `bamti_commandes` par revendeur), « Je prends en charge », « Je renonce », « Livrée » (vente préremplie, hors ligne possible, `dataStore.addVenteOffline({ id_commande })`).
+- **Tests** : `server/tests/serveur/commandes-revendeur.test.js` (16), `revendeur/tests/unit/commandesStore.spec.ts` (8).
+
+## 1.8 Module Réservations
+
+**But** : encaisser d'avance une livraison prévue à une date et suivre sa livraison.
+
+**Règles métier**
+- Création en transaction : vente « usine » au client Anonyme (id 1) payée en totalité + paiement + réservation « non livrée » + bon (si `bonsActifs`) ; contrôle de clôture de caisse.
+- « Livrer » : nom du livreur obligatoire ; refusé si déjà livrée, si la vente ou le bon est annulé, ou si le bon n'est pas entièrement retiré. Sans bon (avant la bascule) : « Livrer » fait la sortie de stock.
+- Livraison par tournée : réservation livrée en entier → « livrée » automatiquement au retour.
+
+|~ 22 | 78 |
+| Élément | Fichiers |
+|---|---|
+| Route | `routes/reservation.js` (`/reservations` : index, create, livrer/:id, jour, non-livrees, livrees + routes de tournée) |
+| Contrôleurs | `reservationController.js`, `tourneeController.js` |
+| Vues | `reservations/index.ejs`, `jour.ejs`, `non-livrees.ejs`, `livrees.ejs`, `partials/bon_reservation.ejs` ; `public/js/bon-qr.js` |
+| Tables | `reservations` (is_livre, date_livraison, nom_livreur, id_vente), `ventes`, `paiements`, `bons_enlevement` (origine `reservation`) |
+
+## 1.9 Module Tickets
+
+**But** : servir une personne envoyée par un client qui a appelé le patron.
+
+**Règles métier**
+- Statuts : « NON LIVRE » → « BON REMIS » → « LIVRE » → « VENTE EFFECTUEE » ; « ANNULE ».
+- Bon à l'ouverture (si `bonsActifs`), non imprimé ; « Remettre le bon » seulement depuis « NON LIVRE », avec trace (qui, quand) ; fiche A5 réimprimable.
+- Modification et annulation tant que rien n'est retiré.
+- « Effectuer vente » : quantité retirée × 350 F (`PRIX_UNITAIRE_TICKET`), refusée si rien n'est retiré, bon clôturé ; livreur de la vente = « chauffeur - voiture ».
+
+|~ 22 | 78 |
+| Élément | Fichiers |
+|---|---|
+| Route | `routes/ticket.js` (`/tickets` : index, createOrUpdate, delete/:id, livre/:id, vente/:id, `:id/bon`) |
+| Contrôleur | `ticketController.js` (`livrer` = remise du bon, `vente`, `ficheBon`) |
+| Service | `services/ticketsBons.js` (`STATUT`, `creerBonTicket`, `verifierModifiable`, `majApresMouvement`, `creerBonsManquants`) |
+| Vues | `tickets/index.ejs`, `tickets/bon.ejs` |
+| Tables | `tickets` (statut, date_remise_bon, id_user_remise), `bons_enlevement` (origine `ticket`), `ventes`, `paiements` |
+
+## 1.10 Module Caisse (clôture et remises)
+
+**But** : savoir à tout moment où est l'argent encaissé.
+
+**Règles métier**
+- Clôture : profil présent dans `DESTINATAIRES` de `config/caisse.js` ; date ≥ `DATE_DEBUT` et ≤ aujourd'hui ; une seule fois par jour ; total > 0. La journée est créée avec le montant encaissé figé, puis une remise « en attente » part vers le destinataire.
+- Montant remis ≤ montant détenu ; un écart exige un commentaire ; une journée n'est que dans une seule remise en attente.
+- L'argent change de détenteur seulement quand le destinataire accepte (`montant_detenu` = montant remis). Refus avec motif ; annulation par l'expéditeur tant que la remise est en attente.
+- Après clôture, tout paiement > 0 à cette date est refusé pour cette personne (ventes, versements, validations de commande, tickets, réservations, chargements de carte, versements revendeur). L'admin ne clôture pas.
+- Suivi : l'admin voit tout ; le gestionnaire ses journées et celles passées par lui ; le caissier les siennes.
+
+|~ 22 | 78 |
+| Élément | Fichiers |
+|---|---|
+| Route | `routes/caisse.js` (`/caisse` : index, cloturer, remettre, remises/:id/annuler, recevoir, remises/:id/accepter, remises/:id/refuser, suivi) |
+| Contrôleur | `caisseController.js` (`executer` : transaction + `ErreurCaisse`) |
+| Service | `services/caisse.js` : `montantEncaisse`, `journeesACloturer`, `verifierJourneeNonCloturee`, `destinatairesPossibles`, `creerRemise`, `cloturer`, `accepter`, `refuser`, `annuler`, `journeesDetenues`, `remises`, `suivi`, `nbRemisesARecevoir` |
+| Vues | `caisse/index.ejs`, `recevoir.ejs`, `suivi.ejs` ; `public/js/caisse.js` |
+| Tables | `paiements` (`id_user` = encaisseur), `caisse_journees` (unicité id_user + date), `caisse_remises` (statut `en_attente` / `recue` / `refusee` / `annulee`), `caisse_remise_lignes` |
+
+## 1.11 Module Cartes
+
+**But** : servir la famille et les clients prépayés avec une carte à code-barres, sans erreur ni fraude.
+
+**Règles métier**
+- Une seule carte active par titulaire ; numéro unique pour toutes les cartes ; remplacement = ancienne désactivée (`remplacee_par`) + transfert du solde par deux lignes du relevé.
+- Relevé jamais modifié ; annulation = ligne inverse (une seule par ligne, pas d'annulation d'une annulation ni d'un transfert). `solde_sachets` est mis à jour avec chaque ligne et n'est jamais négatif ; `verifierSoldes()` contrôle qu'il égale la somme du relevé.
+- Famille : autorisé = plus petit reste des périodes réglées (plafond + exceptions − dotations non annulées) ; membre sans aucun plafond refusé ; comptage sur toutes les cartes du membre ; périodes à l'heure de Niamey (jour, semaine du lundi au dimanche, mois). Plafonds : entiers ≥ 1 ou vides, jour ≤ semaine ≤ mois.
+- Dotation et retrait : bon + ligne du relevé dans la même transaction ; quantité prise ou solde débité **dès le bon** ; impossibles si `bonsActifs` est faux. Annulation d'un bon de carte seulement si l'usine n'a rien remis (`quantite_enlevee = 0`).
+- Chargement : vente de type `carte` payée en totalité + paiement (contrôle de clôture) + ligne `chargement` ; prix saisi, prérempli avec le dernier chargement du client ; refusé pour le client Anonyme. Pas de remboursement du reste d'une carte.
+- Annulation d'un chargement (admin) : refusée si la carte est remplacée, si le chargement est déjà utilisé (solde < quantité) ou déjà annulé ; la vente est annulée comme une vente normale.
+- Pas de code PIN ni de limite par retrait (décision du 27/11/2026) : le caissier vérifie le nom affiché.
+
+|~ 22 | 78 |
+| Élément | Fichiers |
+|---|---|
+| Routes | `routes/carte.js` (`/cartes` : imprimer, remplacer) ; `routes/carteCaisse.js` (`/caisse-cartes` : lire, doter, bon/:id, bon/:id/annuler, exception, exception/:id/annuler, charger, recu/:id, retirer, bon-client/:id, bon-client/:id/annuler, releve/:client, chargement/:id/annuler) ; `routes/membre.js` (`/membres` : index, createOrUpdate, activer/:id, plafonds/:id, exception/:id, exception/annuler/:mouvement, statistiques, statistiques/:id) |
+| Contrôleurs | `carteController.js`, `carteCaisseController.js` (`lireNumero`), `membreController.js`, `clientController.js` |
+| Services | `cartes.js` (numéro + Luhn, impression, remplacement, `codeBarresSVG`) ; `carteComptes.js` (relevé, plafonds, exceptions, annulations) ; `carteOperations.js` (dotation, chargement, retrait avec bon, annulations, reçus) ; `carteReleve.js` ; `statsFamille.js` |
+| Vues | `cartes/lire.ejs`, `bon_famille.ejs`, `bon_client.ejs`, `recu_chargement.ejs`, `releve.ejs`, `impression.ejs` ; `membres/index.ejs`, `statistiques.ejs`, `statistiques_membre.ejs` ; fiche papier `server/fiche-cartes.html` |
+| Tables | `cartes`, `carte_mouvements`, `membres_famille`, `bons_enlevement` (origines `carte_famille`, `carte_prepaye`), `ventes`, `paiements` |
+| Réglages | `config/carte.js` (textes imprimés), `config/constantes.js` (`ID_CLIENT_ANONYME`, `PRIX_SACHET_ESTIME`) |
+
+Impression des cartes : PDF de 2 pages au format carte PVC (85,6 × 54 mm) par carte (recto code-barres + nom, verso), en lot possible ; deux modèles (client bleu, famille orange).
+
+## 1.12 Module Revendeurs
+
+**But** : gérer la journée du revendeur côté web, son suivi, ses dettes et les vérifications de l'admin.
+
+**Règles métier**
+- Une demande active par jour ; journée précédente chargée non clôturée → demande refusée.
+- Validation : quantité > 0, bonus ≥ 0 saisi (aucun calcul) → un bon du total ; modification ou annulation seulement avant le chargement (le bon suit ou est annulé).
+- Chargement en totalité, par l'usine ; ventes refusées si non chargé, clôturé ou au-delà du reste (chargé hors bonus − ventes `ventes_tmp` du jour).
+- Clôture tout ou rien : demande non validée annulée ; validée non chargée → refus ; validation automatique des ventes et versements (`services/validationRevendeur.js`, tables `_tmp` → `clients` / `ventes` / `paiements` au nom du revendeur) ; remise si encaissé > 0.
+- Clôture de secours : motif obligatoire, journée chargée seulement, `cloture_par = 'gestionnaire'` ; remise à soi-même acceptée tout de suite.
+- Retour du soir : après la clôture ; dette = manque sachets + manque bonus ; surplus = anomalie ; sachets remis sur le bon puis bon « clôturé » ; journée `controlee` ; définitif.
+- Rattrapage manuel des anciennes données (envoyées avant la journée du revendeur) : admin, refusé pour toute date qui a une journée.
+- Création d'un revendeur = compte utilisateur `revendeur` (login = initiale du prénom + nom, mot de passe « 1234 ») ; suppression logique + compte désactivé.
+
+|~ 22 | 78 |
+| Élément | Fichiers |
+|---|---|
+| Routes | `routes/journeeRevendeur.js` (`/journees-revendeur` : index, valider/:id, modifier/:id, annuler/:id, demande, charger, secours/:id, retour/:id) ; `routes/revendeur.js` (`/revendeurs` : index, createOrUpdate, detail/:id, delete/:id, recette/jour, recette/periode, sync, dettes, dettes/:id, verifier et ses trois actions « marquer vérifiée ») |
+| Contrôleurs | `journeeRevendeurController.js`, `revendeurController.js`, `revendeurRecetteController.js`, `syncRevendeurController.js`, `suiviRevendeurController.js` ; API : `mobileJourneeController.js`, `mobileDataController.js`, `scanRevendeurController.js` |
+| Services | `journeeRevendeur.js` (`demander`, `modifierDemande`, `annulerDemande`, `valider`, `modifier`, `annuler`, `charger`, `vendu`, `etat`, `verifierVente`, `enregistrerRetour`, `encaisseDuJour`, `cloturer`, `journeeAnterieureNonCloturee`) ; `validationRevendeur.js` ; `caisse.js` |
+| Vues | `journees_revendeur/index.ejs`, `retour.ejs`, `secours.ejs` ; `revendeurs/index.ejs`, `detail.ejs`, `recette_jour.ejs`, `recette_periode.ejs`, `suivi.ejs`, `dettes.ejs`, `dettes_detail.ejs`, `verifier.ejs` |
+| Tables | `revendeurs`, `journees_revendeur`, `chargements_revendeur`, `retours_revendeur`, `clients_tmp`, `ventes_tmp`, `paiements_tmp`, `client_client_tmp`, `caisse_*`, `bons_enlevement` (origine `revendeur`) |
+
+La page « À vérifier » (admin seul) regroupe trois listes : anomalies de retour, clôtures de secours, opérations de « BAMTI Usine » acceptées malgré un problème (badge « En retard » après 48 h). « Marquer vérifiée » exige un commentaire et ne corrige rien : la correction passe par l'inventaire ou un retour.
+
+### Envois refusés de l'application revendeur (correction G1, décembre 2026)
+
+Avant : un élément refusé à la synchronisation restait à vie sur le téléphone et bloquait la clôture.
+
+- **Serveur** (`services/envoisRefuses.js`, table `envois_refuses`) : chaque vente / versement refusé est gardé (une ligne par uuid : contenu JSON, dernier motif, nombre d'envois, état `en_attente` / `acceptee` / `rejetee`, décision) ; `POST /api/mobile/sync` renvoie `resultats.refuses` ; élément rejeté → renvoyé « rejetee » sans être enregistré (versements de la vente aussi) ; refusé puis passé → « acceptee ».
+- **Web** : Revendeurs → « Envois refusés » (droit `revendeurs.envois`, admin et gestionnaire, pastille `envoisRefuses`) ; **forcer** seulement si reste à vendre insuffisant ou livraison de commande (vente normale, commande non touchée ; refusé si la journée est clôturée) ; **rejeter** avec motif ; envois forcés vérifiés par l'admin dans « À vérifier » (`verifie_par`…).
+- **Application** : statut `refusee` + `motif_refus` (« Refusée » en rouge), alertes de rejet (`stores/alertesStore.ts`), argent rejeté retiré de l'encaissé, clôture bloquée avec un message clair, quantité à virgule refusée (B3).
+- **Tests** : `server/tests/serveur/envois-refuses.test.js` (9), `revendeur/tests/unit/envoisRefuses.spec.ts` (7).
+
+## 1.13 Modules Paramètres, Dépenses et Facture proforma
+
+|~ 18 | 36 | 46 |
+| Module | Fichiers | Règles |
+|---|---|---|
+| Clients | `routes/clients.js` (`/personnes`), `clientController.js`, `personnes/index.ejs` ; table `clients` | Nom obligatoire ; suppression logique (`deletedAt`, bouton désactivé) ; colonne « Carte » ; client Anonyme = id 1 |
+| Engins | `routes/engin.js`, `enginController.js`, `engin/index.ejs` ; table `engins` | Libellé unique ; suppression logique |
+| Types de dépense | `routes/type_depense.js`, `typeDepenseController.js`, `type_depense/index.ejs` ; table `type_depenses` | Libellé unique ; suppression logique |
+| Dépenses | `routes/depense.js` (index, createOrUpdate, delete/:id, validate/:id, filtre, non-valide), `depenseController.js` ; table `depenses` | Création « non validée » ; modification et suppression interdites une fois validée ; seul l'auteur (ou l'admin) modifie ; validation admin ; filtrage sur les dépenses validées |
+| Facture proforma | `routes/facture.js`, `factureController.js`, `facture/proforma.ejs`, `utils/nombreEnLettres.js` | Modèle Word `public/modeldoc/facture_proforma.docx`, PDF par LibreOffice (repli .docx) ; rien n'est enregistré |
+
+## 1.14 Modules Matières et Matériel
+
+|~ 18 | 36 | 46 |
+| Module | Fichiers | Règles |
+|---|---|---|
+| Matières | `routes/mvt_matiere.js`, `mvtMatiereController.js`, vues `mvt_matieres/index`, `filtre`, `non_valide` ; table `mvt_matieres` | Deux matières (SACHET PURE WATER, EMBALLAGE), en KG ; utilisation et rebus en négatif, prix 0 ; stock = Σ des mouvements **validés** ; validé = non modifiable ; seuils `.env` (`SEUIL_SACHET_PURE_WATER`, `SEUIL_EMBALLAGE`) |
+| Matériel | `routes/materiel.js`, `materielController.js`, vues `materiel/index`, `entree`, `sortie`, `rebut`, `statistiques` ; tables `materiels`, `materiel_entrees`, `materiel_sorties`, `materiel_rebuts` | Stock = entrées − sorties − rebuts ; sortie et rebut refusés au-delà du stock (tout ou rien) ; libellé unique ; stock critique par matériel ; pas de modification des mouvements |
+
+Droits uniques `mvt_matieres` et `materiel` : admin, gestionnaire, magasinier (y compris pour valider).
+
+## 1.15 Modules Personnel, Congés et Paie
+
+|~ 18 | 40 | 42 |
+| Module | Fichiers | Règles |
+|---|---|---|
+| Personnel | `routes/personnels.js` (`/person`), `personnelController.js`, `person/index.ejs` ; tables `personnels`, `service_person`, `profils` | Dates jamais dans le futur ; historique prise / fin de service ; fin de service refusée pendant un congé ; le personnel n'est pas un compte utilisateur |
+| Congés | `routes/conge.js`, `congeController.js` ; `routes/planification.js`, `planificationController.js` ; tables `conges`, `planifications` | Agent actif avec 12 mois de service ; planification sans chevauchement, validable à J−7 ; annulation avant le départ seulement |
+| Paie | `routes/montant_personnel.js`, `routes/avance_personnel.js`, `routes/salaire.js` et leurs contrôleurs ; tables `montant_personnel`, `personnel_avances`, `salaires`, vue `vsalaires` | Avance ≠ 0 (gratification positive, autres négatives), refusée après la paie du mois ; une génération par mois ; tous les actifs doivent avoir un salaire de base ; refus si un salaire ou un « à payer » est négatif |
+
+Droits : `personnel`, `conge`, `planification` : admin, gestionnaire ; `montant_personnel`, `personnel_avance`, `salaire` : admin.
+
+## 1.16 Utilisateurs, journaux, sauvegardes, rapports, tableau de bord
+
+|~ 20 | 40 | 40 |
+| Module | Fichiers | Règles |
+|---|---|---|
+| Utilisateurs | `routes/users.js`, `userController.js`, `users/index.ejs` ; table `users` | Mot de passe par défaut « 1234 » (création, réinitialisation) ; login unique ; les revendeurs se créent dans le module Revendeurs |
+| Mot de passe | `routes/mdp.js`, `mdpController.js`, `users/change-pass.ejs` | Droit `mdp` ; aucun message de succès (A7) |
+| Profils (postes) | `routes/profil.js`, `profilController.js` ; table `profils` | Postes du personnel, sans lien avec les droits |
+| Logs | `routes/log.js`, `logController.js`, `utils/activiteUtilisateur.js`, `utils/journalConnexion.js` ; tables `user_logs`, `users.derniere_activite` | « Connecté » = activité depuis moins de `CONNEXION_ACTIVE_MINUTES` (15) sans déconnexion |
+| Sauvegardes | `routes/backup.js`, `backupController.js`, `views/backups.ejs` | `mysqldump` de toute la base dans `BACKUP_DIR` ; téléchargement protégé par `path.basename` ; restauration hors application |
+| Rapports | `routes/rapport.js`, `rapportController.js`, `services/rapport/` (index, donnees, pdf, mail, periode) ; table `rapports_envoyes` | Journalier, hebdomadaire, mensuel ; envoi automatique si `RAPPORT_ACTIF=true`, vérification toutes les 30 min à partir de `RAPPORT_HEURE_ENVOI`, 5 tentatives au plus |
+| Tableau de bord | `routes/dashboard.js`, `dashboardController.js`, `dashboard/index.ejs` | Requêtes SQL sur des vues (`situation_general`, `situation_detail_vente`…) ; liste « Année » figée à 2025-2026 |
+
+## 1.17 Modèle de données
+
+La structure de la base est donnée par les SQL de `server/commandes.txt` (pas de `sequelize.sync`). Les modèles sont dans `server/models/`. Tables du projet « stock réel », des revendeurs, de la caisse et des cartes :
+
+|~ 22 | 26 | 52 |
+| Table | Rôle | Champs clés |
+|---|---|---|
+| `bons_enlevement` | Un bon par source | `code` (10 chiffres, unique avec `tournees.code`), `origine_type` (vente, commande, reservation, ticket, carte_famille, carte_prepaye, revendeur), `origine_id`, `id_client`, `id_carte`, `beneficiaire`, `quantite_due`, `quantite_enlevee`, `statut`, `date_bon`, `id_user` |
+| `mouvements_stock` | Tout mouvement physique | `uuid` (unique), `type` (enlevement, retour, perte, ajustement), `quantite` (signée), `id_bon`, `id_tournee`, `id_inventaire`, `id_mouvement_annule` (unique), `id_user`, `source` (web, mobile), `date_operation`, `anomalie`, `motif`, `anomalie_verifiee_par` / `_le` / `_commentaire` |
+| `inventaires` | Comptages | `date_inventaire`, `stock_compte`, `stock_calcule`, `ecart`, `observation`, `id_user` |
+| `stock_sachet_entrees` | Production | `quantite`, `date_production`, `observation`, `uuid`, `id_user` |
+| `stock_sachet_sorties` | Sorties de l'ancien système (historique, plus alimentée après la bascule) | `quantite`, `date_sortie`, `motif`, `id_vente` |
+| `tournees` | Feuille de livraison | `code`, `type` (commande, reservation), `date_tournee`, `livreur`, `immatriculation`, `statut` (preparee, partie, rentree, annulee), `id_user_creation` / `_depart` / `_retour` / `_annulation`, `uuid_depart`, `uuid_retour`, `commentaire_retour`, `motif_annulation` |
+| `tournee_lignes` | Bons d'une tournée | `id_tournee`, `id_bon`, `quantite_prevue`, `quantite_chargee`, `quantite_ramenee` |
+| `journees_revendeur` | Une journée par revendeur et par date | `id_user`, `date_journee`, `statut` (ouverte, cloturee, controlee), `cloture_par`, `id_user_cloture`, `date_cloture`, `commentaire_cloture`, `secours_verifie_par` / `_le` / `_commentaire`, `id_caisse_journee` |
+| `chargements_revendeur` | Demande → validation → chargement (plusieurs par journée possibles) | `uuid`, `id_journee`, `quantite_demandee`, `quantite`, `bonus`, `statut` (demandee, validee, chargee, annulee), `id_bon`, `source_demande`, auteurs et dates, `motif_annulation` |
+| `retours_revendeur` | Retour du soir | `id_journee`, `charge`, `bonus_charge`, `vendu`, `ramene`, `bonus_ramene`, `bonus_correct`, `manque_bonus`, `manque_sachets`, `surplus`, `dette`, `anomalie`, champs de vérification, `commentaire`, `id_user` |
+| `revendeurs` | Fiche revendeur | `nom`, `prenom`, `telephone`, `adresse`, `gain_par_sachet`, `id_user`, `deletedAt` |
+| `clients_tmp`, `ventes_tmp`, `paiements_tmp`, `client_client_tmp` | Données reçues des téléphones revendeurs avant validation | `uuid` (unique), `is_sync`, `id_vente_officielle` ; correspondance client provisoire → client |
+| `caisse_journees` | Journée de caisse | `id_user`, `date`, `montant_encaisse` (figé), `id_detenteur`, `montant_detenu` |
+| `caisse_remises`, `caisse_remise_lignes` | Remises d'argent | `id_expediteur`, `id_destinataire`, `statut`, `commentaire_refus`, `date_reponse` ; lignes : `id_journee`, `montant_attendu`, `montant_remis`, `commentaire_ecart` |
+| `cartes` | Cartes client et famille | `numero` (CHAR 12, unique), `type` (client, famille), `id_client`, `id_membre`, `solde_sachets`, `actif`, `remplacee_par`, `motif_desactivation`, `date_desactivation` |
+| `carte_mouvements` | Relevé d'une carte | `id_carte`, `type` (chargement, retrait, dotation, exception, transfert_sortant, transfert_entrant, annulation), `quantite` (> 0), `effet_solde` (signé), `id_vente`, `id_bon`, `id_mouvement_annule` (unique), `motif`, `id_user`, `date_operation` |
+| `membres_famille` | Membres de la famille | `nom`, `prenom`, `telephone`, `actif`, `plafond_jour`, `plafond_semaine`, `plafond_mois`, `plafonds_modifies_le`, `plafonds_modifies_par` |
+
+Tables de gestion courante :
+
+|~ 30 | 70 |
+| Table | Rôle |
+|---|---|
+| `users`, `user_logs` | Comptes (profil ENUM : admin, visualisation, caissier, magasinier, revendeur, gestionnaire, usine ; `isActive`, `derniere_activite`, `derniere_source`) et journal de connexion |
+| `clients` | Clients (suppression logique) |
+| `ventes`, `paiements`, `ventes_annuler` | Ventes (`uuid`, `type_vente`, `type_paiement`, `prix_unitaire`, `livreur`), paiements (`uuid`, `id_user` = encaisseur), copies des ventes annulées |
+| `commandes`, `reservations`, `tickets` | Sources de bons (voir modules) |
+| `depenses`, `type_depenses`, `engins` | Dépenses et paramètres |
+| `mvt_matieres`, `materiels`, `materiel_entrees`, `materiel_sorties`, `materiel_rebuts` | Magasin |
+| `personnels`, `service_person`, `profils`, `conges`, `planifications`, `montant_personnel`, `personnel_avances`, `salaires` | Personnel et paie |
+| `rapports_envoyes` | Historique des rapports automatiques |
+
+> Le mode non strict de MySQL enregistre une valeur d'ENUM inconnue comme une chaîne vide, sans erreur (cas vécu : comptes « usine » au profil vide). Le script `verifierBase.js` contrôle les tables, les colonnes et les valeurs d'ENUM.
+
+## 1.18 API mobiles
+
+### API de l'application revendeur
+
+Préfixes `/api/mobile/auth` (`routes/api/auth.js`, `mobileAuthController.js`) et `/api/mobile` (`routes/api/mobile.js`, `mobileDataController.js`, `mobileJourneeController.js`). Toutes les routes sauf `login` exigent un jeton revendeur (`authJwt`). Chaque revendeur ne voit que sa journée et ses données.
+
+|~ 10 | 32 | 58 |
+| Méthode | Chemin | Rôle |
+|---|---|---|
+| POST | `/api/mobile/auth/login` | Connexion (profil revendeur actif) : jeton 7 jours, utilisateur (`id_revendeur`, `gain_par_sachet`), `offline_users` |
+| POST | `/api/mobile/auth/logout` | Journalise la déconnexion (non appelée par l'application) |
+| GET | `/api/mobile/auth/me` | Profil à jour (403 si désactivé) |
+| GET | `/api/mobile/auth/offline-users` | Revendeurs actifs + empreintes bcrypt (connexion hors ligne) |
+| POST | `/api/mobile/auth/change-password` | Changer le mot de passe (≥ 4 caractères) |
+| GET | `/api/mobile/restore` | Clients officiels + clients du revendeur en attente, ses ventes et versements `_tmp` avec uuid et état |
+| POST | `/api/mobile/sync` | Envoi groupé clients / ventes / versements vers les tables `_tmp` ; anti-doublon par uuid ; 426 sans uuid ; contrôle `verifierVente` ; réponse `acceptes` + `erreurs` |
+| GET | `/api/mobile/journee` | État complet de la journée (demande, bon + QR SVG, chargé, vendu, reste, encaissé, remise, destinataires, journée oubliée) |
+| POST, PUT, DELETE | `/api/mobile/journee/demande` | Créer (avec uuid), modifier, annuler la demande du jour |
+| POST | `/api/mobile/journee/cloturer` | Clôture (date facultative pour une journée oubliée), destinataire, montant, commentaire |
+| POST | `/api/mobile/journee/remise/annuler` | Annuler la remise en attente |
+| POST | `/api/mobile/journee/remise/renvoyer` | Renvoyer l'argent après refus ou annulation |
+| GET | `/api/mobile/recette/jour`, `/recette/periode` | Ventes `_tmp` et totaux (jour, période) |
+| GET, POST, PUT, DELETE | `/api/mobile/clients`, `/clients/:id` | Liste, création, modification, suppression logique d'un client (seule la suppression est utilisée) |
+| GET | `/api/mobile/bootstrap`, `/api/mobile/redevables` | Anciennes routes, non utilisées |
+
+Désactivées (commentées) : `POST /ventes`, `PUT` et `DELETE /ventes/:id`, `POST /paiements` (elles contournaient la journée du revendeur).
+
+### API de l'application « BAMTI Usine »
+
+Préfixe `/api/scan` (`routes/api/scan.js`, contrôleurs `scanController.js`, `scanRevendeurController.js`, `scanStockController.js`, `scanTourneeController.js`). Toutes les réponses portent `heure_serveur` et `fuseau_minutes`. Hors `login`, tout passe par `authScan` puis `exigerDroit`.
+
+|~ 10 | 34 | 24 | 32 |
+| Méthode | Chemin | Droit | Rôle |
+|---|---|---|---|
+| POST | `/auth/login` | — | Connexion usine ou gestionnaire ; jeton `app: 'scan'` 7 jours ; liste des droits |
+| POST | `/auth/change-password` | connecté | Changer le mot de passe du compte |
+| GET | `/bons/:code` | `scan.consulter` | Détail d'un bon et 10 derniers mouvements |
+| POST | `/bons/enlever` | `stock.scanner` | Retrait en ligne (uuid, date_operation) |
+| POST | `/bons/retourner` | `stock.scanner` | Retour en ligne (motif) |
+| GET | `/bons-ouverts` | `stock.scanner` | Copie des bons ouverts et partiels pour le hors ligne |
+| POST | `/sync` | `stock.scanner` | Envoi groupé des retraits et retours hors ligne ; conflit = anomalie |
+| GET | `/mes-operations` | `scan.consulter` | Opérations du jour de la personne (tournées regroupées) |
+| GET | `/revendeurs` | `scan.consulter` | À charger, en tournée, retours à faire |
+| POST | `/revendeurs/charger` | `journees_revendeur.charger` | Chargement en totalité par numéro de bon |
+| GET, POST | `/revendeurs/retour/:journee` | `journees_revendeur.retour` | Chiffres puis enregistrement du retour du soir |
+| GET | `/stock` | `scan.consulter` | Physique, engagé, disponible |
+| POST, GET | `/production` | `stock_sachet.produire` / `scan.consulter` | Saisir (aujourd'hui ou hier) / productions du jour |
+| POST, GET | `/pertes` | `stock.perte` / `scan.consulter` | Saisir / pertes du jour |
+| POST | `/inventaire/verifier`, `/inventaire/valider` | `stock.inventaire` | Comparer puis valider (409 si le stock a bougé) |
+| GET | `/lire/:code` | `scan.consulter` | Dit si le numéro est un bon ou une tournée |
+| GET | `/tournees`, `/tournees/:code` | `scan.consulter` | Feuilles à charger et à rentrer ; détail |
+| POST | `/tournees/:code/depart`, `/tournees/:code/retour` | `stock.scanner` | Départ et retour d'une tournée |
+
+Codes de réponse : 400 règle métier (message affiché tel quel), 401 session, 403 droit ou compte, 404 introuvable, 409 inventaire, 426 application revendeur trop ancienne, 500 erreur serveur. Contrôles d'heure côté serveur : opération plus de 5 min dans le futur refusée ; plus de 7 jours refusée ; reçue plus de 24 h après la saisie → anomalie.
+
+## 1.19 Configuration
+
+|~ 24 | 76 |
+| Fichier | Contenu |
+|---|---|
+| `config/stock.js` | `bonsActifs` (interrupteur unique de la bascule, **à true dans la copie de travail**), `ancienneteOrange: 7`, `ancienneteRouge: 30`, `rappelInventaireJours: 7` |
+| `config/caisse.js` | `DATE_DEBUT: '2026-10-25'` (premier jour clôturable) ; `DESTINATAIRES` : caissier, gestionnaire et revendeur remettent à un gestionnaire ou à l'admin |
+| `config/constantes.js` | `ID_CLIENT_ANONYME: 1`, `PRIX_UNITAIRE_TICKET: 350`, `PRIX_SACHET_ESTIME: 350` (valeur estimée des statistiques famille, à confirmer avec le patron) |
+| `config/carte.js` | Textes, adresse et couleurs imprimés sur les cartes |
+| `config/permissions.js`, `config/menu.js` | Droits et menu (voir 1.2 et 1.3) |
+| `config/db.js` | Connexion Sequelize : `bamti_gestion` (ou `bamti_test` si `NODE_ENV=test`), `root` sans mot de passe, `localhost`, `timezone: '+01:00'` ; écrit en dur |
+| `.env` | `JWT_SECRET`, `JWT_EXPIRES_IN` (7d), `DB_HOST` / `PORT` / `USER` / `PASSWORD` / `NAME` (sauvegardes), `BACKUP_DIR`, `SEUIL_SACHET_PURE_WATER`, `SEUIL_EMBALLAGE`, `CONNEXION_ACTIVE_MINUTES`, `RAPPORT_ACTIF`, `RAPPORT_HEURE_ENVOI`, `RAPPORT_TIMEZONE` (Africa/Niamey), `RAPPORT_EMAIL_DESTINATAIRE`, `SMTP_HOST` / `PORT` / `USER` / `PASSWORD` / `FROM` |
+
+!> `JWT_SECRET` absent du `.env` = valeur par défaut connue de tous : il faut le définir en production. `config/stock.js` doit être vérifié avant tout déploiement : `bonsActifs` ne passe à `true` en production qu'au jour de la bascule, après l'inventaire initial.
+
+## 1.20 Scripts d'exploitation
+
+Les scripts sont dans `server/scripts/` et se lancent depuis `server/` (`node scripts/<nom>.js`).
+
+|~ 26 | 46 | 10 | 18 |
+| Script | Rôle | Écrit ? | Quand |
+|---|---|---|---|
+| `verifierBase.js` | Compare les modèles à la base : tables, colonnes, valeurs d'ENUM ; signale le mode non strict ; affiche l'heure du serveur et l'écart MySQL / Node | Non | Avant et après le SQL de chaque déploiement |
+| `bascule.js` | Crée les bons manquants : commandes en attente, réservations non livrées, tickets « NON LIVRE ». Refuse si `bonsActifs` est faux ; relancer ne crée rien de plus | **Oui** | Une fois, le jour de la bascule |
+| `bonsCommandesEnAttente.js`, `bonsReservationsNonLivrees.js`, `bonsTicketsNonLivres.js` | Chaque partie de la bascule, séparément | **Oui** | Si besoin |
+| `controleCartes.js` | Contrôle des cartes : soldes = relevé, membres sans carte ou sans plafond, solde sur une carte remplacée, bons de cartes non remis, interrupteur | Non | Premier jour, puis de temps en temps |
+| `testStockEau.js` | Vérifie les règles de `stockEau.js` dans une transaction annulée à la fin | Non (annulé) | Contrôle technique |
+| `genererModeleRapport.js` | Génère le modèle Word du rapport d'activité | Fichier | Rarement |
+
+!> Ne lancer aucun script qui écrit dans `bamti_gestion` sans accord, et lire `config/stock.js` (`bonsActifs`) d'abord.
+
+## 1.21 Déploiement
+
+Décision du 26 novembre 2026 : tout est déployé **ensemble, le même jour** (synchronisation par uuid, journée du revendeur, stock réel, « BAMTI Usine », tournées, tickets, cartes). La référence détaillée est la procédure « DÉPLOIEMENT GLOBAL » de `server/commandes.txt` (à partir de la ligne 1126) ; la fiche à cocher `fiche-deploiement.html` (racine du projet) la résume.
+
+#### Les jours d'avant
+- Code commité sur la branche principale (serveur, usine, revendeur).
+- Clés de signature créées et sauvegardées en deux copies : `bamti-usine.jks` et `bamti-revendeur.jks` avec leur `keystore.properties` (jamais dans Git).
+- APK de production fabriquées (`npm run apk` dans `usine/` puis `revendeur/`, après suppression de `.env.local`).
+- Serveur de production : `.env` avec `JWT_SECRET` et `RAPPORT_TIMEZONE=Africa/Niamey`, heure réglée automatiquement (NTP).
+- Formations (revendeurs, usine, caissière, livreurs, gestionnaire, admin, patron) et fiches imprimées : `usine/fiche-usine.html`, `server/fiche-caisse.html`, `server/fiche-cartes.html`.
+- Matériel essayé : lecteur AQ-2210, impression A5, tablettes en date et heure automatiques.
+
+#### La veille
+- Chaque revendeur synchronise avec l'**ancienne** application jusqu'à ne plus rien avoir (le nouveau serveur refuse les envois sans uuid).
+- Inventaire initial préparé.
+
+#### Le jour J, dans l'ordre
+1. Sauvegarde `mysqldump` de la production, copie hors du serveur.
+2. SQL dans l'ordre des sections de `commandes.txt` : paiements id_user ; clôture de caisse ; stock réel Étape 0 ; uuid revendeur ; cartes ; annulation d'une perte ; journée du revendeur ; vérifications admin ; profil usine ; production depuis le scan ; anomalies de l'application ; tournées ; immatriculation ; tickets et bons ; compte des cartes ; plafonds famille ; chargement carte client.
+3. `node scripts/verifierBase.js` jusqu'à « Tout est en place ».
+4. Code du serveur + `npm install` (dépendance `bwip-js`) ; vérification de `config/stock.js` et `config/caisse.js`.
+5. Le jour de la bascule : inventaire initial, `bonsActifs: true`, puis `node scripts/bascule.js` ; redémarrage (`pm2 restart`).
+6. Création des comptes usine (une personne = un compte) ; cartes : membres, plafonds, impression, `node scripts/controleCartes.js`.
+7. Installation des APK (désinstaller l'ancienne application revendeur avant).
+8. Validation par l'admin des anciennes données en attente (Revendeurs → Suivi des revendeurs).
+
+#### Premier jour et retour arrière
+- Contrôles : circuit complet d'un revendeur, essais « BAMTI Usine » (scan, retrait, hors ligne, production, perte, inventaire, À vérifier), tournées, tickets ; le soir, aucune tournée en retard.
+- Retour arrière : ancien code + ancienne APK + restauration de la sauvegarde (tout ce qui a été saisi depuis est perdu : le noter sur papier), ou retour arrière SQL section par section.
+- Les premières semaines : un inventaire par semaine.
+
+## 1.22 Tests
+
+|~ 28 | 72 |
+| Élément | Détail |
+|---|---|
+| Outils | Jest + Supertest ; configuration `jest.config.js` (`maxWorkers: 1`, délai 30 s) |
+| Base | `bamti_test` uniquement (`NODE_ENV=test`, `tests/setup/env.js`) ; `tests/helpers/base.js` vide la base et refuse toute autre base |
+| Fichiers | 44 fichiers `tests/serveur/*.test.js` ; mode d'emploi et couverture dans `tests/LISEZMOI.md` |
+| Résultat | Suite complète lancée le 27 novembre 2026 : **1001 tests** (un échec corrigé puis le fichier relancé avec succès) |
+| Commandes | `npm test` (tout, environ 1 min 30) ; un fichier : `npx jest tests/serveur/<fichier>.test.js` |
+
+Domaines couverts : pages par profil (`pages`), ventes, caisse, réservations, commandes et tickets avec bons, stock, retrait, bons, pertes, inventaires, bascule, tournées (5 fichiers), API de scan (6 fichiers), profil usine, journée revendeur et ses écrans (8 fichiers), API mobile, cartes et famille (11 fichiers), contrôle de la base.
+
+!> Ne jamais lancer deux exécutions en même temps : elles vident la même base `bamti_test`. Tout nouveau SQL de `commandes.txt` doit aussi être passé sur `bamti_test`. Les tests remettent `bonsActifs` à `false` au début de chaque fichier (les fichiers qui en ont besoin le mettent à `true`).
+
+## 1.23 Limites et anomalies connues
+
+Constatées à la lecture du code ; non corrigées sauf mention.
+
+|~ 8 | 92 |
+| N° | Anomalie |
+|---|---|
+| A1 | « Accès refusé » redirige vers `/dashboard/index` sans mois ni année : route inexistante (page « Cannot GET ») ; boucle de redirection pour usine et magasinier (sans droit `dashboard`). Le message flash n'est affiché nulle part. |
+| A2 | Lien « Tableau de bord » réservé au profil visualisation alors que admin, gestionnaire et caissier ont le droit : à confirmer. |
+| A3 | Filtrage des ventes et des dépenses : champs `type="date"` (AAAA-MM-JJ) mais `convertToISO` attend JJ/MM/AAAA : dates invalides possibles. |
+| A4 | Fiche « Lire une carte » (client) : le badge « annulé » ne s'affichait jamais (liste calculée avant le chargement des opérations). **Corrigée le 28 novembre 2026** (le calcul est fait après le chargement des opérations dans `carteCaisseController.js`). |
+| A5 | Annuler une vente ou un chargement de carte après la clôture de la journée de l'encaisseur supprime le paiement sans recalculer `caisse_journees.montant_encaisse` : écart non tracé. |
+| A6 | `POST /commandes/createOrUpdate`, `/commandes/delete/:id`, `/tickets/createOrUpdate`, `/tickets/delete/:id`, `/tickets/vente/:id` ne revérifient pas `commandes.gerer` / `tickets.gerer` : seule la vue cache les boutons. |
+| A7 | Changement de mot de passe web : aucun message de succès. |
+| A8 | Pas de bouton « Modifier » pour les commandes et les tickets, alors que le serveur sait modifier. |
+| A9 | « Remettre le bon » (tickets) réservé au profil caissier en dur dans la vue : admin et gestionnaire ne peuvent pas le faire. |
+| A10 | Message des réservations « Retirez d'abord … à l'écran Retrait » : l'écran est réservé à l'usine. |
+| A11 | Fautes dans des messages (« Vente annuller », « Commande validé », « Ticket créée », « Nom chaffeur »…). |
+| A12 | Un versement depuis « Redevables » ou par un caissier redirige toujours vers la liste admin des ventes. |
+| A13 | Tableau de bord : liste « Année » figée (2025, 2026). |
+| A14 | `creerBon` ne vérifie pas le stock disponible : on peut vendre au-delà (le disponible devient rouge). |
+| A15 | Le magasinier n'a pas le droit `mdp` : il ne peut pas changer son mot de passe. |
+| A16 | Personnel : routes supprimer / activer / désactiver sans bouton ; `deletedBy` lit un champ inexistant (toujours « admin »). |
+| A17 | Matériel et Profils : le lien « Modifier » pointe vers une route inexistante (le formulaire est rempli par le script de la page). |
+| A18 | Matières : tout profil ayant accès peut valider un mouvement ; suppression par un lien GET. |
+| A19 | Avances : le message de refus après la paie parle de « crédit ou gratification » mais bloque tous les types. |
+| A20 | Statistiques sachets : « Sachets sortis » ne compte que l'ancien système. |
+| A21 | Sauvegardes triées par nom (jour en premier), pas par date. |
+| A22 | Sécurité : secret de session en dur, `JWT_SECRET` par défaut, `config/db.js` en dur (root sans mot de passe), CORS `*`. |
+| A23 | `bonsActifs: true` dans la copie de travail alors que la procédure demande `false` sauf le jour de la bascule. |
+| A24 | Recette du jour (revendeurs) calculée avec l'heure du serveur et non `aujourdhui()` (Niamey). |
+| A25 | Dettes des revendeurs : remboursement non géré (décision du patron en attente). |
+
+# Chapitre 2 — Application « BAMTI Usine »
+
+## 2.1 Objet et utilisateurs
+
+« BAMTI Usine » est l'application Android des tablettes de l'usine. Elle applique la règle d'or « **Aucun sachet ne sort sans scan** ». Elle sert à :
+- remettre des sachets à un client qui présente un bon, et ramener des sachets sur un bon ;
+- charger les revendeurs le matin et enregistrer leur retour du soir ;
+- charger les tournées des livreurs et enregistrer leur retour ;
+- saisir la production, les pertes et l'inventaire ;
+- voir le stock du moment et ses opérations du jour.
+
+La connexion n'est acceptée que pour les profils usine et gestionnaire (`PROFILS_SCAN`). Les droits renvoyés à la connexion pilotent les onglets et les boutons.
+
+|~ 32 | 12 | 16 | 40 |
+| Droit | Usine | Gestionnaire | Sert à |
+|---|---|---|---|
+| `scan.consulter` | oui | oui | Scanner, Livraisons, lire un bon ou une tournée, mes opérations, stock |
+| `stock.scanner` | oui | non | Retirer, ramener, copie hors ligne, envoi groupé, départ et retour de tournée |
+| `journees_revendeur.charger`, `.retour` | oui | non | Chargement et retour du soir des revendeurs |
+| `stock_sachet.produire`, `stock.perte`, `stock.inventaire` | oui | secours | Production, pertes, inventaire |
+
+Le gestionnaire voit tout en consultation et ne fait sortir aucun sachet ; ses saisies de secours portent le bandeau « Vous saisissez en secours ». Admin et magasinier n'ont pas accès.
+
+## 2.2 Technologies
+
+|~ 28 | 72 |
+| Élément | Choix |
+|---|---|
+| Cadre | Ionic 9 + Vue 3 + TypeScript, Vite, vue-router (`@ionic/vue-router`), modèle à onglets en bas |
+| Android | Capacitor 8, identifiant `com.bamti.usine`, nom « BAMTI Usine » ; écran de démarrage (logo, 1,5 s) |
+| Lecture des QR | ML Kit (`@capacitor-mlkit/barcode-scanning`) avec **modèle intégré** (lit sans Internet dès l'installation), format QR ; lampe ; vibration (`@capacitor/haptics`) |
+| Autres plugins | `@capacitor/app`, `keyboard`, `splash-screen`, `status-bar` |
+| Stockage local | `localStorage` |
+| Tests | Vitest (unitaires, jsdom, `@vue/test-utils`) ; Playwright (e2e) |
+| Thème | Clair uniquement, couleurs du logo (`src/theme/variables.css`) |
+
+## 2.3 Écrans
+
+|~ 18 | 30 | 52 |
+| Onglet | Visible si | Écrans |
+|---|---|---|
+| **Accueil** | Tout le monde | Stock du moment (disponible, à l'usine, réservé), actions rapides, « Mes opérations du jour » |
+| **Scanner** | `scan.consulter` | Caméra ou saisie du numéro → détail du bon (`/onglets/scanner/bon/:code`) : retirer, ramener, historique ; ou écran Tournée si le numéro est une feuille |
+| **Livraisons** | `scan.consulter` | Partie « Revendeurs » (à charger, retours à faire, en tournée) → chargement, retour du soir ; partie « Tournées » (à charger, à rentrer) → départ, retour |
+| **Stock** | Un des trois droits de saisie | Production, Pertes, Inventaire |
+| **Moi** | Tout le monde | Compte, session, mot de passe, déconnexion |
+
+- La pastille rouge de Livraisons (usine seulement) = revendeurs à charger + retours à faire + feuilles à charger + feuilles à rentrer. Elle se met à jour à l'ouverture, au retour au premier plan, sur l'Accueil et après chaque action ; pas d'interrogation permanente.
+- Garde du routeur : sans session → connexion ; onglet non permis → Accueil ; écran d'action sans le droit → liste de l'onglet ; adresse inconnue → Accueil.
+- Un bon de revendeur scanné en ligne par l'usine ouvre directement l'écran de chargement.
+- Écrans de réussite (coche ou point d'exclamation) avec « Scanner le bon suivant ».
+- Alerte « double remise » si le dernier retrait du bon date de moins de 30 minutes (alerte seulement).
+
+## 2.4 Fonctionnement hors ligne
+
+Principe (décisions du 26 novembre 2026) : l'usine continue à travailler sans réseau pour les opérations simples ; ce qui crée une dette, ferme une journée ou compare au stock du serveur exige Internet.
+
+|~ 46 | 54 |
+| Opération | Hors ligne ? |
+|---|---|
+| Connexion | **Non** (pas de connexion hors ligne) ; ensuite la session dure 7 jours |
+| Lire un bon | Oui, depuis la copie des bons ouverts |
+| Retirer, ramener sur un bon | **Oui** |
+| Production, pertes | **Oui** |
+| Stock du moment | Dernier chiffre connu, avec son heure |
+| Chargement et retour du soir des revendeurs | Non |
+| Départ et retour de tournée | Non |
+| Inventaire, mot de passe | Non |
+
+#### Bascule et file d'attente
+- Si le téléphone sait qu'il n'a pas de réseau, l'opération est gardée tout de suite. Sinon l'application essaie le serveur **5 secondes** au plus (retrait, retour, production, pertes, lecture) ; au-delà, l'opération reste sur la tablette. Les autres appels ont un délai de 15 secondes.
+- File `bamti_usine_file` (`services/file.ts`) : chaque opération garde son **uuid**, l'id et le nom de son auteur et l'heure de la saisie (`date_operation`). Statuts : « Sur le téléphone » ou « Refusée ».
+
+#### Envoi automatique (`services/envoiAuto.ts`)
+- Juste après chaque saisie, au retour du réseau, au retour au premier plan, toutes les 5 minutes, à l'ouverture et après une connexion ; bouton « Envoyer » du bandeau pour forcer.
+- Fonctionne même si personne n'est connecté. Un seul envoi à la fois. Retraits et retours partent en un envoi groupé (`POST /api/scan/sync`) ; production et pertes une par une.
+- Bandeau orange sous chaque en-tête tant qu'il reste une opération : « N opération(s) sur le téléphone », et « dont N de X : attend sa connexion » si le jeton de l'auteur a expiré.
+
+#### Copie des bons et conflits
+- Copie des bons ouverts et partiels (`bamti_usine_bons`, route `/bons-ouverts`, usine seule), mise à jour à l'ouverture, après chaque envoi et toutes les 5 minutes. Un retrait hors ligne baisse le reste affiché : un deuxième retrait du même bon sur la même tablette est bloqué. Un bon absent de la copie ne peut pas être lu hors ligne (message clair).
+- Conflit à l'envoi (bon retiré deux fois, devenu soldé, annulé, clôturé, dépassement) : le serveur **accepte** l'opération et la marque **en anomalie** ; elle apparaît « Anomalie » dans Mes opérations et sur la page web « À vérifier » (admin). Une opération reçue plus de 24 h après la saisie est aussi une anomalie.
+- Refus définitif du serveur (plus de 7 jours, production trop ancienne, bon introuvable) : gardée en rouge « Refusée : motif », plus jamais renvoyée, retirée par la personne après confirmation.
+
+#### Déconnexion avec des opérations en attente
+La déconnexion est toujours possible (pause). Les opérations partent **au nom de leur auteur** au retour du réseau, même si quelqu'un d'autre s'est connecté : la tablette garde le jeton de l'auteur uniquement pour cet envoi (`bamti_usine_jetons`), puis l'oublie.
+
+## 2.5 Horloge de la tablette
+
+Le serveur renvoie son heure et son fuseau à chaque réponse. `services/horloge.ts` compare : écart de plus de **5 minutes** ou fuseau différent de celui du Niger → horloge fausse.
+- À la connexion : la session ne s'ouvre pas, avec un message qui donne l'heure de la tablette et celle du serveur.
+- Pendant la session : écran bloquant « Réglez la date et l'heure » par-dessus tout, avec le bouton « J'ai réglé l'heure : vérifier ».
+- Sans réseau, rien n'est comparé ; le serveur refuse ensuite une opération datée de plus de 5 minutes dans le futur ou de plus de 7 jours.
+
+## 2.6 Session et sécurité
+
+- Jeton JWT marqué `app: 'scan'`, valable 7 jours, gardé dans `bamti_usine_session` ; la session se rouvre au démarrage tant que le jeton est valable. Un jeton revendeur est refusé ici, et inversement.
+- Réponse 401 ou jeton expiré : retour à la connexion (« Session expirée : reconnectez-vous. »). Une réponse 403 (droit manquant) ne ferme pas la session.
+- Le serveur relit le compte à chaque appel : désactivation ou changement de profil immédiats.
+- Chaque opération porte le nom de la personne connectée : une personne = un compte.
+- APK de production : serveur en **https** obligatoire (`https://eau.bam-ti.com`) ; le http n'est permis que hors production (`capacitor.config.ts`, `BAMTI_PRODUCTION=1`). En essai : `.env.local` (`VITE_API_BASE_URL`).
+- Le schéma Android interne (`androidScheme: 'http'`) ne doit jamais changer, sinon les données gardées sur la tablette sont perdues.
+
+## 2.7 Données gardées sur la tablette
+
+|~ 30 | 70 |
+| Clé `localStorage` | Contenu |
+|---|---|
+| `bamti_usine_session` | Jeton, utilisateur, droits, expiration |
+| `bamti_usine_file` | Opérations en attente ou refusées |
+| `bamti_usine_jetons` | Jetons des auteurs d'opérations en attente (pour l'envoi seulement) |
+| `bamti_usine_bons` | Copie des bons ouverts + heure de la copie |
+| `bamti_usine_stock` | Dernier stock connu + heure |
+
+## 2.8 Fichiers et services
+
+|~ 34 | 66 |
+| Fichier | Rôle |
+|---|---|
+| `src/main.ts` | Démarrage : session, file, copie des bons, envoi automatique, synchronisation au retour au premier plan |
+| `src/App.vue` | Routeur + écran bloquant de l'horloge |
+| `src/router/index.ts` | Routes, `meta.onglet` / `meta.droit`, gardes |
+| `src/views/` | `TabsPage`, `ConnexionPage`, `AccueilPage`, `ScannerPage`, `BonPage`, `RevendeursPage` (onglet Livraisons), `ChargerRevendeurPage`, `RetourRevendeurPage`, `TourneePage`, `StockPage`, `ProductionPage`, `PertesPage`, `InventairePage`, `MoiPage` |
+| `src/components/` | `EnTete`, `BandeauAttente`, `CompteurQuantite`, `EcranReussite`, `ListeTournees`, `BientotCarte` (inutilisé) |
+| `capacitor.config.ts` | Identifiant, nom, https en production, écran de démarrage |
+| `scripts/apk.mjs` | Fabrication et signature de l'APK avec garde-fous |
+| `fiche-usine.html` | Fiche A4 affichée à l'usine |
+
+|~ 22 | 78 |
+| Service (`src/services/`) | Rôle |
+|---|---|
+| `http.ts` | `apiRequest` (jeton, délais 15 s / 5 s, messages français, 401, lecture de l'heure du serveur), `ApiError`, `API_BASE_URL` |
+| `session.ts`, `auth.ts` | Session réactive, droits, connexion (contrôle de l'horloge), mot de passe, déconnexion |
+| `horloge.ts` | Contrôle de l'horloge et état `horloge.fausse` |
+| `file.ts`, `envoiAuto.ts` | File d'attente, jetons par auteur, envoi groupé, refus définitifs ; déclencheurs de l'envoi |
+| `bonsLocaux.ts`, `bons.ts` | Copie des bons ; lecture, retrait, retour, mes opérations (versions « ou garder » hors ligne), `nouvelUuid` |
+| `code.ts`, `lecteurQR.ts` | Numéro (séparateurs, AZERTY, 10 chiffres, affichage 5 + 5) ; ML Kit, lampe, vibration |
+| `regles.ts` | Règles pures : double remise, blocages, retour possible, motifs, calcul du retour revendeur, date de production, écart, tournées |
+| `revendeurs.ts`, `tournees.ts`, `stock.ts` | Appels et calculs de chaque onglet |
+| `onglets.ts`, `confirmer.ts` | Onglets selon les droits ; fenêtres de confirmation |
+
+## 2.9 API utilisées
+
+L'application utilise toutes les routes `/api/scan` décrites en 1.18 : connexion et mot de passe ; bons (lecture, retrait, retour, copie, envoi groupé, mes opérations) ; revendeurs (liste, chargement, retour) ; stock, production, pertes, inventaire ; lecture d'un numéro (bon ou tournée), tournées (liste, détail, départ, retour).
+
+## 2.10 Règles métier
+
+#### Côté application
+- Numéro : exactement 10 chiffres, séparateurs retirés, conversion AZERTY.
+- Retrait : entier de 1 au reste, proposé = tout le reste, confirmation, uuid par ouverture de formulaire (un double appui ne compte qu'une fois).
+- Blocage du retrait : bon de revendeur, annulé, clôturé, soldé.
+- Retour : possible si déjà retiré > 0, bon ni clôturé ni de revendeur ; quantité ≤ retiré ; motif obligatoire (« Erreur au retrait », « Le client a rendu des sachets », « Autre » + précision). Des sachets abîmés sont une perte, pas un retour.
+- Retour du soir : saisie à l'aveugle ; attendu = max(chargé − vendu, 0) ; manque = max(attendu − ramené, 0) ; surplus = max(ramené − attendu, 0) + max(bonus ramené − bonus, 0) ; dette = manque + manque de bonus ; calcul identique au serveur ; définitif.
+- Tournée : départ par défaut = min(prévu, reste), chaque ligne de 0 au reste, total > 0 ; retour : chaque ligne chargée remplie, livré = chargé − revenu, bouton « Tout a été livré ».
+- Production : entier ≥ 1, date aujourd'hui ou hier. Perte : entier ≥ 1, motif obligatoire. Inventaire : entier ≥ 0, à l'aveugle, 409 → recompter.
+
+#### Côté serveur
+- Mêmes règles que le web (`services/stockEau.js`, `journeeRevendeur.js`, `tournees.js`), avec `accepterDepassement` pour l'envoi groupé.
+- uuid reconnu partout (bons, production, pertes, tournées ; inventaire : mémoire courte de 200 uuid, perdue au redémarrage).
+- Chargement revendeur seulement si la demande est validée et la journée ouverte, en totalité ; retour seulement après la clôture et une seule fois.
+
+## 2.11 Dépendances avec les autres applications
+
+|~ 34 | 30 | 36 |
+| Avant (qui) | Dans « BAMTI Usine » | Après (qui) |
+|---|---|---|
+| Caisse : reçu de vente, bon de ticket, de réservation, de carte | Retirer, ramener | Ticket « LIVRE » automatique ; vente du soir (tickets) |
+| Revendeur : demande ; gestionnaire ou admin : validation + bonus | Chargement en totalité | Ventes ouvertes dans l'application revendeur |
+| Revendeur : clôture + remise ; ou clôture de secours | Retour du soir | Dette et anomalie suivies sur le web ; demande du lendemain possible |
+| Web : feuille de tournée imprimée | Départ, puis retour | Commandes à valider sur le web ; réservations livrées automatiquement |
+| — | Production, pertes, inventaire | Annulation d'une perte : web (admin) ; production plus ancienne qu'hier : web |
+| — | Opérations hors ligne en conflit | Vérification par l'admin (« À vérifier ») |
+
+## 2.12 Fabrication de l'APK et signature
+
+- `npm run apk` (`scripts/apk.mjs`) refuse de fabriquer si `.env.local` existe, si l'adresse du serveur n'est pas en https ou si la clé de signature manque (`android/keystore.properties` + `bamti-usine.jks`).
+- Il affiche le serveur visé, augmente le numéro de version (versionCode N+1, versionName 1.0.N+1), fabrique et signe l'APK.
+- La clé de signature n'est jamais dans Git et doit exister en deux copies sûres avec ses mots de passe : sans elle, aucune mise à jour ne s'installe par-dessus l'application.
+- Tablettes : date et heure automatiques, fuseau Niamey.
+
+## 2.13 Tests
+
+|~ 26 | 10 | 64 |
+| Fichier (`tests/unit/`) | Tests | Sujet |
+|---|---|---|
+| `apk.spec.ts` | 5 | Garde-fous de `npm run apk` |
+| `bons.spec.ts` | 8 | Lecture, retrait, retour, double appui, mes opérations, uuid |
+| `code.spec.ts` | 5 | Numéro du bon (séparateurs, AZERTY, 10 chiffres, QR) |
+| `horloge.spec.ts` | 9 | Contrôle de l'horloge, connexion refusée, revérification |
+| `hors-ligne.spec.ts` | 14 | Copie des bons, file, envoi groupé, refus, jetons tiers, expiration |
+| `onglets.spec.ts` | 4 | Onglets par profil et droits |
+| `regles.spec.ts` | 12 | Double remise, blocage, retour possible, quantités, motifs |
+| `revendeurs.spec.ts` | 16 | Calcul du retour, retard, raison, compteur, appels serveur |
+| `session.spec.ts` | 11 | Connexion, session expirée, 401 / 403, mot de passe, déconnexion |
+| `stock.spec.ts` | 13 | Production, pertes, inventaire, 409 |
+| `tournees.spec.ts` | 11 | Départ, retour, libellés, onglet Livraisons |
+
+Total : **108 tests unitaires** (Vitest) + **1 test e2e** (Playwright, `tests/e2e/app.spec.ts` : l'écran de connexion s'affiche sans session). Commandes : `npm run test:unit`, `npm run test:e2e`, `npm test`. Côté serveur, les routes sont couvertes par les fichiers `scan-*.test.js`.
+
+## 2.14 Limites connues
+
+|~ 8 | 92 |
+| N° | Limite |
+|---|---|
+| U1 | Le message de blocage d'un bon de revendeur parle de l'« onglet Revendeurs » alors que l'onglet s'appelle « Livraisons » (`regles.ts`). |
+| U2 | La tuile « Revendeurs » de l'Accueil ouvre l'onglet Livraisons sans mentionner les tournées. |
+| U3 | Certains messages du serveur renvoient vers des pages web (« Revendeurs du jour »). |
+| U4 | Version affichée « 1.0.0 » écrite en dur dans `MoiPage.vue` (ne suit pas le numéro augmenté par `npm run apk`). |
+| U5 | Une production « hier » saisie hors ligne et envoyée deux jours après est refusée : à ressaisir sur le web. |
+| U6 | La mémoire anti-doublon de l'inventaire (200 uuid) est perdue au redémarrage du serveur. |
+| U7 | Pas de connexion hors ligne ; pas d'écran de paramètres (adresse du serveur fixée à la fabrication). |
+| U8 | Un routeur 4G ou un Wi-Fi à l'usine éviterait la plupart des cas hors ligne (décision ouverte). |
+
+# Chapitre 3 — Application revendeur
+
+## 3.1 Objet et utilisateurs
+
+L'application revendeur (« BAM.TI REVENDEUR » sur le téléphone, identifiant `com.bamti.revendeur`) est réservée au profil **revendeur**. Tout autre profil reçoit « Accès réservé aux revendeurs. ». Le revendeur n'a pas accès au web : tout ce qu'il fait passe par l'application.
+
+Elle sert à : demander les sachets du matin, présenter le QR du bon à l'usine, noter les clients, les ventes et les versements en ville (même sans réseau), suivre le reste à vendre et l'argent encaissé, clôturer la journée et remettre l'argent à un gestionnaire ou à l'admin.
+
+## 3.2 Technologies et organisation
+
+|~ 28 | 72 |
+| Élément | Choix |
+|---|---|
+| Cadre | Ionic 8 + Vue 3 + TypeScript, Capacitor 8 (Android), APK hors Play Store |
+| Serveur | `https://eau.bam-ti.com` (en dur dans `services/http.ts`, remplaçable par `VITE_API_BASE_URL`) |
+| Données locales | IndexedDB (Dexie) + `localStorage` |
+| Mots de passe hors ligne | `bcryptjs` (comparaison locale) |
+| Tests | Vitest |
+
+L'application n'a pas d'onglets : un **menu latéral** (bouton « trois traits », toujours ouvert sur grand écran).
+
+|~ 30 | 22 | 48 |
+| Ligne du menu | Route | Écran |
+|---|---|---|
+| **Ma journée** | `/home` | Demande, bon QR, reste à vendre, clôture, remise, « Mon compte » |
+| **Liste des ventes** | `/ventes` | Ventes du revendeur, payé / reste, accès aux paiements (`/ventes/:id/paiements`) |
+| **Liste des clients** | `/clients` | Clients, ajout, suppression, **vente** |
+| **Recette du jour** | `/recette/jour` | Totaux du jour (serveur) |
+| **Recette par période** | `/recette/periode` | Totaux entre deux dates (serveur) |
+| **Synchroniser (N)** | action | Envoi forcé de la file ; ligne d'état de l'envoi automatique en dessous |
+| **Changer mon mot de passe** | `/changer-mot-de-passe` | Changement en ligne |
+| **Deconnexion** | action | Ferme la session (données et file conservées) |
+
+Écrans hors menu : Connexion (`/login`), Clôturer ma journée / Renvoyer l'argent (`/cloturer?date=…[&renvoi=1]`), Mise à jour données (`/mise-a-jour`, ligne de menu en commentaire).
+
+## 3.3 La journée du revendeur dans l'application
+
+« Ma journée » affiche une carte selon l'état reçu du serveur (`GET /api/mobile/journee`), gardé en mémoire pour le hors ligne :
+
+|~ 26 | 74 |
+| État | Ce que voit le revendeur |
+|---|---|
+| Journée oubliée | Bandeau rouge « Votre journée du … n'est pas clôturée » + « Clôturer cette journée » ; demande bloquée |
+| État inconnu | Aucune vente possible tant que l'état du jour n'a pas été reçu |
+| Pas de demande | « Combien de sachets voulez-vous ? » → « Envoyer ma demande » |
+| Demande envoyée | « En attente de validation » ; modifier ou annuler |
+| Demande validée | « Q sachets + B de bonus », **QR du bon** et son numéro ; ventes encore bloquées |
+| Chargé | « Reste à vendre : R / Q », vendu, argent encaissé (dont non envoyé), « Clôturer ma journée » |
+| Journée clôturée | Vendu, encaissé, remise et son statut (En attente, Reçue, Refusée + motif, Annulée) ; « Annuler la remise » ou « Renvoyer l'argent » |
+
+- Actualisation : à l'ouverture (avec Internet), en tirant vers le bas, et chaque minute tant qu'on attend une validation, un chargement ou la réception de la remise.
+- Vendu et encaissé sont **calculés sur le téléphone** (toutes les ventes et tous les versements du jour, envoyés ou non) : ils sont justes même hors ligne.
+- Clôture (`ClotureJourneePage.vue`) : Internet obligatoire ; résumé ; destinataire (gestionnaires et admins actifs) ; montant prérempli avec l'encaissé ; commentaire obligatoire s'il est inférieur ; « Rien à remettre aujourd'hui » si rien n'a été encaissé. L'application envoie d'abord toute la file et s'arrête si un élément est refusé ou reste ; puis le serveur clôture (tout ou rien).
+
+## 3.4 Hors ligne et synchronisation par uuid
+
+|~ 50 | 50 |
+| Sans Internet | Avec Internet seulement |
+|---|---|
+| Connexion (si le compte a déjà été utilisé en ligne sur ce téléphone) | Première connexion |
+| Consultation des clients, ventes, paiements | Demande, modification, annulation de la demande ; actualisation de « Ma journée » |
+| Ajout d'un client ; vente (si l'état du jour, chargé, a été reçu aujourd'hui) ; versement | Clôture, annulation et renvoi de la remise |
+| Suppression d'un client créé sur le téléphone | Recettes, mot de passe, suppression d'un client du serveur |
+
+- Chaque client, vente et versement est enregistré dans IndexedDB **et** ajouté à une file d'attente (`pending_clients`, `pending_ventes`, `pending_paiements`). « Synchroniser (N) » = taille de la file.
+- Chaque élément reçoit un **uuid v4** à la saisie (`services/uuid.ts`, avec repli pour les vieux Android). Il le suit jusqu'aux tables officielles : renvoyer ne crée jamais de doublon ; deux ventes identiques restent deux ventes ; un versement désigne sa vente par `vente_uuid`, une vente son client par `client_uuid` ou `id_client`. La demande de sachets a aussi un uuid, gardé jusqu'à confirmation.
+- Envoi (`POST /api/mobile/sync`) : le serveur répond la liste des uuid acceptés (nouveaux ou déjà reçus) et les erreurs ; les acceptés sortent de la file, les refusés restent avec leur motif. Un seul envoi à la fois.
+- Envoi automatique (`services/envoiAuto.ts`) : 5 s après une saisie, 2 s après le retour du réseau, au retour au premier plan, toutes les 5 minutes tant qu'il reste quelque chose, au démarrage. Rien sans réseau, sans jeton ou sans élément. Seulement quand l'application est ouverte (Android ne permet pas simplement l'envoi application fermée).
+- Un client créé sur le téléphone ne part qu'avec une vente : l'envoi automatique le laisse de côté ; le bouton « Synchroniser » bloque et nomme le client.
+- États affichés sur chaque vente et versement (`services/statutEnvoi.ts`) : « Sur le téléphone », « Envoyée » (tables `_tmp`), « Validée » (comptes officiels, à la clôture).
+- Migration au lancement : les données d'une ancienne version reçoivent un uuid, les versements à 0 F sont supprimés. Une ancienne APK sans uuid est refusée par le serveur (426).
+
+## 3.5 Rechargement depuis le serveur
+
+`GET /api/mobile/restore` et `dataStore.rechargerDepuisServeur` fusionnent par uuid. Le rechargement se fait automatiquement à la connexion en ligne, à chaque ouverture de « Ma journée » avec Internet et après chaque envoi réussi.
+- Les éléments déjà envoyés sont remplacés par la copie du serveur (un seul exemplaire, état « Envoyée » ou « Validée »).
+- Ce qui est encore dans la file reste tel quel ; un élément en attente que le serveur possède déjà (réponse perdue) est retiré de la file.
+- La liste des clients reçue = tous les clients officiels + les clients envoyés par ce revendeur et pas encore validés.
+
+> Téléphone perdu ou cassé : se connecter avec Internet sur un autre téléphone recharge tout ce qui a été envoyé ; seules les saisies jamais envoyées sont perdues. Sans aucun téléphone : clôture de secours sur le web.
+
+## 3.6 Sécurité et session
+
+- Connexion en ligne : `POST /api/mobile/auth/login` → jeton JWT (7 jours par défaut) envoyé dans `Authorization: Bearer`. Le serveur refuse un jeton qui n'est pas celui d'un revendeur ou qui vient de l'application de scan.
+- Connexion hors ligne : à la connexion, le serveur envoie les revendeurs actifs avec l'empreinte bcrypt de leur mot de passe ; l'application compare localement et réutilise le dernier jeton reçu en ligne pour ce compte.
+- La session reste ouverte tant qu'on ne se déconnecte pas (pas de contrôle d'expiration côté application).
+- Chaque revendeur ne voit et n'agit que sur sa journée et ses ventes (filtre côté serveur).
+- `capacitor.config.ts` : `androidScheme: 'http'` à ne jamais changer (données locales perdues) ; http en clair seulement hors production.
+
+## 3.7 Données locales
+
+|~ 34 | 66 |
+| Emplacement | Contenu |
+|---|---|
+| IndexedDB `bamti_revendeur` : `clients`, `ventes`, `paiements` | Copie de travail (serveur + saisies locales, identifiants négatifs pour les saisies locales) |
+| IndexedDB : `pending_clients`, `pending_ventes`, `pending_paiements` | File d'attente d'envoi |
+| `localStorage` `bamti.revendeur.auth.cache` | Session : utilisateur, jeton, date |
+| `localStorage` `bamti.revendeur.auth.users` | Revendeurs actifs + empreintes bcrypt |
+| `localStorage` `bamti_journee_etat` | Dernier état de « Ma journée » + heure |
+
+!> Ne jamais désinstaller l'application ni vider ses données tant que « Synchroniser (N) » n'est pas à 0 : la file d'attente serait perdue. La déconnexion, elle, n'efface rien.
+
+## 3.8 Fichiers principaux
+
+|~ 34 | 66 |
+| Fichier | Rôle |
+|---|---|
+| `src/App.vue` | Menu latéral, « Synchroniser », ligne d'état, démarrage et arrêt de l'envoi automatique, déconnexion |
+| `src/router/index.ts` | Routes ; garde de session |
+| `src/views/LoginPage.vue` | Connexion en ligne et hors ligne + rechargement |
+| `src/views/HomePage.vue` | « Ma journée » |
+| `src/views/ClotureJourneePage.vue` | Clôture et renvoi de la remise |
+| `src/views/ClientsPage.vue` | Clients et fenêtre de vente (limitée par la journée) |
+| `src/views/VentesPage.vue`, `PaiementsPage.vue` | Ventes ; versements d'une vente |
+| `src/views/RecetteJourPage.vue`, `RecettePeriodePage.vue` | Recettes (serveur) |
+| `src/views/ChangerMotDePassePage.vue`, `MiseAJourPage.vue` | Mot de passe ; rechargement manuel (hors menu) |
+| `src/stores/auth.ts` | Session, connexion en ligne et hors ligne |
+| `src/stores/dataStore.ts` | Données, file d'attente, envoi (`syncPendingData`), rechargement par uuid, migration |
+| `src/stores/journeeStore.ts` | État de la journée, `decisionVente`, `versementPermis`, vendu et encaissé, demande, clôture, remise |
+| `src/services/` | `http.ts`, `authService.ts`, `mobileDataService.ts`, `envoiAuto.ts`, `db.ts`, `localDataStorage.ts`, `localAuthStorage.ts`, `uuid.ts`, `statutEnvoi.ts` |
+| `capacitor.config.ts`, `scripts/apk.mjs` | Configuration Android ; fabrication de l'APK |
+
+## 3.9 API utilisées
+
+L'application utilise les routes de l'API revendeur décrites en 1.18 : `auth/login`, `auth/me`, `auth/offline-users`, `auth/change-password`, `restore`, `sync`, `clients/:id` (suppression), `recette/jour`, `recette/periode`, `journee`, `journee/demande` (POST, PUT, DELETE), `journee/cloturer`, `journee/remise/annuler`, `journee/remise/renvoyer`. Elle n'appelle pas `auth/logout`, `bootstrap`, `redevables` ni les autres routes `clients`.
+
+## 3.10 Règles métier
+
+#### Côté application
+- Vente possible seulement si l'état du jour a été reçu le jour même (date du téléphone), journée ouverte, chargement fait, et quantité ≤ chargé − vendu (bonus exclu).
+- Dates de vente et de versement forcées à aujourd'hui.
+- Vente « Total » → versement du total ; « Echelonner » → versement > 0 et ≤ total ; jamais de versement à 0 F ; versement ≤ reste ; refusé si la journée est clôturée.
+- Client local : nom et prénom obligatoires ; suppression impossible s'il a une vente ; client du serveur : suppression en ligne seulement.
+- Clôture : Internet, commentaire si moins que l'encaissé, envoi préalable de toute la file.
+
+#### Côté serveur
+- Une seule demande active par jour ; demande bloquée par une journée précédente chargée non clôturée ; dates à l'heure de Niamey.
+- Vente reçue refusée si la journée est clôturée, pas chargée, ou au-delà du reste à vendre (`verifierVente`) ; versement refusé si sa journée est clôturée ou s'il dépasse le reste.
+- Clôture tout ou rien : demandes non validées annulées ; chargement validé non fait → refus ; validation automatique des ventes et versements (du jour et antérieurs restés en attente) au nom du revendeur ; remise en attente si l'encaissé est positif.
+- Remise : reçue → l'argent change de détenteur ; refusée → reste chez le revendeur qui renvoie ; annulable tant qu'elle est en attente.
+
+## 3.11 Fabrication de l'APK
+
+Même principe que « BAMTI Usine » : `npm run apk` (`scripts/apk.mjs`) refuse si `.env.local` existe, si l'adresse n'est pas en https ou si la clé manque, et augmente le numéro de version. La clé de production `bamti-revendeur.jks` est créée au déploiement global (l'application était signée jusque-là avec une clé de test du PC). Au déploiement, désinstaller l'ancienne application avant d'installer la nouvelle.
+
+## 3.12 Tests
+
+- **Application** (`revendeur/tests/unit/`, Vitest, `npm test`) : **60 tests** au dernier lancement complet du 27 novembre 2026. Fichiers : `dataStore.spec.ts` (saisie hors ligne, envoi par uuid, rechargement, migration), `journeeStore.spec.ts` (décision de vente, cache hors ligne, demande, clôture, vendu et encaissé), `envoiAuto.spec.ts` (déclencheurs, client sans vente, un envoi à la fois, état du menu), `http.spec.ts` (serveur injoignable), `apk.spec.ts` (garde-fous de l'APK). Un test Cypress modèle d'Ionic (`tests/e2e/specs/test.cy.ts`) n'est pas significatif.
+- **Serveur** : `mobile-auth`, `mobile-journee`, `revendeur-sync`, `journee-revendeur`, `caisse-revendeur`, `secours-revendeur`, `retour-revendeur`, `revendeurs-jour`, `scan-revendeur`, `suivi-revendeur`.
+
+## 3.13 Limites et bugs connus
+
+|~ 8 | 92 |
+| N° | Bug ou risque |
+|---|---|
+| B1 | Connexion hors ligne impossible quand le téléphone croit avoir Internet (Wi-Fi sans Internet, serveur arrêté) : `http.ts` transforme la panne en `ApiError` de statut 0 et `auth.ts` ne bascule en hors ligne que pour 500 / 503 / 504. Contournement : couper Wi-Fi et données. |
+| B2 | Après un changement de mot de passe, la copie hors ligne n'est pas mise à jour (l'application lit `response.users` au lieu de `offline_users`) : hors ligne, l'ancien mot de passe marche encore. |
+| B3 | **Corrigé le 2026-12-04** : l'application refuse une quantité à virgule dès la saisie. |
+| G1 | **Corrigé le 2026-12-04** : les éléments refusés sont gérés par le gestionnaire (page « Envois refusés » : forcer ou rejeter) ; le téléphone les affiche « Refusée » et les retire après un rejet. |
+| G2 | Pas de bouton de clôture sans chargement : un revendeur qui n'a encaissé que d'anciennes dettes ne peut pas remettre cet argent par l'application. |
+| R1 | Téléphone partagé : la file n'est pas rattachée à un revendeur ; si un autre se connecte avant l'envoi, les éléments partent à son nom. Règle : un téléphone = un revendeur. |
+| R2 | Les empreintes bcrypt de tous les revendeurs actifs sont envoyées à chaque téléphone : tout revendeur peut se connecter hors ligne sur un téléphone déjà utilisé. |
+| R3 | `DELETE /api/mobile/clients/:id` permet à tout revendeur de supprimer (logiquement) un client officiel sans vente. |
+| R4 | Session sans expiration côté application : après 7 jours, les envois échouent (« Session expirée ») ; il faut se reconnecter en ligne. |
+| R5 | Dates : `RecettePeriodePage` utilise l'heure UTC (veille proposée entre minuit et 1 h) ; recette du jour serveur à l'heure du serveur ; décision de vente selon la date du téléphone. |
+| R6 | Badge « Soldé / Éch. » des recettes selon le type de paiement initial, pas le reste réel. |
+| R7 | Écran « Mise à jour données » caché alors qu'un message demande de faire « Mise a jour ». |
+| R8 | Si le rechargement échoue juste après une connexion réussie, l'écran de connexion affiche l'erreur alors que la session est ouverte. |
+| R9 | Libellés anciens sans accents (« Deconnexion », « Quantite », « Livre ») ; « Présentez ce bon au magasin » au lieu de l'usine ; « Dernière synchro » = dernière connexion, pas dernier envoi ; code mort (`FolderPage.vue`, `cleanLocalData`). |

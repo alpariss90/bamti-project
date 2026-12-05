@@ -38,6 +38,9 @@
                   <span v-if="vente.statut" :class="['statut-envoi', 'statut-' + vente.statut]">
                     {{ libelleStatut(vente.statut) }}
                   </span>
+                  <p v-if="vente.statut === 'refusee'" class="motif-refus" :data-test="`refus-${vente.uuid}`">
+                    {{ vente.motif_refus }} — appelez le gestionnaire.
+                  </p>
                 </div>
               </div>
               <span :class="['badge', remainingAmount(vente.id, vente.montant) === 0 ? 'badge-ok' : 'badge-due']">
@@ -386,4 +389,9 @@ function formatDate(dateValue: string): string {
   background: rgba(45, 175, 109, 0.15);
   color: #2daf6d;
 }
+.statut-refusee {
+  background: rgba(235, 68, 90, 0.15);
+  color: #c5000f;
+}
+.motif-refus { font-size: 12px; color: #c5000f; margin: 2px 0 0; }
 </style>

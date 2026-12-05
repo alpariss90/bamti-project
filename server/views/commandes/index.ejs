@@ -112,7 +112,11 @@
                    ? (l.tourneeActive
                        ? `Sur la feuille n° ${formaterCode(l.tourneeActive.code)} (${l.tourneeActive.statut === 'partie' ? 'partie, pas encore rentrée' : 'pas encore partie'})`
                        : (l.livre <= 0 ? 'Rien n’a encore été livré' : ''))
-                   : ''; %>
+                   : '';
+                 // Commandes livrées par les revendeurs (F3)
+                 const r = revendeurs[commande.id] || {};
+                 const heure = d => new Date(d).toLocaleTimeString('fr-FR', { timeZone: 'Africa/Niamey', hour: '2-digit', minute: '2-digit' });
+                 const fmtF = n => new Intl.NumberFormat('fr-FR').format(n) + ' F'; %>
               <tr data-commande="<%= commande.id %>">
                 <th scope="row"><%= index + 1 %></th>
                 <td><%= commande.Client ? commande.Client.nom + ' ' + commande.Client.prenom : '-' %></td>
@@ -132,12 +136,32 @@
                   <% } else { %>
                     <span class="badge bg-danger">Annulée</span>
                   <% } %>
+                  <% if (r.prise) { %>
+                    <div class="small mt-1"><span class="badge bg-info text-dark" data-prise="<%= commande.id %>">Prise en charge par <%= r.priseParNom %> (revendeur)<%= r.datePrise ? ` — depuis ${heure(r.datePrise)}` : '' %></span></div>
+                  <% } %>
+                  <% if (r.livreeParRevendeur && r.paiement) { %>
+                    <div class="small mt-1" data-paiement="<%= r.paiement.statut %>">
+                      <% if (r.paiement.statut === 'paye') { %><span class="text-success">Payé</span>
+                      <% } else if (r.paiement.statut === 'partiel') { %><span class="text-warning">Payé en partie : reste <%= fmtF(r.paiement.reste) %></span>
+                      <% } else { %><span class="text-danger">Pas payé (<%= fmtF(r.paiement.reste) %>)</span><% } %>
+                    </div>
+                  <% } %>
                 </td>
                 <td><%= commande.date_commande.toLocaleDateString() %></td>
                 <td><%= commande.livreur || '-' %></td>
                 <td><%= commande.observation_livraison || '-' %></td>
                 <td class="text-end">
-                  <% if (commande.statut === 'en attente') { %>
+                  <% if (r.prise) { %>
+                  <div class="d-flex gap-1 justify-content-end">
+                    <span class="small text-muted align-self-center" data-bloque="1">Prise par un revendeur</span>
+                    <% if (peut('commandes.gerer')) { %>
+                      <button type="button" class="btn btn-sm btn-outline-warning" data-liberer="<%= commande.id %>"
+                        onclick='ouvrirLiberation(<%= commande.id %>, <%- JSON.stringify(commande.Client ? commande.Client.nom + " " + (commande.Client.prenom || "") : "") %>, <%- JSON.stringify(r.priseParNom || "") %>)'>
+                        <i class="bi bi-unlock"></i> Libérer
+                      </button>
+                    <% } %>
+                  </div>
+                  <% } else if (commande.statut === 'en attente') { %>
                   <div class="d-flex gap-1">
                     <% if (bloque) { %>
                       <span class="small text-muted align-self-center" data-bloque="1"><%= bloque %></span>
@@ -160,6 +184,11 @@
                     <% } %>
                   </div>
                   <% } %>
+                  <% if (r.historique && r.historique.length) { %>
+                    <a href="#" class="small d-inline-block mt-1" data-historique="<%= commande.id %>"
+                       onclick='ouvrirHistorique(<%= commande.id %>, <%- JSON.stringify(r.historique).replace(/</g, "\\u003c").replace(/'/g, "\\u0027") %>); return false;'>
+                      <i class="bi bi-clock-history"></i> Historique</a>
+                  <% } %>
                 </td>
               </tr>
             <% }) %>
@@ -172,6 +201,45 @@
     <% } %>
   </div>
 </div>
+
+<%- include('_liberer', { retour: 'index' }) %>
+
+<!-- Historique des prises en charge par les revendeurs (F3) -->
+<div class="modal fade" id="historiqueModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-light">
+        <h5 class="modal-title"><i class="bi bi-clock-history me-1"></i> Historique de la commande n° <span id="historiqueNumero"></span></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body"><div id="historiqueContenu"></div></div>
+    </div>
+  </div>
+</div>
+<script>
+  function ouvrirHistorique(id, lignes) {
+    document.getElementById('historiqueNumero').textContent = id;
+    const table = document.createElement('table');
+    table.className = 'table table-sm table-bordered mb-0';
+    table.innerHTML = '<thead class="table-light"><tr><th>Date</th><th>Événement</th><th>Revendeur</th><th>Par</th><th class="text-end">Sachets</th><th>Motif</th></tr></thead><tbody></tbody>';
+    lignes.forEach(l => {
+      const tr = document.createElement('tr');
+      const quand = new Date(l.quand).toLocaleString('fr-FR', { timeZone: 'Africa/Niamey', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      const evenement = l.libelle + (l.anomalie ? (l.verifiee ? ' (vérifiée)' : ' (à vérifier)') : '');
+      [quand, evenement, l.revendeur || '', l.par || '', l.quantite ?? '', l.motif || ''].forEach((v, i) => {
+        const td = document.createElement('td');
+        td.textContent = v;
+        if (i === 4) td.className = 'text-end';
+        tr.appendChild(td);
+      });
+      table.querySelector('tbody').appendChild(tr);
+    });
+    const zone = document.getElementById('historiqueContenu');
+    zone.innerHTML = '';
+    zone.appendChild(table);
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('historiqueModal')).show();
+  }
+</script>
 
 <!-- Snackbar de suppression -->
 <div id="snackbar" class="snackbar shadow">

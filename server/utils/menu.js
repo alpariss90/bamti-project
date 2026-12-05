@@ -113,7 +113,16 @@ async function calculerCompteurs(profil, idUser) {
       db.RetourRevendeur.count({ where: { anomalie: true, anomalie_verifiee_par: null } }),
       db.JourneeRevendeur.count({ where: { cloture_par: 'gestionnaire', secours_verifie_par: null } }),
       db.MouvementStock.count({ where: { anomalie: true, source: 'mobile', anomalie_verifiee_par: null } }),
-    ]).then(([a, b, c]) => { compteurs.aVerifier = a + b + c; }));
+      // Commandes livrées par un revendeur après leur libération
+      db.CommandePrise.count({ where: { action: 'livree', anomalie: true, anomalie_verifiee_par: null } }),
+      // Envois de l'application revendeur forcés par le gestionnaire (correction G1)
+      db.EnvoiRefuse.count({ where: { statut: 'acceptee', decide_par: { [require('sequelize').Op.ne]: null }, verifie_par: null } }),
+    ]).then(([a, b, c, d, e]) => { compteurs.aVerifier = a + b + c + d + e; }));
+  }
+
+  // Envois refusés de l'application revendeur en attente de décision (gestionnaire, admin)
+  if (aLaPermission(profil, 'revendeurs.envois')) {
+    taches.push(db.EnvoiRefuse.count({ where: { statut: 'en_attente' } }).then(n => { compteurs.envoisRefuses = n; }));
   }
 
   // Tournées en retard (Étape 3 F7) : parties un jour d'avant et pas rentrées

@@ -3,7 +3,8 @@
 // Vide pour un client saisi au guichet (il est alors désigné par son id serveur).
 
 // État d'une vente ou d'un paiement : encore sur le téléphone, reçu par le serveur, validé par l'admin
-export type StatutEnvoi = 'telephone' | 'envoyee' | 'validee';
+// refusee : refusée par le serveur, en attente de la décision du gestionnaire (correction G1)
+export type StatutEnvoi = 'telephone' | 'envoyee' | 'validee' | 'refusee';
 
 export interface LocalClient {
   id: number;
@@ -28,6 +29,10 @@ export interface LocalVente {
   date_vente: string;
   id_client: number;
   user: number;
+  // Livraison d'une commande prise en charge (commandes livrées par les revendeurs)
+  id_commande?: number | null;
+  // Refusée par le serveur (statut « refusee ») : motif affiché (correction G1)
+  motif_refus?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -43,6 +48,7 @@ export interface LocalPaiement {
   observation: string | null;
   createdAt: string;
   updatedAt: string;
+  motif_refus?: string | null; // refusé par le serveur (correction G1)
 }
 
 export interface BootstrapData {
@@ -77,6 +83,7 @@ export interface PendingVentePayload {
   type_paiement: 'total' | 'echellonner';
   date_vente: string;
   observation: string | null;
+  id_commande?: number | null;
 }
 
 export interface PendingPaiementPayload {
@@ -109,6 +116,7 @@ export interface SyncVente {
   type_paiement: 'total' | 'echellonner';
   date_vente: string;
   observation: string | null;
+  id_commande?: number; // livraison d'une commande : le serveur impose client, quantité et prix
 }
 
 export interface SyncPaiement {
@@ -135,7 +143,17 @@ export interface SyncResponse {
     deja_recus: number;
     acceptes: { clients: string[]; ventes: string[]; paiements: string[] };
     erreurs: string[];
+    // Correction G1 : état de chaque vente / versement refusé (absent sur un ancien serveur)
+    refuses?: RefusEnvoi[];
   };
+}
+
+export interface RefusEnvoi {
+  uuid: string;
+  type: 'vente' | 'versement';
+  statut: 'en_attente' | 'acceptee' | 'rejetee';
+  motif: string;
+  motif_decision: string | null;
 }
 
 export interface RecetteVente {
@@ -187,6 +205,8 @@ export interface EtatJournee {
   charge: number;
   vendu: number;
   reste_a_vendre: number;
+  // Sachets réservés par les commandes prises en charge (déjà déduits de reste_a_vendre) — commandes des revendeurs
+  reserve_commandes?: number;
   ventes_ouvertes: boolean;
   encaisse: number;
   journee_a_cloturer: { date: string } | null;
@@ -200,6 +220,33 @@ export interface EtatJournee {
   } | null;
   argent_chez_moi: boolean;
   destinataires: { id: number; nom: string; profil: string }[];
+}
+
+// ── Commandes livrées par les revendeurs : réponse de GET /api/mobile/commandes (et prendre / renoncer) ──
+export interface CommandeRevendeur {
+  id: number;
+  id_client: number;
+  client: string | null;
+  telephone: string | null;
+  adresse: string | null;
+  quantite: number;
+  prix_unitaire: number;
+  montant: number;
+  date_commande: string;
+  en_retard: boolean;
+  prise_par: number | null;
+  prise_par_nom: string | null;
+  date_prise: string | null;
+}
+
+export interface CommandesResponse {
+  success: boolean;
+  message?: string;
+  disponibles: CommandeRevendeur[];
+  mes_commandes: CommandeRevendeur[];
+  reste_a_vendre: number;
+  reserve: number;
+  peut_prendre: boolean;
 }
 
 export interface EtatJourneeResponse {

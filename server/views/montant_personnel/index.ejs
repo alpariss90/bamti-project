@@ -32,6 +32,7 @@
               <th>#</th>
               <th>Nom</th>
               <th>Prénom</th>
+              <th>Profil</th>
               <th>Téléphone</th>
               <th>Salaire actuel</th>
               <th class="text-end">Actions</th>
@@ -43,6 +44,7 @@
                   <th scope="row"><%= i + 1 %></th>
                   <td><%= p.nom %></td>
                   <td><%= p.prenom %></td>
+                  <td data-profil="<%= p.id %>"><%= p.profil ? p.profil.libelle : '-' %></td>
                   <td><%= p.telephone || '-' %></td>
                   <td>
                     <% if (p.MontantPersonnel && p.MontantPersonnel.salaire) { %>

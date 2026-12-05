@@ -1,0 +1,317 @@
+# Chapitre 3 — Application revendeur « BAMTI Revendeur »
+
+## 3.1 Présentation
+
+L'application « BAMTI Revendeur » (nom sur le téléphone : « BAM.TI REVENDEUR ») est réservée aux revendeurs. Le revendeur n'a pas accès au site web : tout ce qu'il fait passe par l'application.
+
+Le revendeur est un agent de l'entreprise. Chaque jour :
+1. le matin, il **demande des sachets** dans l'application ;
+2. le gestionnaire **valide** sa demande sur le web et lui ajoute un **bonus** ;
+3. l'usine lui **charge** les sachets en scannant son bon ;
+4. il **vend** en ville et note ses clients, ses ventes et les paiements ;
+5. le soir, arrivé à l'usine, il **clôture sa journée** et **remet l'argent** au gestionnaire ou à l'administrateur ;
+6. l'usine compte les sachets qu'il **ramène** (retour du soir).
+
+> Le **bonus** (sachets gratuits ajoutés par le gestionnaire) est vendu par le revendeur pour son compte. Il n'apparaît jamais dans ses ventes et ne compte pas dans le « reste à vendre ».
+
+#### Le menu
+
+L'application n'a pas d'onglets : elle a un **menu**, qui s'ouvre avec le bouton **« trois traits »** en haut à gauche de chaque écran.
+
+|~ 30 | 70 |
+| Ligne du menu | À quoi elle sert |
+|---|---|
+| **Ma journée** | L'écran principal : demande, bon, reste à vendre, clôture, remise de l'argent, votre compte |
+| **Commandes à livrer** | Les commandes du bureau que vous pouvez livrer avec vos sachets (3.9). Le nombre compte vos commandes à livrer |
+| **Liste des ventes** | Vos ventes, ce qui est payé et ce qui reste, les paiements |
+| **Liste des clients** | Les clients, l'ajout d'un client, et le bouton **« Vente »** |
+| **Recette du jour** | Vos totaux du jour (Internet obligatoire) |
+| **Recette par période** | Vos totaux entre deux dates (Internet obligatoire) |
+| **Synchroniser (N)** | Envoie tout de suite ce qui est encore sur le téléphone. N = nombre d'éléments pas encore envoyés |
+| **Changer mon mot de passe** | Changer le mot de passe (Internet obligatoire) |
+| **Deconnexion** | Fermer la session |
+
+Sous « Synchroniser », une petite ligne indique l'état des envois : « ✓ Tout est envoyé » (vert), « ⏳ N en attente d'envoi » (gris), ou « ⚠ Envoi impossible : … » (orange).
+
+## 3.2 Se connecter
+
+**Avant :** l'administrateur a créé votre compte revendeur sur le web et vous a donné votre login et votre mot de passe.
+
+1. Ouvrez l'application. En haut, une pastille indique **« Connecte au serveur »** (avec Internet) ou **« Mode hors ligne »**.
+2. Tapez votre **Login** et votre **Mot de passe**.
+3. Touchez **« Se connecter »**.
+4. L'écran **« Ma journée »** s'ouvre.
+
+!> **La première connexion sur un téléphone doit se faire avec Internet.** Ensuite, vous pouvez vous reconnecter sans Internet. Changez votre mot de passe dès la première connexion (voir 3.12).
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Le login et le mot de passe sont obligatoires. » | Remplissez les deux champs. |
+| « Mauvais identifiants. » | Login ou mot de passe faux : vérifiez (login en minuscules, sans espace). Sinon, l'administrateur peut remettre votre mot de passe. |
+| « Compte désactivé. Contactez l'administrateur. » | Voir l'administrateur. |
+| « Accès réservé aux revendeurs. » | Ce compte n'est pas un compte revendeur. |
+| « Aucune donnee locale disponible. Connectez-vous en ligne une premiere fois. » | Première connexion sans Internet : connectez-vous avec Internet. |
+| « Utilisateur introuvable dans la base locale. » | Ce compte n'a jamais été utilisé avec Internet sur ce téléphone : connectez-vous avec Internet. |
+| « Identifiants locaux invalides. » | Mot de passe faux hors ligne. Après un changement de mot de passe, reconnectez-vous une fois avec Internet. |
+| « Impossible de joindre le serveur : vérifiez votre connexion Internet. » | Le téléphone a le Wi-Fi mais pas Internet. Coupez le Wi-Fi et les données pour passer en « Mode hors ligne », ou réessayez plus tard. |
+
+> Après **7 jours** sans connexion avec Internet, les envois ne passent plus (« Session expirée. Veuillez vous reconnecter. » dans la ligne d'état du menu). Déconnectez-vous puis reconnectez-vous **avec Internet**.
+
+## 3.3 Ma journée : l'écran principal
+
+**Où :** menu → **« Ma journée »**.
+
+Avec Internet, l'écran se met à jour tout seul à l'ouverture. **Tirez l'écran vers le bas** pour le mettre à jour quand vous voulez. En haut : « Mis à jour à HH:MM ».
+
+!> **Chaque matin, ouvrez « Ma journée » avec Internet.** Sans cette mise à jour du jour, aucune vente n'est possible (« État de la journée inconnu »).
+
+L'écran change selon où en est votre journée :
+
+|~ 32 | 68 |
+| Ce que vous voyez | Ce que ça veut dire et ce qu'il faut faire |
+|---|---|
+| **Demande de sachets** | Vous n'avez pas encore demandé : faites votre demande (3.4). |
+| **En attente de validation** | Votre demande attend le gestionnaire, qui la valide sur le web. Patientez ou appelez-le. |
+| **Demande validée** + un **QR code** | Le bon est prêt : présentez-le à l'usine pour être chargé (3.5). |
+| **Chargé — Reste à vendre : R / Q** | Vous pouvez vendre (3.7). « Vendu aujourd'hui » et « Argent encaissé » se mettent à jour à chaque vente. |
+| **Journée clôturée** | La journée est finie. On voit où en est la remise de l'argent (3.11). |
+| Bandeau rouge « Votre journée du … n'est pas clôturée. » | Vous avez oublié de clôturer un jour précédent. Touchez **« Clôturer cette journée »** : la demande du jour est bloquée tant que ce n'est pas fait. |
+
+En bas, la carte **« Mon compte »** rappelle votre nom, votre login, votre téléphone et votre **gain par sachet**.
+
+## 3.4 Demander des sachets (le matin)
+
+**Il faut Internet.**
+
+1. Menu → **« Ma journée »**.
+2. Dans **« Combien de sachets voulez-vous ? »**, tapez le nombre.
+3. Touchez **« Envoyer ma demande »**.
+4. L'écran affiche **« En attente de validation — N sachets demandés »**.
+
+**Tant que la demande n'est pas validée**, vous pouvez :
+- la changer : tapez une **« Nouvelle quantité »** et touchez **« Modifier »** ;
+- l'annuler : touchez **« Annuler la demande »**, puis confirmez.
+
+> **Ensuite :** le **gestionnaire ou l'administrateur** valide votre demande sur le web (il peut changer la quantité et ajoute le bonus). L'écran se met à jour tout seul chaque minute. Quand c'est validé, vous voyez **« Demande validée »** avec le QR du bon. Vous ne pouvez plus modifier ni annuler vous-même : demandez au gestionnaire.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Connectez-vous à Internet pour cette action. » | Activez Internet. |
+| « La quantité demandée doit être un nombre entier positif. » | Tapez un nombre sans virgule, plus grand que 0. |
+| « Une demande de chargement existe déjà pour aujourd'hui. » | Une seule demande par jour. |
+| « Clôturez d'abord votre journée du … avant de faire une nouvelle demande. » | Clôturez d'abord la journée oubliée. |
+| « Cette demande a déjà été validée : demandez au gestionnaire de la modifier. » | Trop tard : appelez le gestionnaire. |
+
+## 3.5 Se faire charger à l'usine
+
+**Avant :** votre demande est validée (« Demande validée » et le QR code s'affichent).
+
+1. Allez à l'usine avec votre téléphone.
+2. Ouvrez **« Ma journée »** et montrez le **QR code** (ou dites le numéro « N° … » écrit en dessous).
+3. L'agent de l'usine le scanne dans « BAMTI Usine » et vous charge **toute** la quantité, bonus compris. Comptez avec lui.
+4. Tirez l'écran vers le bas : il affiche **« Chargé : Q sachets (+ B de bonus) — Reste à vendre : Q / Q »**. Vos ventes sont ouvertes.
+
+> S'il n'y a pas assez de sachets à l'usine, l'usine prévient le gestionnaire, qui modifie votre bon sur le web avant de vous charger.
+
+## 3.6 Les clients
+
+**Où :** menu → **« Liste des clients »**. La liste contient tous les clients de l'entreprise et ceux que vous avez ajoutés. Cherchez avec la barre **« Rechercher par nom, prenom ou telephone »**.
+
+#### Ajouter un client
+
+✓> **Cherchez d'abord** le client dans la liste, pour ne pas le créer deux fois.
+
+1. Touchez **« Ajouter un client »**.
+2. Remplissez **« Nom »** et **« Prenom »** (obligatoires), **« Telephone »** et **« Adresse »**.
+3. Touchez **« Enregistrer »**.
+
+Le client est gardé sur le téléphone. Il part au serveur **avec sa première vente**. Un client ne se modifie pas depuis l'application.
+
+#### Supprimer un client (créé par erreur)
+
+Touchez **« Supprimer »** sur sa fiche, puis confirmez. C'est impossible si le client a déjà des ventes (« Suppression impossible: ce client a des ventes en local. »). Ne supprimez pas les clients de l'entreprise.
+
+## 3.7 Enregistrer une vente
+
+**Avant :** vous avez été chargé à l'usine (3.5), et « Ma journée » a été mise à jour aujourd'hui avec Internet. Ensuite, la vente marche **même sans Internet**.
+
+1. Menu → **« Liste des clients »**, cherchez le client (ou ajoutez-le, voir 3.6).
+2. Touchez **« Vente »** sur sa fiche. La fenêtre **« Nouvelle vente »** s'ouvre et affiche votre **« Reste à vendre »**.
+3. Choisissez le **« Type de vente »** : **« Usine »** ou **« Livre »** (livré chez le client).
+4. Tapez la **« Quantite »** (nombre entier de sachets) et vérifiez le **« Prix unitaire »**.
+5. Choisissez le **« Type de paiement »** :
+   - **« Total »** : le client paie tout maintenant ;
+   - **« Echelonner »** : il paie une partie maintenant (tapez le **« Montant verse »**) et le reste plus tard.
+6. La date est celle du jour (on ne peut pas la changer).
+7. Touchez **« Enregistrer vente »**.
+
+!> **Une vente ne se modifie pas et ne se supprime pas.** Vérifiez le client, la quantité et le prix avant d'enregistrer.
+
+> **Après :** la vente s'affiche dans « Liste des ventes » avec l'état « Sur le téléphone ». Elle part toute seule au serveur quelques secondes après. Le reste à vendre diminue tout de suite.
+
+|~ 45 | 55 |
+| Message (en rouge dans la fenêtre) | Ce qu'il faut faire |
+|---|---|
+| « État de la journée inconnu : connectez-vous à Internet pour le mettre à jour (page « Ma journée »). » | Ouvrez « Ma journée » avec Internet. |
+| « Faites d'abord votre demande de sachets (page « Ma journée »). » | Faites votre demande (3.4). |
+| « Votre demande attend la validation du gestionnaire. » | Appelez le gestionnaire. |
+| « En attente du chargement au magasin : présentez votre bon. » | Passez à l'usine (3.5). |
+| « Il ne reste que R sachet(s) à vendre sur votre chargement. » | Baissez la quantité. |
+| « Tout votre chargement est vendu. » | Plus rien à vendre aujourd'hui. |
+| « Journée clôturée : plus aucune vente aujourd'hui. » | La journée est finie. |
+| « Veuillez renseigner un montant verse. » | En « Echelonner », tapez ce que le client donne maintenant. |
+| « Le montant verse ne peut pas depasser le total de la vente. » | Corrigez le montant. |
+
+## 3.8 Les ventes et les paiements (dettes des clients)
+
+**Où :** menu → **« Liste des ventes »**. Chaque vente affiche le total, ce qui est **payé**, ce qui **reste**, et un badge **« Soldée »** ou **« En cours »**. L'interrupteur **« Ventes non soldées uniquement »** montre les clients qui doivent encore de l'argent.
+
+#### L'état de l'envoi d'une vente ou d'un paiement
+
+|~ 28 | 72 |
+| État | Signification |
+|---|---|
+| **Sur le téléphone** | Pas encore envoyée au serveur. |
+| **Envoyée** | Le serveur l'a reçue. |
+| **Validée** | Elle est dans les comptes de l'entreprise. Cela se fait tout seul à la clôture de la journée. |
+
+#### Encaisser un paiement (client qui paie une partie de sa dette)
+
+1. Dans **« Liste des ventes »**, touchez **« Voir paiements »** sur la vente.
+2. Touchez **« Ajouter un paiement »**.
+3. Le **« Montant (F) »** est prérempli avec le reste : corrigez-le si le client paie moins. Ajoutez une **« Observation (optionnel) »** si besoin.
+4. Touchez **« Enregistrer »**.
+
+> Le paiement compte dans votre **« Argent encaissé »** du jour, donc dans l'argent à remettre le soir. On peut encaisser une ancienne dette tant que la journée n'est pas clôturée.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Montant depasse. Reste a payer: X. » | Le client ne peut pas payer plus que le reste. |
+| « Cette vente est deja soldee. » | Rien à encaisser. |
+| « Journée clôturée : plus aucun encaissement aujourd'hui. » | Encaissez demain. |
+
+## 3.9 Livrer des commandes avec vos sachets
+
+Le bureau enregistre des **commandes** de clients. Vous pouvez en prendre une et la **livrer avec les sachets chargés le matin**. Elle compte comme **une de vos ventes** : vendu, argent encaissé, remise du soir et gain par sachet.
+
+**Où :** menu → **« Commandes à livrer »**. Le nombre à côté compte vos commandes à livrer.
+
+#### Prendre une commande (Internet obligatoire)
+
+**Avant :** vous êtes **chargé** à l'usine aujourd'hui.
+
+1. Dans **« Commandes disponibles »**, regardez le client, la quantité, le montant et l'adresse (« En retard » = commande d'un jour passé).
+2. Touchez **« Je prends en charge »**, puis confirmez.
+3. La commande passe dans **« Mes commandes »**. Sa quantité est **réservée** : elle ne compte plus dans ce que vous pouvez vendre à d'autres clients.
+
+> Vous ne pouvez prendre qu'une commande que votre reste à vendre couvre **en entier**. Si un autre revendeur l'a prise avant vous : « Cette commande vient d'être prise par … ».
+
+#### Livrer (marche sans réseau)
+
+1. Chez le client, dans **« Mes commandes »**, touchez **« Livrée »**.
+2. La fenêtre « Livrer la commande » est déjà remplie : client, quantité et prix **ne se changent pas**.
+3. Choisissez **« Payé tout »**, **« Payé une partie »** (tapez le montant reçu) ou **« Pas payé »**.
+4. Touchez **« Enregistrer la livraison »**, puis confirmez.
+
+> **Après :** la commande quitte « Mes commandes » et la vente apparaît dans « Liste des ventes » (« Livraison de la commande n° … »). Elle part toute seule au serveur. Si le client n'a pas tout payé, encaissez la suite plus tard avec « Voir paiements » → « Ajouter un paiement ».
+
+#### Renoncer
+
+Vous ne pouvez pas livrer ? Touchez **« Je renonce »** (Internet obligatoire) : la commande redevient disponible. Si vous ne l'avez pas livrée le soir, elle est libérée à votre clôture.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Vous n'êtes pas encore chargé aujourd'hui… » | Faites-vous charger à l'usine d'abord. |
+| « Il ne vous reste que N sachet(s) à vendre : cette commande demande M sachets. » | Prenez une commande plus petite. |
+| « Cette commande vient d'être prise par … » | Un autre revendeur a été plus rapide. |
+| « ⚠ Envoi impossible : … voyez le gestionnaire » (menu) | La livraison a été refusée par le serveur (commande libérée et donnée à un autre entre-temps) : appelez le gestionnaire. |
+
+## 3.10 L'envoi des données (synchronisation)
+
+L'application **envoie toute seule** vos clients, ventes et paiements : quelques secondes après chaque saisie, quand le réseau revient, et toutes les 5 minutes. Vous n'avez rien à faire.
+
+- Pour envoyer tout de suite : menu → **« Synchroniser (N) »**.
+- Avant de vous déconnecter, vérifiez que la ligne d'état affiche **« ✓ Tout est envoyé »**.
+
+!> **Ne désinstallez jamais l'application et ne videz jamais ses données tant que « Synchroniser » n'est pas à 0** : les ventes non envoyées seraient perdues.
+
+!> **Ne prêtez pas votre téléphone à un autre revendeur** tant qu'il reste des éléments à envoyer : ils partiraient à son nom.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Synchronisation terminee (N element(s)). » | Tout est arrivé. |
+| « Synchronisation impossible: connexion internet indisponible. » | Attendez le réseau. |
+| « Synchronisation bloquee: chaque client hors ligne doit avoir au moins une vente. » | Un client ajouté n'a pas de vente : faites-lui une vente, ou supprimez-le. |
+| « ⛔ N envoi(s) refusé(s) : appelez le gestionnaire » (menu) et une vente « Refusée » en rouge | Le serveur a refusé cette vente (le motif est écrit sous la vente). **Appelez le gestionnaire** : il décide sur le web. Vous ne pouvez pas clôturer avant. |
+| Fenêtre « … rejetée par le gestionnaire : motif » | Le gestionnaire a abandonné cette vente : elle a disparu du téléphone. Si le message le dit, **remettez-lui l'argent** concerné. Le message reste dans « Mes alertes du jour ». |
+| « ⚠ Envoi impossible : … » | Autre problème d'envoi (réseau, session) : réessayez ; s'il dure, appelez le gestionnaire. |
+| « Votre application est trop ancienne : mettez-la à jour avant de synchroniser. » | Demandez la nouvelle version de l'application. |
+| « Session expirée. Veuillez vous reconnecter. » | Déconnectez-vous, puis reconnectez-vous avec Internet. |
+
+## 3.11 Clôturer la journée et remettre l'argent (le soir)
+
+**Quand :** **une fois arrivé à l'usine**, jamais en route : après la clôture, vous ne pouvez plus vendre ni encaisser pour la journée. **Il faut Internet.**
+
+1. Menu → **« Ma journée »** → touchez **« Clôturer ma journée »**.
+2. Le **résumé** s'affiche : chargé, vendu, argent encaissé. Ce qui est encore sur le téléphone sera envoyé d'abord.
+3. Dans **« À qui remettez-vous l'argent ? »**, choisissez la personne (un gestionnaire ou un administrateur).
+4. Vérifiez le **« Montant remis (F) »** (prérempli avec l'argent encaissé). Si vous remettez moins, expliquez pourquoi dans **« Pourquoi remettez-vous moins ? »** (obligatoire).
+5. Touchez **« Clôturer ma journée »**, puis confirmez.
+6. **Remettez l'argent** à la personne choisie.
+7. « Ma journée » affiche **« Journée clôturée »** et « Remise de X F à … : **En attente** ».
+
+> **Ensuite :**
+- la personne choisie confirme sur le web qu'elle a reçu l'argent (**« Reçu »**) : la remise passe à **« Reçue »** ;
+- l'usine compte les sachets que vous ramenez (retour du soir), dans « BAMTI Usine ». Ramenez les sachets non vendus et le bonus non vendu. S'il manque des sachets, une **dette en sachets** est notée à votre nom.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Choisissez à qui vous remettez l'argent. » | Choisissez la personne. |
+| « Vous remettez moins que l'argent encaissé : expliquez l'écart dans le commentaire. » | Remplissez le commentaire. |
+| « Connectez-vous à Internet pour clôturer votre journée. » | Activez Internet. |
+| « Clôture arrêtée, un envoi a été refusé : … » | Une vente ou un paiement est refusé : appelez le gestionnaire. |
+| « Des ventes ou des versements n'ont pas pu être envoyés : réessayez la clôture. » | Réessayez quand le réseau est bon. |
+| « Un chargement a été validé mais pas encore fait au magasin : voyez le gestionnaire … » | Votre bon a été validé mais vous n'avez pas été chargé : voyez le gestionnaire. |
+| « La journée du … est déjà clôturée. » | Déjà fait (par vous, ou par le gestionnaire en secours). |
+
+!> Vous ne pouvez clôturer qu'une journée où vous avez été **chargé**. Si vous avez seulement encaissé d'anciennes dettes un jour sans chargement, voyez le gestionnaire pour remettre cet argent.
+
+#### La remise est refusée ou vous voulez l'annuler
+
+- **Remise « En attente »** : vous pouvez toucher **« Annuler la remise »** (l'argent reste chez vous).
+- **Remise « Refusée »** : le motif du refus s'affiche. L'argent est toujours chez vous.
+- Dans les deux cas, touchez **« Renvoyer l'argent »** : la personne et le montant sont préremplis. Touchez **« Renvoyer l'argent »**, confirmez, puis remettez l'argent. Une nouvelle remise « En attente » est créée.
+
+## 3.12 Changer son mot de passe
+
+**Il faut Internet.**
+
+1. Menu → **« Changer mon mot de passe »**.
+2. Tapez le **« Mot de passe actuel »**, le **« Nouveau mot de passe »** (au moins 4 caractères) et **« Confirmer le nouveau mot de passe »**.
+3. Touchez **« Changer le mot de passe »**.
+4. L'application vous déconnecte : **reconnectez-vous avec Internet** et le nouveau mot de passe.
+
+## 3.13 Les recettes
+
+- Menu → **« Recette du jour »** : total des ventes, encaissé, reste, et votre **gain** (sachets × gain par sachet). Touchez la flèche ronde pour mettre à jour.
+- Menu → **« Recette par période »** : choisissez **« Date début »** et **« Date fin »**, puis **« Afficher »**.
+
+> Les recettes viennent du serveur : il faut Internet, et une vente encore « Sur le téléphone » n'y figure pas encore.
+
+## 3.14 Problèmes fréquents
+
+|~ 40 | 60 |
+| Problème | Solution |
+|---|---|
+| Pas de réseau en ville | Continuez à vendre : tout est gardé sur le téléphone et partira tout seul. |
+| Téléphone perdu ou cassé | Connectez-vous sur un autre téléphone **avec Internet** : tout ce qui a déjà été envoyé revient. Seules les saisies jamais envoyées sont perdues. Sans téléphone, le gestionnaire fait une **clôture de secours** sur le web. |
+| J'ai oublié de clôturer hier | « Ma journée » affiche un bandeau rouge : touchez « Clôturer cette journée ». |
+| Une vente est « Refusée » (en rouge) | Appelez le gestionnaire : il la force ou la rejette sur le web. Ensuite tout se débloque tout seul. |
+| Mot de passe oublié | L'administrateur le remet à zéro sur le web. Reconnectez-vous avec Internet. |
+| Nouvelle version de l'application | Avant de l'installer, vérifiez que tout est envoyé (« ✓ Tout est envoyé »). |
