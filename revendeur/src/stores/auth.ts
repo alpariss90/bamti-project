@@ -3,6 +3,8 @@ import bcrypt from 'bcryptjs';
 import { authService } from '@/services/authService';
 import { ApiError } from '@/services/http';
 import { localAuthStorage } from '@/services/localAuthStorage';
+import { controleHorloge } from '@/services/horloge';
+import type { HeureServeur } from '@/services/http';
 import type { AuthUser, OfflineAuthUser } from '@/types/auth';
 
 interface AuthState {
@@ -78,6 +80,10 @@ function clearSession(): void {
 
 async function loginOnline(login: string, password: string): Promise<LoginResult> {
   const response = await authService.login({ login, password });
+  // Date, heure ou fuseau du téléphone faux (plus de 5 minutes d'écart avec le serveur) : la session ne s'ouvre pas
+  // (2026-12-12, même règle que « BAMTI Usine »). Erreur simple : pas de repli sur la connexion hors ligne.
+  const horlogeFausse = controleHorloge((response as HeureServeur).heure_serveur, (response as HeureServeur).fuseau_minutes);
+  if (horlogeFausse) throw new Error(horlogeFausse);
   const now = new Date().toISOString();
 
   let remoteUsers = response.offline_users ?? [];

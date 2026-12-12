@@ -5,6 +5,10 @@ const app = require('../../app');
 const db = require('../../models');
 
 const { sequelize, User, Client } = db;
+
+// Services de l'usine : les tests travaillent avec la règle ARRÊTÉE, quel que soit le réglage de config/usine.js ;
+// les tests de la règle la mettent en route eux-mêmes (tests/serveur/services-usine.test.js)
+require('../../config/usine').servicesActifs = false;
 const MOT_DE_PASSE = 'secret123';
 let compteur = 0;
 

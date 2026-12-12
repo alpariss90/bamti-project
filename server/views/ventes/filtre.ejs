@@ -34,8 +34,10 @@
   <div class="col-md-2">
     <label for="id_client" class="form-label">Caissier</label>
     <select class="form-select" id="id_user" name="id_user" required>
+      <% if (!restreint) { %>
       <option value="">-- Choisir un caissier --</option>
       <option value="tous" <%= id_user === 'tous' ? 'selected' : '' %>>Tous les utilisateurs</option>
+      <% } %>
       <% users.forEach(user => { %>
         <option value="<%= user.id %>" <%= id_user == user.id ? 'selected' : '' %>>
           <%= user.login %> || <%= user.nom || '' %>

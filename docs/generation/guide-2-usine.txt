@@ -24,6 +24,8 @@ Avec cette application, l'usine :
 
 > Les comptes sont créés par l'administrateur sur le web (menu Utilisateurs), avec le profil « usine ». **Une personne = un compte** : chaque opération porte le nom de la personne connectée. Ne donnez jamais votre mot de passe.
 
+!> **Votre service :** une personne de l'usine ne travaille que pendant son **service ouvert**. Le gestionnaire (ou l'administrateur) l'ouvre sur le site quand vous commencez ; vous le **terminez** sur la tablette quand vous partez. Voir 2.17.
+
 #### Les cinq onglets (en bas de l'écran)
 
 |~ 18 | 82 |
@@ -33,7 +35,7 @@ Avec cette application, l'usine :
 | **Scanner** | Lire le QR d'un bon (ou d'une feuille de tournée), ou taper son numéro |
 | **Livraisons** | Deux parties : **Revendeurs** (chargement, retour du soir) et **Tournées** (départ, retour). Une pastille rouge compte ce qui reste à faire |
 | **Stock** | Production, pertes, inventaire |
-| **Moi** | Votre compte : mot de passe, déconnexion |
+| **Moi** | Votre compte : votre service (« Terminer mon service »), mot de passe, déconnexion |
 
 ✓> Sur l'Accueil, l'onglet Livraisons et l'onglet Stock, **tirez l'écran vers le bas** pour mettre les chiffres à jour.
 
@@ -48,6 +50,8 @@ Avec cette application, l'usine :
 3. Touchez **« Se connecter »**.
 4. L'écran **Accueil** s'ouvre. Vous restez connecté **7 jours**, même sans réseau.
 
+> Si l'écran **« Votre service n'est pas ouvert »** s'affiche, demandez au gestionnaire d'ouvrir votre service (voir 2.17).
+
 #### Messages possibles
 
 |~ 45 | 55 |
@@ -59,7 +63,7 @@ Avec cette application, l'usine :
 | « Application réservée à l'usine et au gestionnaire. » | Votre compte n'a pas le bon profil : voir l'administrateur. |
 | « Impossible de joindre le serveur : vérifiez la connexion Internet. » | Pas de réseau. La connexion sans Internet n'existe pas : attendez le réseau. |
 | « Le serveur ne répond pas : réessayez dans un instant. » | Réessayez une minute plus tard. |
-| « La date ou l'heure de la tablette est fausse (…). Réglez la date et l'heure dans les paramètres. » | Voir 2.17 : réglez la tablette en heure automatique. |
+| « La date ou l'heure de la tablette est fausse (…). Réglez la date et l'heure dans les paramètres. » | Voir 2.16 : réglez la tablette en heure automatique. |
 | « Le fuseau horaire de la tablette (…) n'est pas celui du Niger (UTC+1). » | Paramètres de la tablette → Date et heure → fuseau « Niamey » (Afrique de l'Ouest). |
 | « Session expirée : reconnectez-vous. » | Vos 7 jours sont passés : reconnectez-vous (avec Internet). |
 | « Erreur serveur. » | Prévenez le gestionnaire. |
@@ -191,13 +195,15 @@ Sans cette validation, le revendeur n'apparaît pas dans « À charger ».
 
 > **Après :** le stock baisse, et **les ventes du revendeur s'ouvrent dans son application**. Il voit son « reste à vendre ». Le revendeur apparaît dans la carte « En tournée ».
 
+> **Deuxième chargement dans la journée :** un revendeur qui a tout vendu peut revenir avec une **nouvelle** demande validée et un **nouveau** bon. Il réapparaît dans « À charger » : chargez-le comme le matin, en scannant son nouveau bon. Le bon du matin, déjà utilisé, est refusé (« Ce chargement a déjà été fait. »).
+
 !> **Pas assez de stock pour tout charger ?** L'application n'a pas de bouton pour charger moins. Prévenez le gestionnaire : il **modifie le bon** sur le web (ex. 900 + 38) et le revalide. Vous chargez ensuite.
 
 |~ 45 | 55 |
 | Message | Ce qu'il faut faire |
 |---|---|
 | « Ce chargement n'est pas à faire aujourd'hui : la demande n'a pas encore été validée par le gestionnaire ou l'admin. » | Demandez au gestionnaire de valider la demande sur le web. |
-| « Ce chargement a déjà été fait. » | Le revendeur est déjà chargé : ne rien remettre. |
+| « Ce chargement a déjà été fait. » | Ce bon a déjà servi : ne rien remettre. Pour un deuxième chargement, le revendeur doit montrer son **nouveau** bon. |
 | « Ce bon de revendeur est annulé. » | Le gestionnaire a annulé la demande : ne rien remettre. |
 | « Journée terminée : ce bon est clôturé (retour du soir fait). » | Ce bon est fini. Le revendeur doit faire une nouvelle demande. |
 | « La journée de ce revendeur est clôturée : plus rien n'est possible pour aujourd'hui. » | Rien à charger aujourd'hui pour ce revendeur. |
@@ -209,7 +215,7 @@ Sans cette validation, le revendeur n'apparaît pas dans « À charger ».
 **Avant :** le revendeur est revenu à l'usine et a **clôturé sa journée** dans son application, en remettant son argent au gestionnaire ou à l'administrateur. Le gestionnaire a aussi pu faire une **clôture de secours** sur le web. Tant que la journée n'est pas clôturée, le retour est impossible.
 
 1. Onglet **« Livraisons »** → **« Revendeurs »** → carte **« Retours à faire »** → touchez **« Retour »** sur la ligne du revendeur. (« En retard » s'affiche si le retour date d'un jour précédent.)
-2. L'écran **« Retour du soir »** affiche le chargé, le bonus, le vendu et ce qu'il **doit ramener**.
+2. L'écran **« Retour du soir »** affiche le chargé, le bonus, le vendu et ce qu'il **doit ramener**. Après plusieurs chargements, ce sont les **totaux** de la journée : un seul retour pour tous ses bons.
 3. **Comptez d'abord** ce que le revendeur ramène (rien n'est prérempli).
 4. Tapez **« Sachets ramenés (hors bonus) »** (0 si aucun) et **« Bonus ramené »** (0 si aucun).
 5. Bonus : touchez **« Bonus correct »**, ou **« Il manque… »** puis tapez **« Sachets qui manquent sur le bonus »**.
@@ -322,7 +328,7 @@ Le gestionnaire peut aussi saisir ici : un bandeau orange rappelle « Vous saisi
 
 ## 2.14 Mon compte : mot de passe et déconnexion
 
-**Où :** onglet **« Moi »**.
+**Où :** onglet **« Moi »**. Quand votre service est ouvert, la carte **« Mon service »** est en haut de l'écran (voir 2.17).
 
 #### Changer de mot de passe (Internet obligatoire)
 
@@ -355,7 +361,51 @@ Cet écran bloque l'application quand l'heure de la tablette est fausse de plus 
 1. Ouvrez les **Paramètres** de la tablette → **Date et heure** → activez **« Réglage automatique »** (date, heure et fuseau).
 2. Revenez dans l'application et touchez **« J'ai réglé l'heure : vérifier »**.
 
-## 2.17 En résumé : qui fait quoi avant et après l'usine
+## 2.17 Votre service : le début et la fin de votre travail
+
+**Qui :** les personnes du profil « usine ». Le **gestionnaire** n'a pas de service : il peut toujours faire ses saisies de secours.
+
+Un service, c'est votre temps de travail à l'usine : il commence quand le gestionnaire l'ouvre et se termine quand il confirme votre fin. Plusieurs personnes peuvent être en service en même temps. Tout ce que vous faites pendant votre service figure dans son **rapport** (voir le guide web, « Services de l'usine »).
+
+!> **Sans service ouvert, vous ne pouvez rien faire** : ni sur la tablette, ni sur le site.
+
+#### Le début : le gestionnaire ouvre votre service
+
+1. En arrivant, prévenez le gestionnaire (ou l'administrateur) : il ouvre votre service sur le site.
+2. Sur la tablette, l'écran **« Votre service n'est pas ouvert »** disparaît tout seul (en moins d'une minute), ou touchez **« Vérifier »**.
+
+> Il faut Internet pour que la tablette voie que votre service est ouvert. Ensuite, vous pouvez travailler **même sans réseau**.
+
+#### La fin : « Terminer mon service »
+
+**Avant :** il faut **Internet**. Si une opération est **« Refusée »** sur l'Accueil, regardez-la, prévenez le gestionnaire et retirez-la de la liste.
+
+1. Onglet **« Moi »** → carte **« Mon service »** → touchez **« Terminer mon service »**.
+2. Confirmez avec **« Terminer »**.
+3. La tablette envoie d'abord tout ce que vous avez fait. L'écran **« Service terminé »** s'affiche : vous ne pouvez plus rien saisir.
+4. Prévenez le gestionnaire : il **confirme la fermeture** sur le site. Ensuite, déconnectez-vous (bouton **« Se déconnecter »** de l'écran).
+
+#### Vous avez terminé trop tôt ?
+
+Tant que le gestionnaire n'a pas confirmé, touchez **« Annuler la fin de mon service »** sur l'écran « Service terminé », puis confirmez (Internet obligatoire). Vous pouvez de nouveau travailler. S'il a déjà confirmé, demandez-lui d'ouvrir un **nouveau** service.
+
+#### Messages possibles
+
+|~ 50 | 50 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| Écran « Votre service n'est pas ouvert » | Demandez au gestionnaire d'ouvrir votre service, puis touchez « Vérifier ». |
+| « Votre service n'est toujours pas ouvert. » | Le gestionnaire ne l'a pas encore ouvert : rappelez-le. |
+| « Impossible de joindre le serveur… Il faut Internet pour terminer votre service. » | Attendez le réseau, puis recommencez. |
+| « N opération(s) … refusée(s) par le serveur : regardez-la dans l'onglet Accueil et retirez-la de la liste… » | Voir l'opération refusée sur l'Accueil, prévenez le gestionnaire, retirez-la, puis recommencez. |
+| « N opération(s) … encore sur la tablette et n'a pas pu partir : vérifiez Internet et recommencez. » | Le réseau est trop faible : recommencez un peu plus tard. |
+| « Le gestionnaire n'a pas encore confirmé la fermeture. » | Normal : prévenez-le. |
+| « Votre service a déjà été fermé par le gestionnaire : demandez-lui d'en ouvrir un nouveau. » | Vous ne pouvez plus annuler : il faut un nouveau service. |
+| « Vous avez terminé votre service : plus aucune opération… » | Vous avez déjà terminé : annulez la fin pour continuer, ou attendez la confirmation. |
+
+> Une tablette pour plusieurs personnes : chacune a **son** service. Celui qui part termine son service puis se déconnecte ; celui qui arrive se connecte avec son propre compte.
+
+## 2.18 En résumé : qui fait quoi avant et après l'usine
 
 |~ 34 | 30 | 36 |
 | Avant (qui) | L'usine | Après (qui) |
@@ -365,5 +415,6 @@ Cet écran bloque l'application quand l'heure de la tablette est fausse de plus 
 | Le revendeur clôture sa journée et remet l'argent (ou clôture de secours du gestionnaire) | Retour du soir | Dette ou anomalie suivies sur le web par l'administrateur |
 | La caissière imprime la feuille de tournée | Départ, puis retour | Commandes à valider sur le web ; réservations « livrées » toutes seules |
 | — | Production, pertes, inventaire | Annulation d'une perte : administrateur (web) |
+| Le gestionnaire ouvre votre service (web) | Travaille, puis « Terminer mon service » | Le gestionnaire confirme la fermeture et peut imprimer le rapport (web) |
 
 ✓> La fiche **« fiche-usine.html »** (dossier usine du projet) résume ce chapitre sur une page A4, à afficher à l'usine.

@@ -1,6 +1,7 @@
 // La journée du revendeur (Étape 1 bis, PROMPT_00.md § 5.10) : règles métier.
 //
-//   1. Demande du matin (revendeur, application ; en secours gestionnaire / usine sur le web)
+//   1. Demande du matin (revendeur, application ; en secours gestionnaire / usine sur le web) ; une nouvelle
+//      demande dans la journée quand tout le chargé est vendu (décision du 2026-12-12)
 //   2. Validation (admin, gestionnaire) : quantité + bonus saisi à la main → un bon d'enlèvement du total
 //   3. Chargement au magasin (usine) : le bon est retiré EN TOTALITÉ, le stock sort
 //   4. Ventes : seulement si chargé, journée ouverte, et dans la limite du chargé (hors bonus)
@@ -22,9 +23,6 @@ const { sequelize, User, VenteTmp, PaiementTmp, JourneeRevendeur, ChargementReve
 
 // Erreur à afficher telle quelle (web ou application)
 class ErreurJournee extends Error {}
-
-// Chargements qui comptent (une demande annulée ne compte pas)
-const ACTIFS = ['demandee', 'validee', 'chargee'];
 
 const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
 const entierPositif = v => String(v ?? '').trim() !== '' && Number.isInteger(Number(v)) && Number(v) > 0;
@@ -83,8 +81,27 @@ function verifierJourneeOuverte(journee) {
 // Demande
 // =======================
 
-// Demande du matin, pour le jour même (date de Niamey). Un seul chargement par journée pour l'instant.
-// uuid (téléphone) : une demande renvoyée après une coupure n'est pas créée deux fois.
+// Une nouvelle demande est-elle possible ? (décisions du 2026-12-12 : plusieurs chargements par jour)
+//   - pas de demande en cours (en attente de validation, ou validée mais pas encore chargée) ;
+//   - s'il a déjà été chargé : RESTE À VENDRE = 0 (chargé − vendu − réservé pour ses commandes) ;
+//   - pas de limite au nombre de demandes ; journée clôturée ou journée précédente oubliée : vérifiés à part.
+// e = etat(...) de la journée ; renvoie le motif du refus, ou null si la demande est possible.
+function motifRefusDemande(e) {
+  const enCours = e.chargements.find(c => c.statut === 'demandee' || c.statut === 'validee');
+  if (enCours) {
+    return enCours.statut === 'demandee'
+      ? 'Vous avez déjà une demande en attente de validation : modifiez-la ou annulez-la.'
+      : 'Votre demande est déjà validée : faites d’abord charger le bon à l’usine.';
+  }
+  if (e.estCharge && e.resteAVendre > 0) {
+    return `Il vous reste ${fmt(e.resteAVendre)} sachet(s) à vendre : vous pourrez demander de nouveaux sachets quand tout sera vendu.`;
+  }
+  return null;
+}
+
+// Demande de sachets, pour le jour même (date de Niamey) : la première du matin, puis une nouvelle chaque fois que
+// tout le chargé est vendu (motifRefusDemande). uuid (téléphone) : une demande renvoyée après une coupure n'est pas
+// créée deux fois.
 async function demander({ id_revendeur, quantite, uuid, source = 'mobile', id_user }, transaction) {
   if (!entierPositif(quantite)) throw new ErreurJournee('La quantité demandée doit être un nombre entier positif.');
   return avecTransaction(transaction, async t => {
@@ -100,8 +117,8 @@ async function demander({ id_revendeur, quantite, uuid, source = 'mobile', id_us
     const journee = await journeeDe(id_revendeur, aujourdhui(), t, { creer: true });
     verifierJourneeOuverte(journee);
 
-    const enCours = await ChargementRevendeur.count({ where: { id_journee: journee.id, statut: { [Op.in]: ACTIFS } }, transaction: t });
-    if (enCours) throw new ErreurJournee('Une demande de chargement existe déjà pour aujourd’hui.');
+    const refus = motifRefusDemande(await etat(id_revendeur, journee.date_journee, t));
+    if (refus) throw new ErreurJournee(refus);
 
     const chargement = await ChargementRevendeur.create({
       uuid: uuid || null,
@@ -444,6 +461,7 @@ async function cloturer({ id_revendeur, date = aujourdhui(), id_destinataire, mo
 }
 
 module.exports = {
+  motifRefusDemande,
   reserveCommandes,
   ErreurJournee,
   journeeAnterieureNonCloturee,

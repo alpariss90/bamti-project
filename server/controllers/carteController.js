@@ -24,7 +24,7 @@ exports.imprimer = async (req, res) => {
   const type = req.body.type;
   const retour = RETOUR[type] || '/personnes/index';
   if (droitRefuse(req, type)) {
-    return redirectWithMessage(req, res, 'Accès refusé. Vous n’avez pas les droits nécessaires.', 'danger', '/dashboard/index');
+    return redirectWithMessage(req, res, 'Accès refusé. Vous n’avez pas les droits nécessaires.', 'danger', '/');
   }
 
   try {
@@ -56,7 +56,7 @@ exports.remplacer = async (req, res) => {
   const { type, id, motif } = req.body;
   const retour = RETOUR[type] || '/personnes/index';
   if (droitRefuse(req, type)) {
-    return redirectWithMessage(req, res, 'Accès refusé. Vous n’avez pas les droits nécessaires.', 'danger', '/dashboard/index');
+    return redirectWithMessage(req, res, 'Accès refusé. Vous n’avez pas les droits nécessaires.', 'danger', '/');
   }
 
   try {

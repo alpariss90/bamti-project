@@ -3,6 +3,7 @@ import { synchroniser } from './envoiAuto';
 import { memoriserJeton, oublierJetonSiInutile } from './file';
 import { controleHorloge } from './horloge';
 import { apiRequest, type HeureServeur } from './http';
+import { appliquerEtat, type EtatService } from './service';
 import { fermerSession, ouvrirSession, session, type Utilisateur } from './session';
 
 interface ReponseConnexion extends HeureServeur {
@@ -10,6 +11,7 @@ interface ReponseConnexion extends HeureServeur {
   token: string;
   user: Utilisateur;
   droits: string[];
+  service?: EtatService; // services de l'usine (2026-12-12)
 }
 
 export async function connecter(login: string, motDePasse: string): Promise<void> {
@@ -22,6 +24,8 @@ export async function connecter(login: string, motDePasse: string): Promise<void
   const horlogeFausse = controleHorloge(r.heure_serveur, r.fuseau_minutes);
   if (horlogeFausse) throw new Error(horlogeFausse);
   ouvrirSession(r.token, r.user, r.droits || []);
+  // État de son service (écran « Service non ouvert » si besoin) ; ancien serveur : pas de service
+  appliquerEtat(r.service);
   // Gardé pour envoyer ses opérations en attente, même après une déconnexion (fonctionnalité 8)
   memoriserJeton(r.user.id, r.token, session.expireLe, r.user.nom || r.user.login);
   synchroniser(); // ses opérations en attente partent tout de suite, et la copie des bons se met à jour

@@ -34,6 +34,13 @@ export function quandSessionExpiree(action: (() => void) | null): void {
   surSessionExpiree = action;
 }
 
+// Appelé quand le serveur refuse une opération parce que le service de la personne n'est pas ouvert
+// (403, code « SERVICE_FERME » ; services de l'usine, 2026-12-12) : l'état du service est relu (service.ts)
+let surServiceFerme: (() => void) | null = null;
+export function quandServiceFerme(action: (() => void) | null): void {
+  surServiceFerme = action;
+}
+
 export interface OptionsRequete {
   method?: 'GET' | 'POST';
   body?: unknown;
@@ -63,10 +70,11 @@ export async function apiRequest<T>(chemin: string, options: OptionsRequete = {}
     clearTimeout(minuterie);
   }
 
-  const contenu = (await reponse.json().catch(() => ({}))) as { message?: string } & HeureServeur;
+  const contenu = (await reponse.json().catch(() => ({}))) as { message?: string; code?: string } & HeureServeur;
   if (contenu.heure_serveur && surHeureServeur) surHeureServeur(contenu);
   if (!reponse.ok) {
     if (reponse.status === 401 && options.token && !options.jetonTiers && surSessionExpiree) surSessionExpiree();
+    if (reponse.status === 403 && contenu.code === 'SERVICE_FERME' && !options.jetonTiers && surServiceFerme) surServiceFerme();
     throw new ApiError(contenu.message || 'Erreur de communication avec le serveur.', reponse.status);
   }
   return contenu as T;

@@ -1,6 +1,6 @@
 // Journée du revendeur côté téléphone (stores/journeeStore.ts) : « peut-il vendre et combien ? »,
 // versements, mémoire du dernier état (hors ligne), demande sans doublon, clôture (envoi d'abord).
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { EtatJournee, SyncPayload } from '@/types/data';
 
 const faux = vi.hoisted(() => {
@@ -73,7 +73,9 @@ vi.mock('@/services/mobileDataService', () => ({
 }));
 
 import { dataStore } from '@/stores/dataStore';
-import { dateDuJour, decisionVente, encaisseSurLeTelephone, journeeStore, versementPermis, venduSurLeTelephone } from '@/stores/journeeStore';
+import { authStore } from '@/stores/auth';
+import { alertesStore } from '@/stores/alertesStore';
+import { bonusTotal, dateDuJour, decisionDemande, decisionVente, encaisseSurLeTelephone, estCharge, journeeStore, versementPermis, venduSurLeTelephone } from '@/stores/journeeStore';
 
 const USER = 7;
 const JOUR = dateDuJour();
@@ -116,10 +118,10 @@ describe('peut-il vendre, et combien ?', () => {
   test.each([
     ['état inconnu', null, /inconnu/],
     ['état d\'un autre jour', etatCharge({ date: '2026-01-01' }), /inconnu/],
-    ['pas de demande', etatCharge({ chargement: null }), /demande/],
-    ['demande annulée', etatCharge({ chargement: { statut: 'annulee', quantite_demandee: 1, quantite: null, bonus: 0, motif_annulation: null } }), /demande/],
-    ['en attente de validation', etatCharge({ chargement: { statut: 'demandee', quantite_demandee: 1000, quantite: null, bonus: 0, motif_annulation: null } }), /validation/],
-    ['validée, pas chargée', etatCharge({ chargement: { statut: 'validee', quantite_demandee: 1000, quantite: 1000, bonus: 40, motif_annulation: null } }), /chargement au magasin/],
+    ['pas de demande', etatCharge({ chargement: null, charge: 0 }), /demande/],
+    ['demande annulée', etatCharge({ chargement: { statut: 'annulee', quantite_demandee: 1, quantite: null, bonus: 0, motif_annulation: null }, charge: 0 }), /demande/],
+    ['en attente de validation', etatCharge({ chargement: { statut: 'demandee', quantite_demandee: 1000, quantite: null, bonus: 0, motif_annulation: null }, charge: 0 }), /validation/],
+    ['validée, pas chargée', etatCharge({ chargement: { statut: 'validee', quantite_demandee: 1000, quantite: 1000, bonus: 40, motif_annulation: null }, charge: 0 }), /chargement au magasin/],
     ['journée clôturée', etatCharge({ journee: { statut: 'cloturee', cloture_par: 'revendeur', date_cloture: 'x' } }), /clôturée/],
   ])('%s : vente bloquée', (_l, etat, motif) => {
     const d = decisionVente(etat as EtatJournee | null, 0, 10, JOUR);
@@ -267,5 +269,180 @@ describe('vendu et argent encaissé calculés sur le téléphone', () => {
     expect(journeeStore.venduDuJour(USER)).toBe(116);
     expect(journeeStore.encaisseDuJour(USER).total).toBe(36600);
     expect(journeeStore.decisionVente(USER)).toMatchObject({ permis: true, reste: 1000 - 116 });
+  });
+});
+
+// Plusieurs chargements par jour (2026-12-12) : « chargement » = le dernier ; chargé = au moins un chargement fait
+describe('plusieurs chargements dans la journée', () => {
+  const demandee = { statut: 'demandee' as const, quantite_demandee: 500, quantite: null, bonus: 0, motif_annulation: null };
+  const validee = { statut: 'validee' as const, quantite_demandee: 500, quantite: 500, bonus: 20, motif_annulation: null };
+  const annulee = { statut: 'annulee' as const, quantite_demandee: 500, quantite: null, bonus: 0, motif_annulation: 'absent' };
+
+  test('chargé, nouvelle demande en attente ou validée : il vend toujours ce qui reste', () => {
+    for (const chargement of [demandee, validee, annulee]) {
+      expect(decisionVente(etatCharge({ chargement }), 300, 700, JOUR)).toEqual({ permis: true, reste: 700, motif: null });
+    }
+    const toutVendu = decisionVente(etatCharge({ chargement: demandee }), 1000, undefined, JOUR);
+    expect(toutVendu).toMatchObject({ permis: false, reste: 0 });
+    expect(toutVendu.motif).toMatch(/Tout votre chargement est vendu\. Votre demande attend la validation/);
+    expect(decisionVente(etatCharge(), 1000, undefined, JOUR).motif).toMatch(/faites une nouvelle demande/);
+  });
+
+  test('deux chargements faits : chargé = somme envoyée par le serveur, bonus de tous les chargements', () => {
+    const etat = etatCharge({ charge: 1500, nb_charges: 2, bonus_total: 60, chargement: { ...validee, statut: 'chargee' } });
+    expect(estCharge(etat)).toBe(true);
+    expect(bonusTotal(etat)).toBe(60);
+    expect(decisionVente(etat, 1000, undefined, JOUR)).toMatchObject({ permis: true, reste: 500 });
+    // Ancien serveur (sans bonus_total) : bonus du dernier chargement fait
+    expect(bonusTotal(etatCharge())).toBe(40);
+    expect(estCharge(etatCharge({ chargement: demandee, charge: 0 }))).toBe(false);
+  });
+
+  test('nouvelle demande : permise sans demande en cours, ou quand tout est vendu (réservé compris)', () => {
+    expect(decisionDemande(etatCharge({ chargement: null, charge: 0 }), 0, JOUR)).toEqual({ permise: true, motif: null });
+    expect(decisionDemande(etatCharge({ chargement: annulee, charge: 0 }), 0, JOUR).permise).toBe(true);
+    expect(decisionDemande(etatCharge(), 999, JOUR)).toMatchObject({ permise: false, motif: expect.stringMatching(/Il vous reste 1 sachet/) });
+    expect(decisionDemande(etatCharge(), 1000, JOUR).permise).toBe(true);
+    expect(decisionDemande(etatCharge(), 900, JOUR, 100).permise).toBe(true); // il ne lui reste que des sachets réservés
+    expect(decisionDemande(etatCharge({ chargement: annulee }), 1000, JOUR).permise).toBe(true); // 2e demande annulée
+  });
+
+  test.each([
+    ['état inconnu', null, /inconnu/],
+    ['autre jour', etatCharge({ date: '2026-01-01' }), /inconnu/],
+    ['journée clôturée', etatCharge({ journee: { statut: 'cloturee', cloture_par: 'revendeur', date_cloture: 'x' } }), /clôturée/],
+    ['journée précédente à clôturer', etatCharge({ chargement: null, charge: 0, journee_a_cloturer: { date: '2026-01-01' } }), /précédente/],
+    ['demande en attente', etatCharge({ chargement: demandee }), /en attente de validation/],
+    ['demande validée', etatCharge({ chargement: validee }), /charger le bon/],
+  ])('nouvelle demande refusée : %s', (_l, etat, motif) => {
+    const d = decisionDemande(etat as EtatJournee | null, 1000, JOUR);
+    expect(d.permise).toBe(false);
+    expect(d.motif).toMatch(motif);
+  });
+
+  test('le vendu du téléphone (ventes pas encore envoyées) compte pour le bouton', async () => {
+    journeeStore.state.etat = etatCharge();
+    await vendre(1000);
+    expect(journeeStore.decisionDemande(USER).permise).toBe(true);
+  });
+
+  test('nouvelle demande : les ventes du téléphone partent d’abord, puis la demande', async () => {
+    journeeStore.state.etat = etatCharge();
+    await vendre(1000);
+    await journeeStore.demander('jeton', 500);
+    expect(faux.appels).toEqual(['sync', 'demander']);
+    expect(dataStore.getPendingCount()).toBe(0);
+  });
+
+  test('un envoi refusé arrête la demande', async () => {
+    journeeStore.state.etat = etatCharge();
+    await vendre(1000);
+    faux.reponseSync = (payload: SyncPayload) => ({
+      success: true, message: 'ok',
+      resultats: {
+        clients: 0, ventes: 0, paiements: 0, deja_recus: 0,
+        acceptes: { clients: payload.clients.map((c) => c.uuid), ventes: [], paiements: [] },
+        erreurs: ['Vente refusée : il ne reste que 0 sachet(s)'],
+      },
+    });
+    await expect(journeeStore.demander('jeton', 500)).rejects.toThrow(/Demande arrêtée/);
+    expect(faux.appels).not.toContain('demander');
+  });
+});
+
+// Tablette partagée par plusieurs revendeurs (2026-12-12) : Ali (7) le matin, Awa (8) l'après-midi
+describe('tablette partagée par plusieurs revendeurs', () => {
+  const AWA = 8;
+  const connecter = (id: number) => { authStore.state.user = { id, nom: id === USER ? 'Ali' : 'Awa', login: `r${id}`, profil: 'revendeur' } as any; };
+
+  async function vendrePour(userId: number, quantite: number) {
+    const client = await dataStore.addClientOffline({ nom: 'Client', prenom: String(userId) });
+    await dataStore.addVenteOffline({
+      userId, client, type_vente: 'livrer', quantite, prix_unitaire: 25,
+      type_paiement: 'total', date_vente: JOUR, montant_verse: 0,
+    });
+  }
+
+  beforeEach(() => {
+    localStorage.setItem('bamti.revendeur.auth.users', JSON.stringify([{ id: USER, nom: 'Ali', login: 'r7' }, { id: AWA, nom: 'Awa', login: 'r8' }]));
+    alertesStore.hydrate(null);
+  });
+  afterEach(() => { authStore.state.user = null; });
+
+  test('ventes d’Ali pas envoyées : Awa ne peut pas se connecter ; Ali, oui', async () => {
+    await vendrePour(USER, 100);
+    expect(await dataStore.refusConnexion(AWA)).toMatch(/de Ali ne sont pas encore envoyés.*Ali doit d'abord se connecter avec Internet/);
+    expect(await dataStore.refusConnexion(USER)).toBeNull();
+  });
+
+  test('un refus d’Ali déjà reçu par le serveur (en attente du gestionnaire) ne bloque pas Awa', async () => {
+    await vendrePour(USER, 100);
+    faux.stockage.ventes[0].statut = 'refusee'; // état gardé sur la tablette (relu à la connexion)
+    faux.stockage.paiements[0].statut = 'refusee';
+    expect(await dataStore.refusConnexion(AWA)).toBeNull();
+  });
+
+  test('envoi : seulement les ventes du revendeur connecté ; celles d’Ali restent sur la tablette', async () => {
+    await vendrePour(USER, 100);
+    dataStore.state.ventes[0].statut = 'refusee'; // refus d'Ali en attente du gestionnaire
+    connecter(AWA);
+    await vendrePour(AWA, 50);
+    let envoye: SyncPayload | null = null;
+    const normal = faux.reponseSync;
+    faux.reponseSync = (payload: SyncPayload) => {
+      envoye = payload;
+      return {
+        success: true, message: 'ok',
+        resultats: { clients: 0, ventes: 0, paiements: 0, deja_recus: 0, erreurs: [],
+          acceptes: { clients: payload.clients.map((c) => c.uuid), ventes: payload.ventes.map((v) => v.uuid), paiements: payload.paiements.map((p) => p.uuid) } },
+      };
+    };
+    await dataStore.syncPendingData('jeton-awa', { exclureClientsSansVente: true });
+    faux.reponseSync = normal;
+    expect(envoye!.ventes.map((v) => v.quantite)).toEqual([50]);
+    expect(envoye!.clients).toHaveLength(1);
+    expect(dataStore.state.pendingVentes).toHaveLength(1); // la vente d'Ali attend toujours
+    // Compteurs d'Awa : rien à envoyer, aucun refus (celui d'Ali ne la concerne pas)
+    expect(dataStore.mesEnAttente()).toBe(0);
+    expect(dataStore.getRefuseesCount()).toBe(0);
+    connecter(USER);
+    expect(dataStore.getRefuseesCount()).toBe(1);
+  });
+
+  test('clôture d’Awa : seulement son argent, les éléments d’Ali ne la bloquent pas', async () => {
+    await vendrePour(USER, 100); // 2 500 F d'Ali sur la tablette
+    dataStore.state.ventes[0].statut = 'refusee';
+    connecter(AWA);
+    journeeStore.state.etat = etatCharge();
+    await journeeStore.cloturer('jeton-awa', { id_destinataire: 3, montant: 0 }, () => true);
+    expect(faux.appels).toContain('cloturer');
+  });
+
+  test('« Ma journée » gardée au nom du revendeur : Awa ne voit jamais celle d’Ali', async () => {
+    connecter(USER);
+    await journeeStore.rafraichir('jeton-ali');
+    connecter(AWA);
+    journeeStore.hydrate();
+    expect(journeeStore.state.etat).toBeNull();
+    expect(journeeStore.decisionVente(AWA).motif).toMatch(/inconnu/);
+    connecter(USER);
+    journeeStore.hydrate();
+    expect(journeeStore.state.etat?.charge).toBe(1000);
+  });
+
+  test('alertes : celles d’Ali ne sont pas montrées à Awa', () => {
+    connecter(USER);
+    alertesStore.ajouter('x1', 'Vente rejetée');
+    expect(alertesStore.duJour()).toHaveLength(1);
+    connecter(AWA);
+    expect(alertesStore.duJour()).toHaveLength(0);
+    expect(alertesStore.nonLues()).toHaveLength(0);
+  });
+
+  test('se déconnecter avec des ventes pas envoyées : avertissement', async () => {
+    connecter(USER);
+    expect(dataStore.avertissementDeconnexion()).toBeNull();
+    await vendrePour(USER, 10);
+    expect(dataStore.avertissementDeconnexion()).toMatch(/2 vente\(s\) ou versement\(s\) ne sont pas encore envoyés/);
   });
 });

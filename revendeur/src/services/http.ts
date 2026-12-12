@@ -14,6 +14,16 @@ export class ApiError extends Error {
   }
 }
 
+// Appelé à chaque réponse qui porte l'heure du serveur (contrôle de l'horloge du téléphone : horloge.ts, 2026-12-12)
+export interface HeureServeur {
+  heure_serveur?: string;
+  fuseau_minutes?: number;
+}
+let surHeureServeur: ((corps: HeureServeur) => void) | null = null;
+export function quandHeureServeur(action: ((corps: HeureServeur) => void) | null): void {
+  surHeureServeur = action;
+}
+
 interface RequestOptions extends RequestInit {
   token?: string;
 }
@@ -38,6 +48,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   const payload = await response.json().catch(() => ({}));
+  const heure = payload as HeureServeur;
+  if (heure.heure_serveur && surHeureServeur) surHeureServeur(heure);
   if (!response.ok) {
     const message = (payload as { message?: string }).message || 'Erreur de communication avec le serveur.';
     throw new ApiError(message, response.status);

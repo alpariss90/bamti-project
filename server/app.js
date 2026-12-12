@@ -8,6 +8,7 @@ var logger = require('morgan');
 // ── API Mobile : routes JWT ───────────────────────────────────────────────────
 const mobileAuthRoutes = require('./routes/api/auth');
 const mobileDataRoutes = require('./routes/api/mobile');
+const { heureServeur } = require('./middleware/heureServeur');
 const scanRoutes = require('./routes/api/scan');
 
 // 🔗 Import des modèles et initialisation Sequelize
@@ -51,6 +52,7 @@ const inventaireRouter = require('./routes/inventaire');
 const journeeRevendeurRouter = require('./routes/journeeRevendeur');
 
 const sessionUser = require('./middleware/sessionUser');
+const serviceUsineWeb = require('./middleware/serviceUsineWeb');
 // Droits par profil : voir config/permissions.js
 const { autorise } = require('./middleware/autorise');
 
@@ -91,6 +93,8 @@ app.use(session({
 const flash = require('connect-flash');
 app.use(flash());
 app.use(sessionUser);
+// Services de l'usine (2026-12-12) : action web du profil usine seulement pendant son service ouvert
+app.use(serviceUsineWeb);
 
 // view engine setup
 app.set('views', path.join(__dirname, 'views'));
@@ -105,6 +109,8 @@ app.use((req, res, next) => {
 });
 
 // ── Routes API Mobile (JWT — sans session, sans contrôle de profil) ───────────────────
+// Heure et fuseau du serveur dans chaque réponse : l'application revendeur contrôle l'horloge du téléphone (2026-12-12)
+app.use('/api/mobile', heureServeur);
 app.use('/api/mobile/auth', mobileAuthRoutes);
 app.use('/api/mobile',      mobileDataRoutes);
 // Application de scan (Étape 2) : usine et gestionnaire, jeton « scan » (middleware/authScan.js)
@@ -151,6 +157,8 @@ app.use('/journees-revendeur', autorise('journees_revendeur'), journeeRevendeurR
 app.use('/tournees', autorise('tournees.suivi'), require('./routes/tournees'));
 // Lire une carte à la caisse (Étape 4, fonctionnalité 2)
 app.use('/caisse-cartes', autorise('cartes.lire'), require('./routes/carteCaisse'));
+// Services de l'usine (2026-12-12) : ouvrir, confirmer la fermeture, historique
+app.use('/services-usine', autorise('services_usine'), require('./routes/serviceUsine'));
 
 // catch 404 and forward to error handler
 /*app.use(function(req, res, next) {

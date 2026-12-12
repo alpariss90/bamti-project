@@ -43,7 +43,7 @@ module.exports = function authRole(...allowedRoles) {
         res,
         'Accès refusé. Vous n’avez pas les droits nécessaires.',
         'danger',
-        '/dashboard/index'
+        '/'
       );
     }
 

@@ -66,12 +66,12 @@ Depuis la mise en service des bons d'enlèvement, **la caisse ne fait plus sorti
 |~ 20 | 45 | 35 |
 | Profil | Ce qu'il fait sur le site | Sections à lire |
 |---|---|---|
-| **Admin** (patron) | Presque tout : valide, annule, règle les plafonds, reçoit l'argent, gère les comptes et la paie. Il consulte le stock d'eau mais ne fait ni production, ni retrait, ni perte, ni inventaire | Tout le chapitre |
+| **Admin** | Presque tout (sauf le tableau de bord) : valide, annule, règle les plafonds, reçoit l'argent, gère les comptes et la paie. Il consulte le stock d'eau mais ne fait ni production, ni retrait, ni perte, ni inventaire | Tout le chapitre |
 | **Gestionnaire** | Gestion courante : ventes, commandes, tickets, caisse, revendeurs, cartes, dépenses, personnel, congés ; saisies de secours pour l'usine | 1.2 à 1.16, 1.18 (sauf membres de la famille), 1.19 (logs), 1.20 (sauvegardes) |
 | **Caissier** | Ventes du jour, commandes, réservations, tickets (« Remettre le bon »), cartes, clôture de sa caisse | 1.2, 1.3 (ventes du caissier), 1.4 à 1.8 |
 | **Magasinier** | Matières premières (rouleaux, emballage) et matériel | 1.2, 1.12, 1.13 |
 | **Usine** | Production, retrait de secours, pertes, inventaire, tournées, chargement et retour du soir des revendeurs (surtout dans « BAMTI Usine ») | 1.2, 1.10 (revendeurs du jour), 1.11 |
-| **Visualisation** | Tableau de bord, lecture seule | 1.2 |
+| **Visualisation** (patron) | Le tableau de bord, en lecture seule ; lui seul y a accès | 1.2 |
 | **Revendeur** | **Aucun accès au site web** : il utilise seulement son application (chapitre 3) | Chapitre 3 |
 
 > Si vous ouvrez une page qui n'est pas permise à votre profil, le site affiche une page d'erreur (ou tourne en rond). Revenez en arrière avec la flèche du navigateur et utilisez seulement les liens de votre menu. S'il vous manque un lien utile, demandez à l'administrateur.
@@ -131,23 +131,54 @@ La session est fermée et la page de connexion revient.
 
 !> **Déconnectez-vous chaque fois que vous quittez le poste**, surtout à la caisse : tout ce qui est encaissé est mis dans la caisse de **la personne connectée**. Si un collègue encaisse sous votre nom, l'argent sera compté dans votre caisse.
 
-### Le tableau de bord
+### Le tableau de bord (le patron)
 
-**Qui :** le profil **visualisation** voit le lien « Tableau de bord » en haut du menu. Les autres profils ne l'ont pas dans leur menu.
+**Qui :** **seulement le profil visualisation** (le patron). Les autres profils, admin compris, n'y ont pas accès : s'ils tapent l'adresse, ils reviennent à l'accueil.
 
 **Où :** menu → **« Tableau de bord »**.
 
-La page « Tableau de Bord Direction » est en lecture seule. Elle montre :
-- « Aperçu Général » : « Chiffre d'Affaires Total », « Dépenses Totales », « Salaires du Personnel », « Montant en Caisse », « Montant Crédit Clients », « Clients » ;
-- « Évolution des Ventes et Dépenses » et « Ventes vs Dépenses (Journalier) » ;
-- « Données Détail » : « Top 10 Clients (Auto mensuels) », « Dépenses par Catégorie (annuelle) » ;
-- « Alertes et Points d'Attention » : « Retards Paiement (Clients) », « Retards Paiement (Vente) », « Les ventes annulées », « Record Mensuel ».
+La page « Tableau de Bord Direction » est **en lecture seule** : on ne peut rien y modifier. Elle donne une **vue d'ensemble** de presque toute l'activité, sur une seule page. On n'y voit jamais les opérations une par une : seulement des **totaux** et de **courtes listes** (les 10 premiers).
 
-Pour voir un autre mois :
-1. Choisissez l'**« Année »** et le **« Mois »**.
-2. Cliquez sur **« Actualiser »**. La page se recharge pour ce mois.
+Trois sortes de chiffres, toujours indiquées sur la page :
+- **« Depuis le début »** : les totaux depuis la création de l'application. Ils ne changent pas avec le mois choisi ;
+- **« Sur la période »** : le mois choisi, comparé au mois précédent ;
+- **« À ce jour »** : l'état du moment (stock d'eau, crédit clients, commandes en attente…).
 
-> La liste « Année » propose seulement 2025 et 2026 pour l'instant.
+#### Ce que montre la page, de haut en bas
+
+| Partie | Ce qu'on y voit |
+|---|---|
+| **« Points d'attention »** | Ce qui demande une action, à ce jour. **« À traiter »** (rouge) : à régler vite ; **« À surveiller »** (orange). « Rien à signaler » si tout va bien |
+| **« Depuis le début »** | Chiffre d'affaires, encaissé, dépenses validées, salaires, crédit clients (à ce jour), clients ; le meilleur mois de vente |
+| **« Sur la période »** | Chiffre d'affaires, encaissé, dépenses validées, salaires, sachets produits, sachets vendus, avec la hausse ou la baisse par rapport au mois précédent ; le **résultat du mois** (encaissé − dépenses validées − salaires : une indication, pas une comptabilité) |
+| **« Ventes non soldées et ventes annulées »** | Ce que les clients doivent encore, rangé par ancienneté ; les ventes annulées du mois |
+| **« Stock d'eau et bons »** | Sachets à l'usine, disponibles à la vente, bons non soldés, dernier inventaire ; les mouvements du mois. Seulement quand le nouveau suivi du stock est en service |
+| **« Revendeurs et caisse »** | Sachets chargés aujourd'hui, décisions en attente, argent encaissé pas encore clôturé, remises en attente ; le mois des revendeurs et les écarts de caisse |
+| **« Commandes, réservations, tournées et cartes »** | Commandes en attente (en retard, prises par un revendeur), réservations à livrer, tournées pas rentrées, sachets dus sur les cartes clients ; le mois : commandes, tournées, cartes clients, famille |
+| Graphiques et tableaux | Ventes, encaissé et dépenses mois par mois et jour par jour ; chiffre d'affaires par type de vente ; les 10 premiers clients ; les dépenses par catégorie |
+
+#### Voir le détail d'un chiffre
+
+1. Cliquez sur une **carte**, un **bandeau** ou un **point d'attention**.
+2. Une fenêtre s'ouvre avec les **totaux** et une **courte liste** (par exemple les 10 plus anciennes commandes en attente).
+3. Fermez-la avec la croix.
+
+#### Voir un autre mois
+
+1. En haut, choisissez le **mois** et l'**année**. La liste des années commence à la première vente.
+2. Cliquez sur **« Afficher »**. Toute la page passe à ce mois.
+
+> À l'ouverture, la page montre le **mois en cours**. Les chiffres « Depuis le début » et « À ce jour » ne changent pas avec le mois choisi.
+
+#### Imprimer ou garder en PDF
+
+1. Choisissez le mois, puis cliquez sur **« Imprimer / PDF »** en haut.
+2. Pour un PDF : comme imprimante, choisissez **« Enregistrer au format PDF »** (ou « Microsoft Print to PDF »).
+3. Cliquez sur **« Imprimer »** (ou « Enregistrer »).
+
+La page imprimée porte le mois et la date d'impression ; les boutons n'y figurent pas.
+
+✓> Les fenêtres de détail ne s'impriment pas : imprimez la page, puis notez à part les détails utiles.
 
 ## 1.3 Ventes et redevables
 
@@ -1005,6 +1036,8 @@ Le revendeur est un agent de l'entreprise : chaque matin il prend des sachets, i
 | 6 | Retour du soir : sachets ramenés, dette ou anomalie | L'usine, dans « BAMTI Usine » |
 | 7 | Vérifications | Admin, « À vérifier » |
 
+> **Plusieurs chargements par jour :** un revendeur qui a **tout vendu** peut refaire une demande le même jour. Les étapes 1 à 4 recommencent (nouvelle validation avec son bonus, nouveau bon, nouveau chargement). La clôture, la remise de l'argent et le retour du soir se font **une seule fois**, sur le total de la journée. Il n'y a pas de limite au nombre de chargements.
+
 ### Revendeurs du jour
 
 **Qui :** admin, gestionnaire, usine. Chacun voit seulement les boutons de son rôle.
@@ -1023,6 +1056,11 @@ La page « Revendeurs du jour — {jour} » liste tous les revendeurs actifs. El
 | « Journée » | « Pas commencée », « Ouverte », « Clôturée », « Retour fait » ; badges « Clôture de secours », « Dette : N », « Anomalie : +N » |
 
 Une **ligne jaune** est une demande à valider.
+
+Il y a toujours **une seule ligne par revendeur**. Les colonnes « Demande », « Validé » et « Chargé » montrent son **dernier** chargement ; les boutons de la ligne agissent sur ce dernier. Quand il a été chargé plusieurs fois :
+- un badge **« N chargements »** s'affiche près de son nom ;
+- la ligne **« Total chargé : Q + B »** donne le total de la journée (bonus compris) ;
+- le bouton **« Détail »** ouvre la fenêtre **« Chargements de la journée : {nom} »** : un chargement par ligne (N°, demandé, validé + bonus, numéro du bon, chargé à quelle heure et par qui, état « À valider », « À charger », « Chargé » ou « Annulé » avec le motif), et en bas le total chargé, le bonus, le vendu et le reste à vendre.
 
 !> Le bandeau « Journées non clôturées : {nom} (JJ/MM/AAAA) … » signale un revendeur qui n'a pas clôturé un jour précédent. **Il ne peut pas faire de nouvelle demande** tant que ce n'est pas fait. Appelez-le pour qu'il clôture depuis son téléphone ; sinon, faites une clôture de secours.
 
@@ -1063,7 +1101,7 @@ Une fois le revendeur chargé, plus rien ne se modifie jusqu'au retour du soir.
 
 **Qui :** gestionnaire, usine.
 
-**Où :** Revendeurs du jour → ligne sans demande → **« Demande… »**.
+**Où :** Revendeurs du jour → **« Demande… »** sur la ligne du revendeur. Le bouton n'apparaît que si une nouvelle demande est possible : pas de demande en cours, et tout vendu s'il a déjà été chargé aujourd'hui.
 
 1. La fenêtre « Demande pour {nom} » rappelle : « À utiliser si le téléphone du revendeur ne marche pas. La demande devra ensuite être validée par le gestionnaire ou l’admin. »
 2. Tapez les **« Sachets demandés »**.
@@ -1075,7 +1113,8 @@ Une fois le revendeur chargé, plus rien ne se modifie jusqu'au retour du soir.
 | Message | Ce qu'il faut faire |
 |---|---|
 | « Clôturez d’abord votre journée du JJ/MM/AAAA avant de faire une nouvelle demande. » | Le revendeur doit clôturer le jour précédent (ou clôture de secours). |
-| « Une demande de chargement existe déjà pour aujourd’hui. » | Validez celle qui existe. |
+| « Vous avez déjà une demande en attente de validation : modifiez-la ou annulez-la. » / « Votre demande est déjà validée : faites d’abord charger le bon à l’usine. » | Une demande est déjà en cours : validez-la ou chargez-la. |
+| « Il vous reste N sachet(s) à vendre : vous pourrez demander de nouveaux sachets quand tout sera vendu. » | Le revendeur doit d'abord vendre ce qui reste (ses ventes doivent être arrivées au serveur). |
 | « La journée de ce revendeur est clôturée : plus rien n’est possible pour aujourd’hui. » | Attendez demain. |
 
 ### Charger et faire le retour du soir sur le web (usine)
@@ -1085,7 +1124,7 @@ Une fois le revendeur chargé, plus rien ne se modifie jusqu'au retour du soir.
 #### Charger
 
 1. Sur la ligne « À charger », cliquez sur **« Charger »** et confirmez « Charger N sachets (Q + B de bonus) pour {nom} ? ».
-2. Ou, en haut de la page, tapez ou scannez le numéro dans « Chargement : numéro du bon (lecteur ou saisie) » → **« Chercher »** → **« Valider le chargement »**.
+2. Ou, en haut de la page, tapez ou scannez le numéro dans « Chargement : numéro du bon (lecteur ou saisie) » → **« Chercher »** → **« Valider le chargement »**. Le numéro est cherché dans **tous** les chargements du jour : un ancien bon déjà chargé est refusé.
 
 « Si vous ne pouvez pas tout donner, ne chargez pas : prévenez le gestionnaire ou l’admin, qui corrige le bon. » Message : « Chargement validé pour {nom} : N sachets (Q + B de bonus). Ses ventes sont ouvertes. »
 
@@ -1109,7 +1148,8 @@ Une fois le revendeur chargé, plus rien ne se modifie jusqu'au retour du soir.
 |---|---|
 | « Bon de revendeur introuvable pour aujourd’hui. Vérifiez le numéro. » | Retapez le numéro. |
 | « La demande de {nom} n’a pas encore été validée. » | Demandez au gestionnaire de valider. |
-| « Le chargement de {nom} a déjà été fait. » | Ne rien remettre. |
+| « Ce chargement de {nom} a déjà été fait. » | Ce bon a déjà servi (par exemple le bon du matin) : ne rien remettre. Pour un deuxième chargement, le revendeur montre son **nouveau** bon. |
+| « Ce chargement de {nom} a été annulé. » | Ce bon n'est plus valable. |
 | « Le retour de cette journée a déjà été enregistré. » | Un collègue l'a déjà fait. |
 | « Indiquez « Bonus correct », ou le nombre de sachets qui manquent sur le bonus. » | Choisissez une des deux réponses. |
 
@@ -1459,6 +1499,57 @@ Le détail montre qui a créé la feuille, le départ, le retour, et chaque lign
 | « Cette tournée est déjà partie. » / « Cette tournée est déjà rentrée. » | Déjà fait (souvent par la tablette). |
 | « Cette tournée n’est pas encore partie. » | Faites d'abord le départ. |
 | « Cette tournée a été annulée. » | Rien à faire. |
+
+### Services de l'usine
+
+**Qui :** admin, gestionnaire.
+
+**Où :** Sachets → **« Services de l'usine »** (la pastille compte les fins de service à confirmer).
+
+Une personne du profil **usine** ne travaille que pendant son **service ouvert** : sans service, elle ne peut rien enregistrer, ni sur sa tablette, ni sur le site (elle peut seulement consulter). Le gestionnaire n'a pas de service. Plusieurs personnes peuvent être en service en même temps.
+
+|~ 30 | 70 |
+| Étape | Qui et comment |
+|---|---|
+| **Ouvrir** | Le gestionnaire ou l'admin, sur cette page, quand la personne arrive |
+| **Terminer** | La personne, sur sa tablette : « Terminer mon service » (tout ce qu'elle a fait est envoyé d'abord). Elle est alors bloquée |
+| **Annuler la fin** | La personne, sur sa tablette, tant que la fermeture n'est pas confirmée |
+| **Confirmer la fermeture** | Le gestionnaire ou l'admin, sur cette page. C'est définitif |
+
+#### Ouvrir le service d'une personne
+
+1. Sur la ligne de la personne (« Pas de service »), cliquez sur **« Ouvrir le service »** et confirmez.
+2. Message : « Service de … ouvert. ». La ligne passe à **« En service »** (heure d'ouverture, par qui, depuis combien de temps). Sur la tablette, l'écran « Votre service n'est pas ouvert » disparaît en moins d'une minute.
+
+#### Confirmer la fermeture
+
+1. La personne a touché « Terminer mon service » : sa ligne est **en jaune**, « Fin demandée » à telle heure, en haut de la liste.
+2. Cliquez sur **« Confirmer la fermeture »**, ajoutez un commentaire si besoin, puis **« Confirmer la fermeture »**.
+3. Message : « Service de … fermé. ». La ligne revient à « Pas de service ».
+
+!> Vous ne pouvez **pas** fermer un service vous-même : la personne doit d'abord le terminer sur sa tablette, pour que rien ne reste dessus. Tant qu'elle ne l'a pas fait, la ligne indique « Attend « Terminer mon service » sur la tablette ».
+
+#### Historique et rapport d'un service
+
+Sous la liste, l'**historique** montre les services des 7 derniers jours (changez « Du », « Au » et la personne, puis **« Afficher »**) : ouverture, fermeture, durée, stock de l'usine au début et à la fin, état, commentaire.
+
+Le bouton **« Rapport »** ouvre le rapport du service : la personne, les heures, les chiffres (sachets produits, sortis, revenus, perdus, effet sur le stock) et **toutes ses opérations** heure par heure (production, sorties sur bon, chargements et retours des revendeurs, tournées, pertes, inventaires), avec deux cases de signature.
+
+1. Cliquez sur **« Télécharger en PDF »**.
+2. Dans la fenêtre d'impression, choisissez l'imprimante **« Enregistrer au format PDF »** (ou une vraie imprimante), puis **« Enregistrer »**.
+
+> Le stock du rapport est celui de **toute l'usine** : il bouge aussi avec le travail des autres personnes en service au même moment.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « … a déjà un service ouvert. » | Rien à faire : la personne est déjà en service. |
+| « … a demandé la fin de son service : confirmez d'abord sa fermeture. » | Confirmez la fermeture, puis ouvrez un nouveau service. |
+| « La personne n'a pas encore terminé son service sur sa tablette… » | Demandez-lui de toucher « Terminer mon service ». |
+| « Ce service est déjà fermé. » | Déjà fait. |
+| (personne de l'usine, sur le site) « Votre service n'est pas ouvert : demandez au gestionnaire ou à l'administrateur de l'ouvrir. » | Ouvrez son service sur cette page. |
+
+!> Tablette cassée ou personne partie sans terminer son service : le service reste ouvert (pas de fermeture de secours pour l'instant). Prévenez l'administrateur.
 
 ## 1.12 Matières
 

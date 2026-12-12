@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comprendre le tableau de bord BAMTI</title>
+<!-- Guide du tableau de bord (profil visualisation, le patron) — refonte de décembre 2026 (F1 à F6).
+     Chaque chiffre de la page, ce qu'il veut dire et comment il est calculé (services/tableauBord.js).
+     Ouvrir dans un navigateur, puis Imprimer (Ctrl+P), format A4, marges par défaut.
+     À mettre à jour si un calcul du tableau de bord change. -->
+<style>
+  :root {
+    --bleu: #0a7fc9; --indigo: #2e3192; --texte: #14213d; --doux: #4b5a70; --bord: #d9e2ee;
+    --orange: #a35f00; --orange-fond: #fff4dc; --rouge: #c2353e; --rouge-fond: #fdecee; --vert: #13905d; --vert-fond: #e7f5ec;
+    --bleu-fond: #eaf4fb;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #eef2f7; color: var(--texte); font: 13px/1.4 "Segoe UI", Arial, sans-serif; }
+  .page { width: 210mm; margin: 12px auto; padding: 12mm 13mm; background: #fff; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+           background: linear-gradient(90deg, var(--indigo), var(--bleu)); color: #fff; border-radius: 12px; padding: 12px 18px; }
+  header h1 { margin: 0; font-size: 24px; }
+  header p { margin: 2px 0 0; font-size: 13px; opacity: .9; }
+  .regle { margin: 12px 0; padding: 10px 14px; border: 3px solid var(--indigo); border-radius: 12px; text-align: center;
+           font-size: 16px; font-weight: 700; color: var(--indigo); }
+  .grille { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grille3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .bloc { border: 1.5px solid var(--bord); border-radius: 12px; padding: 10px 13px; break-inside: avoid; margin-bottom: 10px; }
+  .grille .bloc, .grille3 .bloc { margin-bottom: 0; }
+  .bloc h2 { margin: 0 0 8px; font-size: 16px; color: var(--indigo); display: flex; align-items: center; gap: 8px; }
+  .bloc h3 { margin: 6px 0 4px; font-size: 13.5px; color: var(--indigo); }
+  .num { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--bleu); color: #fff;
+         display: grid; place-items: center; font-size: 13px; }
+  ol, ul { margin: 0; padding-left: 18px; }
+  li { margin: 2px 0; }
+  p { margin: 4px 0; }
+  table { width: 100%; border-collapse: collapse; margin-top: 4px; }
+  th, td { border: 1px solid var(--bord); padding: 5px 7px; text-align: left; vertical-align: top; }
+  th { background: var(--bleu-fond); color: var(--indigo); font-size: 12.5px; }
+  td:first-child { width: 27%; font-weight: 600; }
+  tr { break-inside: avoid; }
+  .orange { background: var(--orange-fond); border-color: #f0d49a; }
+  .orange h2, .orange h3 { color: var(--orange); }
+  .rouge { background: var(--rouge-fond); border-color: #f2c3c7; }
+  .rouge h2, .rouge h3 { color: var(--rouge); }
+  .vert { background: var(--vert-fond); border-color: #b9e0c6; }
+  .vert h2 { color: var(--vert); }
+  .etiquette { display: inline-block; font-weight: 700; font-size: 11.5px; padding: 1px 8px; border-radius: 10px; color: #fff; white-space: nowrap; }
+  .e-debut { background: var(--indigo); } .e-periode { background: var(--bleu); } .e-jour { background: var(--vert); }
+  .e-rouge { background: var(--rouge); } .e-orange { background: #d98a00; }
+  .petit { color: var(--doux); font-size: 12px; }
+  .formule { font-family: Consolas, "Courier New", monospace; background: #f3f6fa; padding: 0 4px; border-radius: 4px; }
+  .saut { break-before: page; }
+  footer { margin-top: 10px; text-align: center; color: var(--doux); font-size: 12px; }
+  @media print {
+    body { background: #fff; }
+    .page { margin: 0; width: auto; padding: 0; }
+    header, .num, .etiquette, th, .orange, .rouge, .vert { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+  @page { size: A4; margin: 10mm; }
+  @media screen and (max-width: 800px) {
+    .page { width: auto; margin: 0; padding: 16px; }
+    .grille, .grille3 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div>
+      <h1>Comprendre le tableau de bord</h1>
+      <p>Chaque chiffre de la page, ce qu'il veut dire et comment il est calculé</p>
+    </div>
+    <div style="text-align:right; font-size:12px; opacity:.9;">Compte « visualisation »<br>(direction)</div>
+  </header>
+
+  <div class="regle">Le tableau de bord se lit, il ne se modifie pas. Un problème se règle avec l'administrateur ou le gestionnaire.</div>
+
+  <!-- ── Lire la page ─────────────────────────────────────────── -->
+  <div class="grille">
+    <div class="bloc">
+      <h2><span class="num">A</span> Trois sortes de chiffres</h2>
+      <ul>
+        <li><span class="etiquette e-debut">Depuis le début</span> : le total depuis la création de l'application. Ne change pas avec le mois choisi.</li>
+        <li><span class="etiquette e-periode">Sur la période</span> : le mois choisi en haut de la page (par défaut, le mois en cours), comparé au mois d'avant.</li>
+        <li><span class="etiquette e-jour">À ce jour</span> : la situation de maintenant (stock, dettes, ce qui attend). Ne change pas avec le mois choisi.</li>
+      </ul>
+      <p class="petit">Dans ce guide, chaque chiffre porte son étiquette.</p>
+    </div>
+    <div class="bloc">
+      <h2><span class="num">B</span> Utiliser la page</h2>
+      <ul>
+        <li><strong>Changer de mois</strong> : en haut, mois et année → <strong>Afficher</strong>.</li>
+        <li><strong>Voir le détail</strong> : cliquez sur une carte, un bandeau ou un point d'attention. Une fenêtre montre des <strong>totaux</strong> et une <strong>liste courte</strong> (10 au plus). Jamais toutes les lignes une par une.</li>
+        <li><strong>Garder la page</strong> : <strong>Imprimer / PDF</strong> → imprimante « Enregistrer au format PDF » pour un fichier.</li>
+        <li>Montants en <strong>francs CFA (F)</strong>, quantités en <strong>sachets</strong>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="bloc vert" style="margin-top:10px;">
+    <h2>Ce qui ne compte jamais</h2>
+    <ul>
+      <li>Les <strong>ventes annulées</strong> : elles disparaissent des ventes, de l'encaissé et du crédit (on les voit seulement dans « Ventes annulées »).</li>
+      <li>Les <strong>dépenses pas encore validées</strong> par l'administrateur.</li>
+      <li>Les <strong>restitutions</strong> de sachets après l'annulation d'une vente : ce n'est pas de la production.</li>
+      <li>Une opération de carte <strong>annulée</strong>.</li>
+    </ul>
+  </div>
+
+  <!-- ── 1. Points d'attention ──────────────────────────────────── -->
+  <div class="bloc">
+    <h2><span class="num">1</span> Points d'attention <span class="etiquette e-jour">À ce jour</span></h2>
+    <p>Tout en haut de la page : ce qui demande une action. Un clic ouvre le détail. S'il n'y a rien : « Rien à signaler ».</p>
+    <div class="grille" style="margin-top:6px;">
+      <div class="bloc rouge">
+        <h3><span class="etiquette e-rouge">À traiter</span> à régler vite</h3>
+        <ul>
+          <li><strong>Stock d'eau négatif</strong> : on a vendu plus de sachets qu'il n'y en a à l'usine.</li>
+          <li><strong>Manque de caisse</strong> : à la réception d'une remise d'argent pendant le mois choisi, il manquait de l'argent.</li>
+          <li><strong>Tournée pas rentrée</strong> : un livreur est parti avant aujourd'hui et son retour n'est pas enregistré.</li>
+        </ul>
+      </div>
+      <div class="bloc orange">
+        <h3><span class="etiquette e-orange">À surveiller</span></h3>
+        <ul>
+          <li>Bons non retirés depuis <strong>30 jours ou plus</strong>.</li>
+          <li>Inventaire en retard (plus de <strong>7 jours</strong>) ou jamais fait.</li>
+          <li>Ventes non payées depuis <strong>plus de 30 jours</strong>.</li>
+          <li>Argent encaissé pas encore clôturé ; remises d'argent en attente.</li>
+          <li>Revendeurs : décisions en attente, retours du soir pas faits.</li>
+          <li>Commandes en retard ; réservations dont la date de livraison est passée.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="petit">Les points sur le stock n'apparaissent que si le nouveau suivi du stock d'eau (bons d'enlèvement) est en service.</p>
+  </div>
+
+  <!-- ── 2. Depuis le début ─────────────────────────────────────── -->
+  <div class="bloc">
+    <h2><span class="num">2</span> Depuis le début <span class="etiquette e-debut">Depuis le début</span></h2>
+    <table>
+      <tr><th>Sur la page</th><th>Ce que c'est, comment c'est calculé</th></tr>
+      <tr><td>Chiffre d'affaires</td><td>Total de toutes les ventes (montant de chaque vente), payées ou non.</td></tr>
+      <tr><td>Encaissé</td><td>Tout l'argent reçu : chaque versement des clients (paiement complet, première tranche, versements suivants).</td></tr>
+      <tr><td>Dépenses validées</td><td>Toutes les dépenses <strong>validées</strong> par l'administrateur.</td></tr>
+      <tr><td>Salaires</td><td>Toutes les paies : <span class="formule">salaire + avances (crédit) + gratifications</span>.</td></tr>
+      <tr><td>Crédit clients <span class="etiquette e-jour">À ce jour</span></td><td>Ce que les clients doivent encore : pour chaque vente, <span class="formule">montant − déjà payé</span> (une vente payée en trop ne réduit pas les autres dettes). En dessous : le nombre de clients qui doivent. Cliquable : les 10 plus grosses dettes.</td></tr>
+      <tr><td>Clients</td><td>Nombre de clients enregistrés (sans « Anonyme », sans les clients supprimés). En dessous : tous les sachets vendus depuis le début.</td></tr>
+      <tr><td>Meilleur mois de vente</td><td>Le mois où le chiffre d'affaires a été le plus haut, avec son montant.</td></tr>
+    </table>
+  </div>
+
+  <!-- ── 3. Sur la période ──────────────────────────────────────── -->
+  <div class="bloc saut">
+    <h2><span class="num">3</span> Sur la période <span class="etiquette e-periode">Sur la période</span></h2>
+    <p>Les mêmes chiffres, pour le mois choisi seulement. Chaque carte montre aussi la <strong>variation</strong> par rapport au mois d'avant :
+      <span class="formule">(ce mois − mois d'avant) ÷ mois d'avant</span>, en %. ▲ hausse, ▼ baisse. Si le mois d'avant est à zéro : « Rien en … » (pas de % possible).
+      Une hausse est en vert quand c'est une bonne nouvelle (ventes, encaissé, production) et en rouge quand c'est un coût (dépenses, salaires).</p>
+    <table>
+      <tr><th>Sur la page</th><th>Ce que c'est, comment c'est calculé</th></tr>
+      <tr><td>Chiffre d'affaires</td><td>Ventes <strong>datées</strong> du mois (date de la vente), payées ou non. Cliquable : par type de vente et les 10 premiers clients.</td></tr>
+      <tr><td>Encaissé</td><td>Argent reçu <strong>pendant</strong> le mois (date du versement), même pour une vente d'un autre mois.</td></tr>
+      <tr><td>Dépenses validées</td><td>Dépenses validées datées du mois. Cliquable : par catégorie, et le montant des dépenses du mois <strong>pas encore validées</strong> (non comptées).</td></tr>
+      <tr><td>Salaires</td><td>La paie <strong>de ce mois</strong> (mois et année de la paie) : salaire + avances + gratifications.</td></tr>
+      <tr><td>Sachets produits</td><td>Production enregistrée pendant le mois (sans les restitutions).</td></tr>
+      <tr><td>Sachets vendus</td><td>Quantité des ventes du mois (les chargements de cartes clients compris).</td></tr>
+      <tr><td>Résultat du mois</td><td><span class="formule">encaissé − dépenses validées − salaires</span>. Vert si positif, rouge si négatif. <strong>Une indication, pas une comptabilité</strong> : il ne tient compte ni du crédit, ni du stock, ni des achats pas encore saisis.</td></tr>
+    </table>
+    <p class="petit">Pourquoi le chiffre d'affaires n'est pas égal à l'encaissé : une vente à crédit compte dans le chiffre d'affaires le jour de la vente, mais dans l'encaissé seulement le jour où le client paie.</p>
+  </div>
+
+  <!-- ── 4. Ventes non soldées et annulées ─────────────────────── -->
+  <div class="bloc">
+    <h2><span class="num">4</span> Ventes non soldées et ventes annulées</h2>
+    <table>
+      <tr><th>Sur la page</th><th>Ce que c'est, comment c'est calculé</th></tr>
+      <tr><td>Ventes non soldées <span class="etiquette e-jour">À ce jour</span></td><td>Le crédit clients rangé par <strong>ancienneté</strong> de la vente : moins de 7 jours, 7 à 30 jours, plus de 30 jours. Montant restant à payer et nombre de ventes. Le total est le même que « Crédit clients ».</td></tr>
+      <tr><td>Ventes annulées <span class="etiquette e-periode">Sur la période</span></td><td>Nombre et montant des ventes annulées pendant le mois (date de l'annulation). Cliquable : les 10 plus grosses, avec le motif.</td></tr>
+    </table>
+  </div>
+
+  <!-- ── 5. Stock d'eau et bons ─────────────────────────────────── -->
+  <div class="bloc">
+    <h2><span class="num">5</span> Stock d'eau et bons</h2>
+    <p class="petit">Affiché seulement quand le nouveau suivi du stock d'eau (bons d'enlèvement) est en service ; sinon : « pas encore en service ».</p>
+    <table>
+      <tr><th>Sur la page</th><th>Ce que c'est, comment c'est calculé</th></tr>
+      <tr><td>Sachets à l'usine (stock physique) <span class="etiquette e-jour">À ce jour</span></td><td>Les sachets réellement dans le magasin : production − sorties (retraits des clients, chargements, pertes) + retours, corrigé par les inventaires. Même calcul que la page Stocks.</td></tr>
+      <tr><td>« dont … déjà vendus » (engagé)</td><td>Sachets vendus mais <strong>pas encore retirés</strong> : le reste de tous les bons ouverts.</td></tr>
+      <tr><td>Sachets disponibles à la vente</td><td><span class="formule">stock physique − engagé</span>. En <strong>rouge</strong> s'il est négatif : on a vendu plus que ce qu'il y a.</td></tr>
+      <tr><td>Bons non soldés</td><td>Bons pas encore entièrement retirés : nombre et sachets restants, par ancienneté (moins de 7 jours, 7 à 29 jours, 30 jours et plus). Cliquable : les 10 plus anciens.</td></tr>
+      <tr><td>Écart du dernier inventaire</td><td><span class="formule">compté − calculé</span> au dernier inventaire (négatif = il manquait des sachets). « En retard » après 7 jours sans inventaire.</td></tr>
+      <tr><td>Mouvements du mois <span class="etiquette e-periode">Sur la période</span></td><td><strong>Retirés à l'usine</strong> (sachets sortis sur des bons), <strong>retours</strong> (sachets revenus), <strong>pertes et casse</strong> (une perte annulée est déduite), <strong>ajustements d'inventaire</strong> (+ ou −). Cliquable : pertes par motif.</td></tr>
+    </table>
+  </div>
+
+  <!-- ── 6. Revendeurs et caisse ────────────────────────────────── -->
+  <div class="bloc saut">
+    <h2><span class="num">6</span> Revendeurs et caisse</h2>
+    <table>
+      <tr><th>Sur la page</th><th>Ce que c'est, comment c'est calculé</th></tr>
+      <tr><td>Sachets chargés par les revendeurs aujourd'hui <span class="etiquette e-jour">À ce jour</span></td><td>Sachets chargés à l'usine aujourd'hui, <strong>bonus compris</strong>. En dessous : journées ouvertes, et retours du soir pas encore faits (tous les jours).</td></tr>
+      <tr><td>Revendeurs : décisions en attente</td><td>Somme de : ventes du téléphone <strong>pas encore validées</strong>, envois refusés qui attendent le gestionnaire, et cas « à vérifier » (anomalies de retour, clôtures de secours, anomalies de l'application usine, commandes livrées après libération, envois forcés).</td></tr>
+      <tr><td>Encaissé, caisse pas encore clôturée</td><td>Argent encaissé par les caissiers, gestionnaires et revendeurs, <strong>jour par jour</strong>, dont la journée n'a pas été clôturée (depuis la mise en service de la clôture, aujourd'hui compris). En dessous : le nombre de journées. Cliquable : par personne, et qui détient l'argent déjà clôturé.</td></tr>
+      <tr><td>Remises d'argent en attente</td><td>Argent remis (montant remis) que le destinataire n'a pas encore accepté.</td></tr>
+      <tr><td>Revendeurs du mois <span class="etiquette e-periode">Sur la période</span></td><td>Journées <strong>terminées</strong> (retour du soir fait) : chargé (bonus compris), vendu, ramené (bonus compris), <strong>dette</strong> en sachets constatée au retour ; ventes validées des revendeurs (F). Cliquable : par revendeur.</td></tr>
+      <tr><td>Caisse du mois (écarts)</td><td>Remises <strong>reçues</strong> pendant le mois où l'argent remis n'était pas égal à l'argent attendu ; <span class="formule">manque = attendu − remis</span>. Cliquable : les 10 plus gros écarts, avec le commentaire.</td></tr>
+    </table>
+  </div>
+
+  <!-- ── 7. Commandes, réservations, tournées et cartes ─────────── -->
+  <div class="bloc">
+    <h2><span class="num">7</span> Commandes, réservations, tournées et cartes</h2>
+    <table>
+      <tr><th>Sur la page</th><th>Ce que c'est, comment c'est calculé</th></tr>
+      <tr><td>Commandes en attente <span class="etiquette e-jour">À ce jour</span></td><td>Commandes pas encore livrées (nombre et sachets). <strong>En retard</strong> : commandées avant aujourd'hui. <strong>Prises par un revendeur</strong> : un revendeur s'est engagé à la livrer. Cliquable : les 10 plus anciennes.</td></tr>
+      <tr><td>Réservations à livrer</td><td>Réservations pas encore livrées ; celles dont la <strong>date de livraison prévue est passée</strong>. Une réservation dont la vente a été annulée ne compte pas.</td></tr>
+      <tr><td>Tournées parties, pas encore rentrées</td><td>Feuilles de livraison chargées à l'usine dont le retour n'est pas enregistré ; celles parties <strong>avant aujourd'hui</strong> ; et les feuilles préparées pas encore parties.</td></tr>
+      <tr><td>Sachets payés d'avance, dus aux clients (cartes)</td><td>Total des soldes des <strong>cartes clients</strong> : des sachets déjà payés que l'usine doit encore donner. En dessous : clients avec un solde, cartes actives.</td></tr>
+      <tr><td>Commandes du mois <span class="etiquette e-periode">Sur la période</span></td><td>Commandes passées pendant le mois (date de commande), par état : livrées, encore en attente, annulées ; et les <strong>réservations prises</strong> dans le mois (dont livrées).</td></tr>
+      <tr><td>Tournées du mois</td><td>Tournées <strong>rentrées</strong>, datées du mois : chargé, ramené, <span class="formule">livré = chargé − ramené</span>. Cliquable : par livreur.</td></tr>
+      <tr><td>Cartes clients du mois</td><td>Sachets <strong>chargés</strong> sur les cartes (achetés d'avance) et sachets <strong>retirés</strong> avec la carte. Les opérations annulées ne comptent pas.</td></tr>
+      <tr><td>Famille du mois</td><td>Mêmes chiffres que la page « Statistiques de la famille » : sachets <strong>donnés</strong> à la caisse, <strong>remis</strong> par l'usine, <strong>reste à remettre</strong>, exceptions accordées, <strong>valeur estimée</strong> (sachets donnés × 350 F, à titre indicatif).</td></tr>
+    </table>
+  </div>
+
+  <!-- ── 8. Graphiques et tableaux ──────────────────────────────── -->
+  <div class="bloc">
+    <h2><span class="num">8</span> Graphiques et tableaux</h2>
+    <table>
+      <tr><th>Sur la page</th><th>Ce que c'est</th></tr>
+      <tr><td>Ventes, encaissé et dépenses validées, mois par mois</td><td>Les 12 mois de l'<strong>année</strong> du mois choisi.</td></tr>
+      <tr><td>Chiffre d'affaires par type de vente</td><td>Le mois choisi : Usine, Livraison, Chargement carte.</td></tr>
+      <tr><td>Ventes et dépenses validées de chaque jour</td><td>Le mois choisi, jour par jour.</td></tr>
+      <tr><td>Les 10 premiers clients</td><td>Les clients qui ont le plus acheté pendant le mois, leur montant du mois d'avant, la <strong>tendance</strong> (hausse, baisse, stable ; ★ = rien le mois d'avant) et la date de leur dernière vente.</td></tr>
+      <tr><td>Dépenses par catégorie</td><td>Dépenses validées du mois par catégorie, avec la <strong>part</strong> de chacune (%). Le graphique à côté : toute l'année.</td></tr>
+    </table>
+  </div>
+
+  <div class="bloc orange">
+    <h2>Questions fréquentes</h2>
+    <ul>
+      <li><strong>« Crédit clients » est le même chiffre que le total des ventes non soldées ?</strong> Oui, c'est la même dette, vue de deux façons.</li>
+      <li><strong>Un chiffre me paraît faux.</strong> Ouvrez son détail (clic), notez le mois et le chiffre, et montrez-les à l'administrateur.</li>
+      <li><strong>Une dépense saisie n'apparaît pas.</strong> Elle n'est pas encore validée par l'administrateur.</li>
+      <li><strong>Les chiffres du mois en cours bougent.</strong> Normal : le mois n'est pas fini, chaque nouvelle opération compte tout de suite.</li>
+    </ul>
+  </div>
+
+  <footer>BAMTI — guide du tableau de bord · version de décembre 2026</footer>
+</div>
+</body>
+</html>

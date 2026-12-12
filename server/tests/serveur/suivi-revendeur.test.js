@@ -105,7 +105,7 @@ describe('rattrapage des anciennes données (admin)', () => {
     await ancienneVente();
     expect((await gestionnaire.agent.get('/revendeurs/sync')).text).not.toContain('data-test="rattrapage"');
     const res = await gestionnaire.agent.post('/revendeurs/sync').type('form').send({ id_revendeur: fiche.id, date_sync: HIER });
-    expect(res.headers.location).toBe('/dashboard/index');
+    expect(res.headers.location).toBe('/');
     expect(await Vente.count()).toBe(0);
   });
 
@@ -177,7 +177,7 @@ describe('à vérifier (admin)', () => {
     const retour = await RetourRevendeur.findOne();
     expect((await gestionnaire.agent.get('/revendeurs/verifier')).status).toBe(302);
     const res = await gestionnaire.agent.post(`/revendeurs/verifier/anomalie/${retour.id}`).type('form').send({ commentaire: 'x' });
-    expect(res.headers.location).toBe('/dashboard/index');
+    expect(res.headers.location).toBe('/');
     expect((await retour.reload()).anomalie_verifiee_par).toBeNull();
   });
 });

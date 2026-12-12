@@ -107,7 +107,7 @@ describe('derniers bons, annuler', () => {
     expect(html).toContain(`data-annuler="${bon.code}"`);
     expect((await fiche(caissier.agent)).text).not.toContain(`data-annuler="${bon.code}"`);
 
-    expect((await caissier.agent.post(`/caisse-cartes/bon-client/${bon.id}/annuler`).type('form').send({ motif: 'x' })).headers.location).toBe('/dashboard/index');
+    expect((await caissier.agent.post(`/caisse-cartes/bon-client/${bon.id}/annuler`).type('form').send({ motif: 'x' })).headers.location).toBe('/');
     expect(await texte(admin.agent, await admin.agent.post(`/caisse-cartes/bon-client/${bon.id}/annuler`).type('form').send({ motif: '' }))).toContain('motif');
     const gestionnaire = await connecterWeb('gestionnaire');
     expect(await texte(gestionnaire.agent, await gestionnaire.agent.post(`/caisse-cartes/bon-client/${bon.id}/annuler`).type('form').send({ motif: 'client parti' }))).toContain('reviennent sur la carte');
@@ -133,7 +133,7 @@ describe('droits', () => {
     await retirer(admin.agent, 5);
     expect(await BonEnlevement.count()).toBe(2);
     const magasinier = await connecterWeb('magasinier');
-    expect((await retirer(magasinier.agent, 5)).headers.location).toBe('/dashboard/index');
+    expect((await retirer(magasinier.agent, 5)).headers.location).toBe('/');
     expect(await BonEnlevement.count()).toBe(2);
     const autre = await stockEau.creerBon({ origine_type: 'vente', quantite: 3 });
     expect((await admin.agent.get(`/caisse-cartes/bon-client/${autre.id}`)).headers.location).toBe('/caisse-cartes/lire');

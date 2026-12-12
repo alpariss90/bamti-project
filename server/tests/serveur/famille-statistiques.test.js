@@ -128,8 +128,8 @@ describe('droits', () => {
     expect(menu('gestionnaire')).not.toContain('/membres/statistiques');
     for (const role of ['gestionnaire', 'caissier']) {
       const u = await connecterWeb(role);
-      expect((await u.agent.get('/membres/statistiques')).headers.location).toBe('/dashboard/index');
-      expect((await u.agent.get(`/membres/statistiques/${awa.id}`)).headers.location).toBe('/dashboard/index');
+      expect((await u.agent.get('/membres/statistiques')).headers.location).toBe('/');
+      expect((await u.agent.get(`/membres/statistiques/${awa.id}`)).headers.location).toBe('/');
     }
   });
 });

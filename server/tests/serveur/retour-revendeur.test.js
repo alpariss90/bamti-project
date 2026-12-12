@@ -66,15 +66,15 @@ describe('accès au retour', () => {
   test('le gestionnaire ne fait pas le retour (usine seule)', async () => {
     const { journee } = await journeeCloturee();
     const res = await gestionnaire.agent.post(`/journees-revendeur/retour/${journee.id}`).type('form').send({ ramene: 500, bonus_ramene: 20, bonus: 'correct' });
-    expect(res.headers.location).toBe('/dashboard/index');
+    expect(res.headers.location).toBe('/');
     expect(await RetourRevendeur.count()).toBe(0);
   });
 
   test('l\'admin ne fait pas le retour', async () => {
     const { journee } = await journeeCloturee();
-    expect((await admin.agent.get(`/journees-revendeur/retour/${journee.id}`)).headers.location).toBe('/dashboard/index');
+    expect((await admin.agent.get(`/journees-revendeur/retour/${journee.id}`)).headers.location).toBe('/');
     const res = await admin.agent.post(`/journees-revendeur/retour/${journee.id}`).type('form').send({ ramene: 500, bonus_ramene: 20, bonus: 'correct' });
-    expect(res.headers.location).toBe('/dashboard/index');
+    expect(res.headers.location).toBe('/');
     expect(await RetourRevendeur.count()).toBe(0);
   });
 

@@ -164,7 +164,7 @@ describe('web et tournées', () => {
     expect(await c.reload()).toMatchObject({ statut: 'en attente', quantite: 100 });
 
     const caissier = await connecterWeb('caissier');
-    expect((await caissier.agent.post(`/commandes/liberer/${c.id}`).type('form').send({ motif: 'x' })).headers.location).toBe('/dashboard/index');
+    expect((await caissier.agent.post(`/commandes/liberer/${c.id}`).type('form').send({ motif: 'x' })).headers.location).toBe('/');
     expect(await web(gestionnaire.agent, `/commandes/liberer/${c.id}`, { motif: '' })).toContain('Indiquez pourquoi');
     expect(await web(gestionnaire.agent, `/commandes/liberer/${c.id}`, { motif: 'Revendeur malade' })).toContain('libérée');
     expect((await c.reload()).id_revendeur_prise).toBeNull();

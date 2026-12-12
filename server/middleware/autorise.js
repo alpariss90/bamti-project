@@ -34,8 +34,16 @@ function autorise(permission) {
       return redirectWithMessage(req, res, 'Vous devez être connecté pour accéder à cette page.', 'danger', '/login');
     }
 
+    // Compte sans aucun accès au site web (ex. revendeur) : déconnecté, sinon il serait renvoyé vers « / »
+    // (accueil, qu'il n'a pas le droit de voir) à l'infini
+    if (!peut(req, 'accueil')) {
+      req.session.user = null;
+      return redirectWithMessage(req, res, 'Ce compte n’a pas accès au site web.', 'danger', '/login');
+    }
+
+    // Refus : retour à l'accueil (le tableau de bord est réservé au profil visualisation, 2026-12-10)
     if (!peut(req, permission)) {
-      return redirectWithMessage(req, res, 'Accès refusé. Vous n’avez pas les droits nécessaires.', 'danger', '/dashboard/index');
+      return redirectWithMessage(req, res, 'Accès refusé. Vous n’avez pas les droits nécessaires.', 'danger', '/');
     }
 
     next();

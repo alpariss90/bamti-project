@@ -29,7 +29,7 @@
 
       <ion-card data-test="reste">
         <ion-card-content>
-          <template v-if="etatJour && etatJour.chargement?.statut === 'chargee'">
+          <template v-if="etatJour && estCharge(etatJour)">
             Il vous reste <strong>{{ decision.reste }}</strong> sachet(s) à vendre<span v-if="reserve > 0">, en plus des
             <strong>{{ reserve }}</strong> réservés pour vos commandes ({{ etatJour.charge }} chargés)</span>.
           </template>
@@ -137,7 +137,7 @@ import NetworkStatusBadge from '@/components/NetworkStatusBadge.vue';
 import { useNetworkStatus } from '@/composables/useNetworkStatus';
 import { authStore } from '@/stores/auth';
 import { dataStore } from '@/stores/dataStore';
-import { journeeStore } from '@/stores/journeeStore';
+import { estCharge, journeeStore } from '@/stores/journeeStore';
 import { commandesStore, type ModePaiementLivraison } from '@/stores/commandesStore';
 import type { CommandeRevendeur } from '@/types/data';
 

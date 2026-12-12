@@ -61,7 +61,7 @@ exports.liste = async (req, res) => {
     });
   } catch (err) {
     console.error('[Tournées] liste :', err);
-    return retour(req, res, '/dashboard/index', 'Erreur lors du chargement des tournées.', 'danger');
+    return retour(req, res, '/', 'Erreur lors du chargement des tournées.', 'danger');
   }
 };
 

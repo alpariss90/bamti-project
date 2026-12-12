@@ -165,7 +165,7 @@
                   <div class="d-flex gap-1">
                     <% if (bloque) { %>
                       <span class="small text-muted align-self-center" data-bloque="1"><%= bloque %></span>
-                    <% } else { %>
+                    <% } else if (peut('commandes.valider')) { %>
                     <button class="btn btn-sm btn-outline-warning"
                       data-id="<%= commande.id %>"
                       data-client="<%= commande.Client ? commande.Client.nom + ' ' + (commande.Client.prenom || '') : '' %>"

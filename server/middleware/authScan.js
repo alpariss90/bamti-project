@@ -52,4 +52,21 @@ function exigerDroit(permission) {
   };
 }
 
-module.exports = { authScan, exigerDroit, PROFILS_SCAN, JWT_SECRET };
+// Services de l'usine (2026-12-12) : une opération du profil usine exige son service ouvert (config/usine.js).
+// À placer après authScan. Refus : 403 avec code « SERVICE_FERME » (l'application montre l'écran du service).
+// req.serviceUsine = le service ouvert (null si la règle ne s'applique pas).
+async function exigerServiceOuvert(req, res, next) {
+  const serviceUsine = require('../services/serviceUsine');
+  try {
+    req.serviceUsine = await serviceUsine.exigerServiceOuvert(req.scanUser);
+    return next();
+  } catch (err) {
+    if (err instanceof serviceUsine.ErreurService) {
+      return res.status(403).json({ success: false, code: 'SERVICE_FERME', message: err.message });
+    }
+    console.error('[Scan] exigerServiceOuvert :', err);
+    return res.status(500).json({ success: false, message: 'Erreur serveur.' });
+  }
+}
+
+module.exports = { authScan, exigerDroit, exigerServiceOuvert, PROFILS_SCAN, JWT_SECRET };

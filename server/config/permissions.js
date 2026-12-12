@@ -8,7 +8,8 @@ module.exports = {
   // ── Accès aux modules (routes montées dans app.js) ───────────────────────────
   // 'accueil' est vérifié sur toutes les pages web (app.use('/') s'applique à toutes les URL)
   accueil:            ['admin', 'gestionnaire', 'caissier', 'visualisation', 'magasinier', 'usine'],
-  dashboard:          ['admin', 'gestionnaire', 'caissier', 'visualisation'],
+  // Tableau de bord : réservé au profil visualisation (le patron, au-dessus de l'admin) — décision du 2026-12-10
+  dashboard:          ['visualisation'],
   users:              ['admin'],
   personnes:          ['admin', 'gestionnaire'],
   personnel:          ['admin', 'gestionnaire'],
@@ -37,6 +38,9 @@ module.exports = {
   'revendeurs.verifier':         ['admin'],
   // Journée du revendeur (page « Revendeurs du jour », /journees-revendeur) : consulter
   journees_revendeur: ['admin', 'gestionnaire', 'usine'],
+  // Services de l'usine (page /services-usine, 2026-12-12) : ouvrir le service d'une personne du profil usine,
+  // confirmer sa fermeture après « Terminer mon service » sur la tablette, historique
+  services_usine:     ['admin', 'gestionnaire'],
   mdp:                ['admin', 'gestionnaire', 'caissier', 'visualisation', 'usine'],
   backup:             ['admin', 'gestionnaire'],
   reservations:       ['admin', 'gestionnaire', 'caissier'],
@@ -56,8 +60,13 @@ module.exports = {
   'depenses.modifier_toutes': ['admin'],
   // Annuler une vente (bouton « Annuler » de la liste des ventes)
   'ventes.annuler':           ['admin'],
+  // Filtre des ventes (/ventes/filtre) : voir les ventes de tous les utilisateurs.
+  // Sans ce droit (caissier), on ne voit que ses propres ventes (demande du 2026-12-09)
+  'ventes.filtre_tous':       ['admin', 'gestionnaire'],
   // Formulaire + suppression des commandes
   'commandes.gerer':          ['admin', 'gestionnaire'],
+  // Valider la livraison d'une commande (bouton « Valider ») : pas le caissier (demande du 2026-12-09)
+  'commandes.valider':        ['admin', 'gestionnaire'],
   // Annuler une feuille de tournée de réservations pas encore partie (Étape 3, fonctionnalité 4)
   'tournees.annuler':         ['admin', 'gestionnaire'],
   // Suivi des tournées (Étape 3, fonctionnalité 7) ; départ / retour sur le web en secours (tablette en panne)

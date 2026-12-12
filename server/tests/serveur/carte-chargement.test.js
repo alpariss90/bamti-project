@@ -127,7 +127,7 @@ describe('droits', () => {
     await charger(admin.agent, 5, 50);
     expect(await Vente.count()).toBe(2);
     const magasinier = await connecterWeb('magasinier');
-    expect((await charger(magasinier.agent, 5, 50)).headers.location).toBe('/dashboard/index');
+    expect((await charger(magasinier.agent, 5, 50)).headers.location).toBe('/');
     expect(await Vente.count()).toBe(2);
     expect((await comptes.verifierSoldes()).length).toBe(0);
   });

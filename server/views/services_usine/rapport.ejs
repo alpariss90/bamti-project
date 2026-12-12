@@ -1,0 +1,154 @@
+<%# Rapport d'un service de l'usine (fonctionnalité 3, 2026-12-12) : services/rapportServiceUsine.js.
+    Page autonome (sans menu), prévue pour l'impression : « Télécharger en PDF » ouvre l'impression du navigateur,
+    imprimante « Enregistrer au format PDF ». Le titre de la page devient le nom du fichier proposé. %>
+<%
+  const nb = n => (n === null || n === undefined ? '—' : new Intl.NumberFormat('fr-FR').format(n));
+  const signe = n => (n > 0 ? `+${nb(n)}` : n < 0 ? `−${nb(-n)}` : '0');
+  const TZ = { timeZone: 'Africa/Niamey' };
+  const jour = d => new Date(d).toLocaleDateString('fr-FR', { ...TZ, day: '2-digit', month: '2-digit', year: 'numeric' });
+  const heure = d => new Date(d).toLocaleTimeString('fr-FR', { ...TZ, hour: '2-digit', minute: '2-digit' });
+  const quand = d => (d ? `${jour(d)} à ${heure(d)}` : '');
+  const duree = (a, b) => {
+    const min = Math.max(0, Math.round((new Date(b) - new Date(a)) / 60000));
+    const h = Math.floor(min / 60);
+    return h ? `${h} h ${String(min % 60).padStart(2, '0')}` : `${min} min`;
+  };
+  const s = service;
+  const nom = s.personne ? s.personne.nom : '?';
+  const plusieursJours = jour(debut) !== jour(fin);
+  const fichier = `Service ${nom} ${jour(debut).split('/').reverse().join('-')}`.replace(/[^\w\- À-ÿ]/g, '');
+  const ETAT = { ouvert: 'En cours', fin_demandee: 'Fin demandée (à confirmer)', ferme: 'Fermé' };
+  const CLASSE = { production: 'prod', sortie: 'sortie', retour: 'retour', perte: 'perte', ajustement: 'ajust', inventaire: 'inv' };
+%>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= fichier %></title>
+  <link rel="shortcut icon" href="/assets/images/favicon.ico">
+  <link href="/assets/css/bootstrap.min.css" rel="stylesheet" type="text/css">
+  <style>
+    body { background: #eef2f7; color: #1f2937; font-size: 13px; }
+    .feuille { max-width: 1000px; margin: 20px auto; background: #fff; border-radius: 10px; box-shadow: 0 2px 12px rgba(30, 58, 95, .12); overflow: hidden; }
+    .entete { background: linear-gradient(135deg, #1e3a5f, #2f6db5); color: #fff; padding: 18px 24px; display: flex; align-items: center; gap: 16px; }
+    .entete img { height: 46px; background: #fff; border-radius: 8px; padding: 4px; }
+    .entete h1 { font-size: 20px; margin: 0; font-weight: 700; }
+    .entete .sous { opacity: .85; font-size: 12.5px; }
+    .contenu { padding: 20px 24px; }
+    .infos { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px 20px; margin-bottom: 18px; }
+    .infos .etiquette { color: #6b7280; font-size: 11.5px; text-transform: uppercase; letter-spacing: .03em; }
+    .infos .valeur { font-weight: 600; }
+    .chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 18px; }
+    .chiffre { border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 12px; text-align: center; }
+    .chiffre .n { font-size: 20px; font-weight: 700; }
+    .chiffre .l { color: #6b7280; font-size: 11.5px; }
+    .chiffre.prod .n { color: #15803d; } .chiffre.sortie .n { color: #1d4ed8; } .chiffre.retour .n { color: #0e7490; }
+    .chiffre.perte .n { color: #b91c1c; } .chiffre.net { background: #f8fafc; }
+    h2 { font-size: 15px; font-weight: 700; margin: 6px 0 10px; color: #1e3a5f; }
+    table.ops th { background: #f1f5f9; font-size: 12px; }
+    table.ops td, table.ops th { padding: 5px 8px; vertical-align: top; }
+    .pastille { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+    .pastille.prod { background: #16a34a; } .pastille.sortie { background: #2563eb; } .pastille.retour { background: #0891b2; }
+    .pastille.perte { background: #dc2626; } .pastille.ajust { background: #9333ea; } .pastille.inv { background: #64748b; }
+    .effet-plus { color: #15803d; font-weight: 600; } .effet-moins { color: #b91c1c; font-weight: 600; }
+    .note { color: #6b7280; font-size: 11.5px; }
+    .barre { max-width: 1000px; margin: 16px auto 0; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 28px; }
+    .signatures div { border-top: 1px solid #9ca3af; padding-top: 6px; color: #6b7280; font-size: 12px; }
+    @media print {
+      @page { size: A4; margin: 10mm; }
+      body { background: #fff; font-size: 11px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .pas-impression { display: none !important; }
+      .feuille { box-shadow: none; margin: 0; max-width: none; border-radius: 0; }
+      table.ops tr, .chiffre { break-inside: avoid; page-break-inside: avoid; }
+      thead { display: table-header-group; }
+    }
+  </style>
+</head>
+<body>
+  <div class="barre pas-impression">
+    <a href="/services-usine/index" class="btn btn-sm btn-outline-secondary">← Services de l’usine</a>
+    <button type="button" class="btn btn-sm btn-primary" onclick="window.print()" data-test="pdf">Télécharger en PDF</button>
+    <span class="note">Dans la fenêtre qui s’ouvre, choisissez l’imprimante « Enregistrer au format PDF ».</span>
+  </div>
+
+  <div class="feuille">
+    <div class="entete">
+      <img src="/assets/images/logo-sm.png" alt="">
+      <div>
+        <h1>Rapport de service — <%= nom %></h1>
+        <div class="sous">BAMTI · Usine · <%= plusieursJours ? `du ${jour(debut)} au ${jour(fin)}` : jour(debut) %></div>
+      </div>
+    </div>
+
+    <div class="contenu">
+      <% if (enCours) { %>
+        <div class="alert alert-warning py-2" data-test="en-cours">
+          Service <strong><%= s.statut === 'fin_demandee' ? 'terminé sur la tablette, fermeture pas encore confirmée' : 'en cours' %></strong> :
+          le rapport s’arrête au <%= quand(fin) %>.
+        </div>
+      <% } %>
+
+      <div class="infos">
+        <div><div class="etiquette">Personne</div><div class="valeur"><%= nom %></div></div>
+        <div><div class="etiquette">Ouvert le</div><div class="valeur"><%= quand(s.ouvert_le) %></div><div class="note">par <%= s.ouvreur ? s.ouvreur.nom : '?' %></div></div>
+        <div><div class="etiquette">Fin demandée le</div><div class="valeur"><%= s.fin_demandee_le ? quand(s.fin_demandee_le) : '—' %></div>
+          <% if (s.nb_annulations_fin > 0) { %><div class="note">fin annulée <%= s.nb_annulations_fin %> fois avant</div><% } %></div>
+        <div><div class="etiquette">Fermé le</div><div class="valeur"><%= s.ferme_le ? quand(s.ferme_le) : '—' %></div>
+          <% if (s.fermeur) { %><div class="note">par <%= s.fermeur.nom %></div><% } %></div>
+        <div><div class="etiquette">Durée</div><div class="valeur"><%= duree(s.ouvert_le, fin) %></div></div>
+        <div><div class="etiquette">État</div><div class="valeur"><%= ETAT[s.statut] %></div></div>
+      </div>
+
+      <div class="chiffres" id="totaux">
+        <div class="chiffre prod"><div class="n"><%= nb(totaux.production) %></div><div class="l">produits</div></div>
+        <div class="chiffre sortie"><div class="n"><%= nb(totaux.sorties) %></div><div class="l">sortis</div></div>
+        <div class="chiffre retour"><div class="n"><%= nb(totaux.retours) %></div><div class="l">revenus</div></div>
+        <div class="chiffre perte"><div class="n"><%= nb(totaux.pertes) %></div><div class="l">perdus ou cassés</div></div>
+        <% if (totaux.ajustements) { %>
+          <div class="chiffre"><div class="n"><%= signe(totaux.ajustements) %></div><div class="l">écarts d’inventaire</div></div>
+        <% } %>
+        <div class="chiffre net"><div class="n" data-test="net"><%= signe(totaux.net) %></div><div class="l">effet sur le stock</div></div>
+      </div>
+
+      <div class="infos">
+        <div><div class="etiquette">Stock de l’usine à l’ouverture</div><div class="valeur"><%= nb(s.stock_debut) %> sachets</div></div>
+        <div><div class="etiquette">Stock de l’usine à la fermeture</div><div class="valeur"><%= s.ferme_le ? `${nb(s.stock_fin)} sachets` : '—' %></div></div>
+        <div class="note" style="grid-column: span 2">Le stock est celui de toute l’usine : il change aussi avec le travail des autres personnes en service au même moment et avec les saisies du gestionnaire.</div>
+      </div>
+
+      <h2>Opérations (<%= totaux.nombre %>)<%= totaux.anomalies ? ` · ${totaux.anomalies} à vérifier` : '' %></h2>
+      <table class="table table-bordered ops mb-1" id="tableOperations">
+        <thead>
+          <tr><th style="width:<%= plusieursJours ? 120 : 60 %>px">Heure</th><th>Opération</th><th>Détail</th><th class="text-end" style="width:90px">Sachets</th></tr>
+        </thead>
+        <tbody>
+          <% if (!operations.length) { %>
+            <tr><td colspan="4" class="text-muted">Aucune opération pendant ce service.</td></tr>
+          <% } %>
+          <% operations.forEach(o => { %>
+            <tr>
+              <td class="text-nowrap"><%= plusieursJours ? `${jour(o.date).slice(0, 5)} ` : '' %><%= heure(o.date) %></td>
+              <td class="text-nowrap"><span class="pastille <%= CLASSE[o.categorie] || '' %>"></span><%= o.libelle %>
+                <% if (o.anomalie) { %><span class="badge bg-warning text-dark ms-1">à vérifier</span><% } %></td>
+              <td><%= o.detail %><% if (o.source === 'web') { %> <span class="note">(saisie sur le site)</span><% } %></td>
+              <td class="text-end <%= o.effet > 0 ? 'effet-plus' : o.effet < 0 ? 'effet-moins' : '' %>"><%= o.effet ? signe(o.effet) : '' %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+      <% if (s.commentaire) { %>
+        <p class="mt-3 mb-0"><strong>Commentaire à la fermeture :</strong> <%= s.commentaire %></p>
+      <% } %>
+
+      <div class="signatures">
+        <div>Signature de <%= nom %></div>
+        <div>Signature du gestionnaire</div>
+      </div>
+      <p class="note mt-3 mb-0">Rapport établi le <%= quand(imprimeLe) %> par <%= imprimePar %>.</p>
+    </div>
+  </div>
+  <div class="pas-impression" style="height:24px"></div>
+</body>
+</html>

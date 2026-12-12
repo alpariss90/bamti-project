@@ -207,6 +207,11 @@ export interface EtatJournee {
   reste_a_vendre: number;
   // Sachets réservés par les commandes prises en charge (déjà déduits de reste_a_vendre) — commandes des revendeurs
   reserve_commandes?: number;
+  // Plusieurs chargements par jour (2026-12-12) : chargements faits, bonus de tous les chargements faits,
+  // nouvelle demande permise d'après le serveur (ventes déjà envoyées seulement). Absents d'un ancien serveur.
+  nb_charges?: number;
+  bonus_total?: number;
+  nouvelle_demande?: { permise: boolean; motif: string | null };
   ventes_ouvertes: boolean;
   encaisse: number;
   journee_a_cloturer: { date: string } | null;

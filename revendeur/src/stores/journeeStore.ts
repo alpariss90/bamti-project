@@ -1,9 +1,12 @@
 // Journée du revendeur (Étape 1 bis) côté téléphone : dernier état connu (gardé en mémoire pour le hors ligne),
 // décision « peut-il vendre et combien ? », demande, clôture (envoi d'abord), remise d'argent.
+// Plusieurs chargements par jour (2026-12-12) : « etat.chargement » est le DERNIER de la journée ; « chargé » =
+// au moins un chargement fait (etat.charge = somme) ; nouvelle demande quand tout est vendu.
 // Le serveur reste la dernière barrière (refus à la synchronisation) ; ici on prévient le revendeur tout de suite.
 import { reactive } from 'vue';
 import { mobileDataService } from '@/services/mobileDataService';
 import { dataStore } from '@/stores/dataStore';
+import { authStore } from '@/stores/auth';
 import { commandesStore } from '@/stores/commandesStore';
 import { genererUuid } from '@/services/uuid';
 import type { EtatJournee } from '@/types/data';
@@ -25,11 +28,18 @@ export const etatJournee = reactive({
   uuidDemande: null as string | null, // gardé tant que la demande n'est pas confirmée (renvoi sans doublon)
 });
 
+// Tablette partagée (2026-12-12) : l'état gardé appartient à un revendeur ; celui d'un autre n'est jamais montré
+// (un ancien cache sans revendeur est ignoré : il sera redemandé au serveur).
+const revendeurConnecte = () => authStore.state.user?.id ?? null;
+
 function lireCache(): void {
+  etatJournee.etat = null;
+  etatJournee.majLe = null;
   try {
     const brut = localStorage.getItem(CLE_CACHE);
     if (!brut) return;
-    const { etat, majLe } = JSON.parse(brut);
+    const { etat, majLe, userId } = JSON.parse(brut);
+    if (userId === undefined || userId !== revendeurConnecte()) return;
     etatJournee.etat = etat;
     etatJournee.majLe = majLe;
   } catch (_e) {
@@ -39,7 +49,7 @@ function lireCache(): void {
 
 function ecrireCache(): void {
   try {
-    localStorage.setItem(CLE_CACHE, JSON.stringify({ etat: etatJournee.etat, majLe: etatJournee.majLe }));
+    localStorage.setItem(CLE_CACHE, JSON.stringify({ etat: etatJournee.etat, majLe: etatJournee.majLe, userId: revendeurConnecte() }));
   } catch (_e) {
     // stockage indisponible : l'état reste en mémoire
   }
@@ -74,32 +84,74 @@ export function encaisseSurLeTelephone(userId: number | undefined, date = dateDu
   };
 }
 
+// Au moins un chargement fait aujourd'hui (charge = somme des chargements faits)
+export function estCharge(etat: EtatJournee | null): boolean {
+  return !!etat && (etat.charge > 0 || etat.chargement?.statut === 'chargee');
+}
+
+// Bonus de tous les chargements faits (ancien serveur : bonus du dernier chargement)
+export function bonusTotal(etat: EtatJournee | null): number {
+  if (!etat) return 0;
+  return etat.bonus_total ?? (etat.chargement?.statut === 'chargee' ? etat.chargement.bonus : 0);
+}
+
 export interface DecisionVente {
   permis: boolean;
   reste: number;
   motif: string | null;
 }
 
+// Motif d'attente du chargement en cours (demande pas encore chargée), ou null
+function motifEnCours(etat: EtatJournee): string | null {
+  const s = etat.chargement?.statut;
+  if (s === 'demandee') return 'Votre demande attend la validation du gestionnaire.';
+  if (s === 'validee') return 'En attente du chargement au magasin : présentez votre bon.';
+  return null;
+}
+
 // Peut-il vendre (et combien) ? Fonction pure : état connu + ventes du jour sur le téléphone.
-// Chargé connu → vente possible même hors ligne, dans la limite du reste (chargé − vendu − réservé sur le téléphone).
-// reserve : sachets réservés par les commandes prises en charge (commandes livrées par les revendeurs).
+// Au moins un chargement fait → vente possible même hors ligne, dans la limite du reste (chargé − vendu − réservé
+// sur le téléphone), même si une nouvelle demande attend. reserve : sachets réservés par les commandes prises en charge.
 export function decisionVente(etat: EtatJournee | null, vendu: number, quantite?: number, aujourdhui = dateDuJour(), reserve = 0): DecisionVente {
   const refus = (motif: string): DecisionVente => ({ permis: false, reste: 0, motif });
   if (!etat || etat.date !== aujourdhui) {
     return refus('État de la journée inconnu : connectez-vous à Internet pour le mettre à jour (page « Ma journée »).');
   }
   if (etat.journee.statut !== 'ouverte') return refus('Journée clôturée : plus aucune vente aujourd’hui.');
-  const c = etat.chargement;
-  if (!c || c.statut === 'annulee') return refus('Faites d’abord votre demande de sachets (page « Ma journée »).');
-  if (c.statut === 'demandee') return refus('Votre demande attend la validation du gestionnaire.');
-  if (c.statut === 'validee') return refus('En attente du chargement au magasin : présentez votre bon.');
+  if (!estCharge(etat)) return refus(motifEnCours(etat) ?? 'Faites d’abord votre demande de sachets (page « Ma journée »).');
 
   const reste = Math.max(etat.charge - vendu - reserve, 0);
   if (quantite !== undefined && quantite > reste) {
     const dont = reserve > 0 ? ` (${reserve} réservés pour vos commandes)` : '';
     return { permis: false, reste, motif: `Il ne reste que ${reste} sachet(s) à vendre sur votre chargement${dont}.` };
   }
-  return { permis: reste > 0, reste, motif: reste > 0 ? null : 'Tout votre chargement est vendu.' };
+  if (reste > 0) return { permis: true, reste, motif: null };
+  const enCours = motifEnCours(etat);
+  return { permis: false, reste, motif: enCours ? `Tout votre chargement est vendu. ${enCours}` : 'Tout votre chargement est vendu : faites une nouvelle demande de sachets (page « Ma journée »).' };
+}
+
+export interface DecisionDemande {
+  permise: boolean;
+  motif: string | null;
+}
+
+// Peut-il faire une (nouvelle) demande de sachets ? Fonction pure, même règle que le serveur, mais le reste à vendre
+// est compté avec les ventes du téléphone (envoyées ou non) : le bouton « Faire une demande de sachets » suit ceci.
+export function decisionDemande(etat: EtatJournee | null, vendu: number, aujourdhui = dateDuJour(), reserve = 0): DecisionDemande {
+  const refus = (motif: string): DecisionDemande => ({ permise: false, motif });
+  if (!etat || etat.date !== aujourdhui) {
+    return refus('État de la journée inconnu : connectez-vous à Internet pour le mettre à jour.');
+  }
+  if (etat.journee.statut !== 'ouverte') return refus('Journée clôturée : plus de demande aujourd’hui.');
+  if (etat.journee_a_cloturer) return refus('Clôturez d’abord votre journée précédente.');
+  const s = etat.chargement?.statut;
+  if (s === 'demandee') return refus('Vous avez déjà une demande en attente de validation : modifiez-la ou annulez-la.');
+  if (s === 'validee') return refus('Votre demande est déjà validée : faites d’abord charger le bon à l’usine.');
+  if (estCharge(etat)) {
+    const reste = Math.max(etat.charge - vendu - reserve, 0);
+    if (reste > 0) return refus(`Il vous reste ${reste} sachet(s) à vendre : vous pourrez demander de nouveaux sachets quand tout sera vendu.`);
+  }
+  return { permise: true, motif: null };
 }
 
 // Un versement est-il permis ? Seulement refusé si la journée est connue comme clôturée.
@@ -111,7 +163,8 @@ export function versementPermis(etat: EtatJournee | null, aujourdhui = dateDuJou
 }
 
 // Ce qui reste sur le téléphone (à envoyer avant de clôturer)
-const resteAEnvoyer = () => dataStore.state.pendingVentes.length + dataStore.state.pendingPaiements.length;
+// (tablette partagée : seulement ceux du revendeur connecté)
+const resteAEnvoyer = () => dataStore.mesEnAttente();
 
 export const journeeStore = {
   state: etatJournee,
@@ -125,8 +178,16 @@ export const journeeStore = {
     return date && date !== dateDuJour() ? r.data : noter(r.data);
   },
 
+  // Nouvelle demande : les ventes encore sur le téléphone partent d'abord (le serveur compte le reste à vendre avec
+  // les ventes reçues). Un envoi refusé arrête la demande (le revendeur voit le motif).
   async demander(token: string, quantite: number): Promise<EtatJournee> {
     if (!Number.isInteger(quantite) || quantite <= 0) throw new Error('La quantité demandée doit être un nombre entier positif.');
+    // (un refus déjà reçu par le serveur, en attente du gestionnaire, n'empêche pas la demande)
+    if (dataStore.mesEnAttente(true) > 0) {
+      const envoi = await dataStore.syncPendingData(token, { exclureClientsSansVente: true });
+      if (envoi.errors.length) throw new Error(`Demande arrêtée, un envoi a été refusé : ${envoi.errors.join(' | ')}`);
+      if (dataStore.mesEnAttente(true) > 0) throw new Error('Des ventes ou des versements n’ont pas pu être envoyés : réessayez la demande.');
+    }
     // Même uuid tant que la demande n'est pas confirmée : un renvoi après coupure ne crée pas de doublon
     if (!etatJournee.uuidDemande) etatJournee.uuidDemande = genererUuid();
     const r = await mobileDataService.demander(token, quantite, etatJournee.uuidDemande);
@@ -152,7 +213,7 @@ export const journeeStore = {
   ): Promise<EtatJournee> {
     if (!enLigne()) throw new Error('Connectez-vous à Internet pour clôturer votre journée.');
     // Argent en poche d'après le téléphone (tout sera envoyé avant la clôture)
-    const encaisse = encaisseSurLeTelephone(undefined, corps.date || dateDuJour()).total;
+    const encaisse = encaisseSurLeTelephone(authStore.state.user?.id, corps.date || dateDuJour()).total;
     if (corps.montant !== undefined && corps.montant < encaisse && !String(corps.commentaire || '').trim()) {
       throw new Error('Vous remettez moins que l’argent encaissé : expliquez l’écart dans le commentaire.');
     }
@@ -190,6 +251,9 @@ export const journeeStore = {
   // Pour les écrans
   decisionVente(userId: number | undefined, quantite?: number): DecisionVente {
     return decisionVente(etatJournee.etat, venduSurLeTelephone(userId), quantite, dateDuJour(), journeeStore.reserveCommandes(userId));
+  },
+  decisionDemande(userId: number | undefined): DecisionDemande {
+    return decisionDemande(etatJournee.etat, venduSurLeTelephone(userId), dateDuJour(), journeeStore.reserveCommandes(userId));
   },
   versementPermis(): DecisionVente {
     return versementPermis(etatJournee.etat);

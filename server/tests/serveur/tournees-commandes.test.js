@@ -107,7 +107,7 @@ describe('imprimer la feuille de tournée', () => {
     expect(await Tournee.count()).toBe(1);
 
     const refus = await caissier.agent.post(`/commandes/tournee/${t.id}/annuler`).type('form').send({ motif: 'x' });
-    expect(refus.headers.location).toBe('/dashboard/index');
+    expect(refus.headers.location).toBe('/');
     expect(await page(admin.agent, await admin.agent.post(`/commandes/tournee/${t.id}/annuler`).type('form').send({ motif: '' }))).toContain('motif');
     expect(await page(admin.agent, await admin.agent.post(`/commandes/tournee/${t.id}/annuler`).type('form').send({ motif: 'imprimante bloquée' }))).toContain('annulée');
     expect((await t.reload()).statut).toBe('annulee');

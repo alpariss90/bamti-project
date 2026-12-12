@@ -7,6 +7,7 @@ const { verifierJourneeNonCloturee } = require('../services/caisse');
 const { montantRecu } = require('../services/premierPaiement');
 const stockEau = require('../services/stockEau');
 const STOCK = require('../config/stock');
+const { peut } = require('../middleware/autorise');
 
 // Après une vente : bon d'enlèvement (stock réel, config/stock.js) ou, avant la bascule, sortie de stock immédiate.
 // Les ventes « usine » et « livrer » ont toutes un bon : les sachets quittent l'usine dans les deux cas.
@@ -661,31 +662,33 @@ const PROFILS_CAISSIER_FILTRE = ['admin', 'caissier', 'gestionnaire'];
 
 exports.ventesFiltrees = async (req, res) => {
   try {
+    // Sans le droit « ventes.filtre_tous » (caissier) : seulement ses propres ventes, quoi que dise l'URL
+    const restreint = !peut(req, 'ventes.filtre_tous');
+    const moi = req.session.user;
+
     // Si aucun filtre soumis, afficher le formulaire vide
     if (!req.query.date_debut) {
       const clients = await Client.findAll();
-      const users   = await User.findAll({ where: { profil: PROFILS_CAISSIER_FILTRE } });
+      const users   = restreint
+        ? await User.findAll({ where: { id: moi.id } })
+        : await User.findAll({ where: { profil: PROFILS_CAISSIER_FILTRE } });
       return res.render('ventes/filtre', {
-        clients, users,
+        clients, users, restreint,
         ventes: [],
         montantTotalVentes: 0, montantPaye: 0, resteTotal: 0,
-        id_client: '', type_vente: '', id_user: '',
+        id_client: '', type_vente: '', id_user: restreint ? String(moi.id) : '',
         date_debut: '', date_fin: '',
         pageTitle: 'Filtrer les ventes',
         message: req.flash('message')[0] || null
       });
     }
 
-        date_debut=req.query.date_debut || new Date().toLocaleDateString('fr-FR');
-
-   date_fin=req.query.date_fin || new Date().toLocaleDateString('fr-FR');
-
-   id_client=req.query.id_client || 'tous';
-
-   type_vente=req.query.type_vente || 'tous';
-
-
-    id_user=req.query.id_user || 'tous';
+    // Variables locales (avant : globales implicites, partagées entre les requêtes de plusieurs utilisateurs)
+    const date_debut = req.query.date_debut || new Date().toLocaleDateString('fr-FR');
+    const date_fin = req.query.date_fin || new Date().toLocaleDateString('fr-FR');
+    const id_client = req.query.id_client || 'tous';
+    const type_vente = req.query.type_vente || 'tous';
+    const id_user = restreint ? String(moi.id) : (req.query.id_user || 'tous');
 
 
    
@@ -760,7 +763,7 @@ exports.ventesFiltrees = async (req, res) => {
     }
 
     res.render('ventes/filtre', {
-      clients, users,
+      clients, users, restreint,
       ventes: lignesVentes,
       montantTotalVentes,
       montantPaye,

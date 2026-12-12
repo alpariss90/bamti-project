@@ -73,6 +73,8 @@ module.exports = [
     { lien: 'Pertes et casse', href: '/pertes/index', perm: 'stock.pertes', si: () => require('./stock').bonsActifs },
     { lien: 'Inventaire', href: '/inventaires/index', perm: 'stock.inventaires', si: () => require('./stock').bonsActifs },
     // Tournées de livraison (Étape 3 F7) : pastille = parties un jour d'avant et pas rentrées
+    // Services de l'usine (2026-12-12) : pastille = fins de service à confirmer
+    { lien: 'Services de l’usine', href: '/services-usine/index', perm: 'services_usine', compteur: 'servicesAConfirmer' },
     { lien: 'Tournées', href: '/tournees/index', perm: 'tournees.suivi', compteur: 'tourneesEnRetard', si: () => require('./stock').bonsActifs },
     // Même page que Revendeurs → À vérifier (une seule page, une seule pastille) : anomalies de l'application
     { lien: 'À vérifier', href: '/revendeurs/verifier', perm: 'revendeurs.verifier', compteur: 'aVerifier', si: () => require('./stock').bonsActifs },

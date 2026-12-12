@@ -31,7 +31,12 @@ function erreur(req, res, err, contexte) {
   return retourPage(req, res, 'Erreur lors de l’enregistrement. Rien n’a été modifié.', 'danger');
 }
 
-// Une ligne par revendeur actif : sa journée, son chargement en cours (ou la dernière demande annulée), ses chiffres
+// Statut d'un chargement, en clair (fenêtre « Détail »)
+const LIBELLE_STATUT = { demandee: 'À valider', validee: 'À charger', chargee: 'Chargé', annulee: 'Annulé' };
+
+// Une ligne par revendeur actif : sa journée, son chargement en cours = le DERNIER non annulé (ou la dernière demande
+// annulée), ses chiffres. Plusieurs chargements par jour (2026-12-12) : nombre de chargements faits, détail de tous
+// les chargements de la journée (fenêtre « Détail »), nouvelle demande possible ou non (même règle que l'application).
 async function lignesDuJour(date) {
   const revendeurs = await User.findAll({
     where: { profil: 'revendeur', isActive: true },
@@ -44,16 +49,47 @@ async function lignesDuJour(date) {
     const tous = e.journee ? await ChargementRevendeur.findAll({ where: { id_journee: e.journee.id }, order: [['id', 'DESC']] }) : [];
     const chargement = tous.find(c => c.statut !== 'annulee') || null;
     const annule = !chargement ? tous.find(c => c.statut === 'annulee') || null : null;
-    lignes.push({ revendeur: r, nom: nomComplet(r), etat: e, chargement, annule });
+    lignes.push({
+      revendeur: r, nom: nomComplet(r), etat: e, chargement, annule,
+      tous: [...tous].reverse(), // ordre chronologique
+      nbCharges: tous.filter(c => c.statut === 'chargee').length,
+      // Une nouvelle demande (de secours) n'a de sens que si la règle la permet
+      motifDemande: jr.motifRefusDemande(e),
+    });
   }
 
-  // Numéros des bons (un seul appel)
-  const idsBons = lignes.map(l => l.chargement && l.chargement.id_bon).filter(Boolean);
+  // Numéros des bons et noms des personnes (un seul appel chacun)
+  const tousLesChargements = lignes.flatMap(l => l.tous);
+  const idsBons = tousLesChargements.map(c => c.id_bon).filter(Boolean);
   const bons = idsBons.length
     ? await BonEnlevement.findAll({ where: { id: { [Op.in]: idsBons } }, attributes: ['id', 'code'], raw: true })
     : [];
   const codeDe = Object.fromEntries(bons.map(b => [b.id, b.code]));
-  for (const l of lignes) l.codeBon = l.chargement && l.chargement.id_bon ? codeDe[l.chargement.id_bon] : null;
+  const idsUsers = [...new Set(tousLesChargements.flatMap(c => [c.id_user_demande, c.id_user_validation, c.id_user_chargement, c.id_user_annulation]).filter(Boolean))];
+  const users = idsUsers.length
+    ? await User.findAll({ where: { id: { [Op.in]: idsUsers } }, attributes: ['id', 'nom', 'profil'], raw: true })
+    : [];
+  const nomDe = Object.fromEntries(users.map(u => [u.id, `${nomComplet(u)} (${u.profil})`]));
+  const heure = d => (d ? new Date(d).toLocaleTimeString('fr-FR', { timeZone: 'Africa/Niamey', hour: '2-digit', minute: '2-digit' }) : '');
+
+  for (const l of lignes) {
+    l.codeBon = l.chargement && l.chargement.id_bon ? codeDe[l.chargement.id_bon] : null;
+    l.codeDe = codeDe;
+    // Fenêtre « Détail » : tous les chargements de la journée, ligne par ligne (annulés compris), et le total
+    l.detail = {
+      nom: l.nom,
+      lignes: l.tous.map((c, i) => ({
+        numero: i + 1,
+        demande: { quantite: c.quantite_demandee, heure: heure(c.createdAt), par: c.source_demande === 'web' ? `${nomDe[c.id_user_demande] || '?'}, saisie web` : 'téléphone' },
+        valide: c.date_validation ? { quantite: c.quantite, bonus: c.bonus, heure: heure(c.date_validation), par: nomDe[c.id_user_validation] || '' } : null,
+        bon: c.id_bon && codeDe[c.id_bon] ? stockEau.formaterCode(codeDe[c.id_bon]) : null,
+        charge: c.statut === 'chargee' ? { heure: heure(c.date_chargement), par: nomDe[c.id_user_chargement] || '' } : null,
+        statut: LIBELLE_STATUT[c.statut] || c.statut,
+        motif: c.statut === 'annulee' ? (c.motif_annulation || '') : null,
+      })),
+      total: { charge: l.etat.charge, bonus: l.etat.bonus, vendu: l.etat.vendu, reste: l.etat.resteAVendre, reserve: l.etat.reserve },
+    };
+  }
   return lignes;
 }
 
@@ -70,11 +106,14 @@ exports.index = async (req, res) => {
     const saisie = String(req.query.code || '').trim();
     if (saisie) {
       const bon = await stockEau.trouverBon(saisie);
-      const ligne = bon && bon.origine_type === 'revendeur' ? lignes.find(l => l.chargement && l.chargement.id === bon.origine_id) : null;
+      // Le bon peut être celui d'un chargement précédent de la journée (plusieurs chargements par jour)
+      const ligne = bon && bon.origine_type === 'revendeur' ? lignes.find(l => l.tous.some(c => c.id === bon.origine_id)) : null;
+      const cible = ligne ? ligne.tous.find(c => c.id === bon.origine_id) : null;
       if (!ligne) erreurCode = 'Bon de revendeur introuvable pour aujourd’hui. Vérifiez le numéro.';
-      else if (ligne.chargement.statut === 'chargee') erreurCode = `Le chargement de ${ligne.nom} a déjà été fait.`;
-      else if (ligne.chargement.statut !== 'validee') erreurCode = `La demande de ${ligne.nom} n’a pas encore été validée.`;
-      else aCharger = ligne;
+      else if (cible.statut === 'chargee') erreurCode = `Ce chargement de ${ligne.nom} a déjà été fait.`;
+      else if (cible.statut === 'annulee') erreurCode = `Ce chargement de ${ligne.nom} a été annulé.`;
+      else if (cible.statut !== 'validee') erreurCode = `La demande de ${ligne.nom} n’a pas encore été validée.`;
+      else aCharger = { ...ligne, chargement: cible, codeBon: ligne.codeDe[cible.id_bon] };
     }
 
     res.render('journees_revendeur/index', {

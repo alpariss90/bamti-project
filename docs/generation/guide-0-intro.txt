@@ -47,6 +47,7 @@ Grâce à cette règle, le stock du logiciel correspond au stock réel de l'usin
 |~ 14 | 22 | 64 |
 | Moment | Qui | Quoi |
 |---|---|---|
+| Matin | Gestionnaire | Ouvre le service de chaque personne de l'usine qui arrive (web, « Services de l'usine »). |
 | Matin | Usine | Se connecte à « BAMTI Usine », déclare la production de la nuit. |
 | Matin | Revendeur | Demande des sachets dans son application. |
 | Matin | Gestionnaire | Valide la demande du revendeur sur le web (quantité + bonus). |
@@ -55,7 +56,7 @@ Grâce à cette règle, le stock du logiciel correspond au stock réel de l'usin
 | Journée | Usine | Remet les sachets aux clients qui présentent un bon. |
 | Journée | Revendeur | Vend en ville et encaisse. |
 | Soir | Revendeur | Arrivé à l'usine, clôture sa journée et remet l'argent. |
-| Soir | Usine | Retour du soir des revendeurs ; retour des tournées. |
+| Soir | Usine | Retour du soir des revendeurs ; retour des tournées. Touche « Terminer mon service » avant de partir ; le gestionnaire confirme la fermeture. |
 | Soir | Caissière, gestionnaire | Clôturent leur caisse et remettent l'argent. Valident les commandes livrées et les tickets livrés. |
 | Soir | Administrateur, gestionnaire | Reçoivent les remises d'argent (« À recevoir »). L'administrateur regarde la page « À vérifier ». |
 
@@ -84,3 +85,4 @@ Grâce à cette règle, le stock du logiciel correspond au stock réel de l'usin
 | **Plafond** | Nombre de sachets qu'un membre de la famille peut prendre par jour, par semaine ou par mois. |
 | **Hors ligne** | Sans réseau. Les applications gardent les opérations et les envoient quand le réseau revient. |
 | **Anomalie** | Opération reçue mais à vérifier par l'administrateur (page « À vérifier »). |
+| **Service** | Temps de travail d'une personne de l'usine : ouvert par le gestionnaire, terminé sur la tablette, fermeture confirmée par le gestionnaire. Sans service ouvert, elle ne peut rien saisir. |

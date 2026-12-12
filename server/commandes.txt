@@ -1163,7 +1163,9 @@ ALTER TABLE `journees_revendeur`
 --    « À vérifier » : commandes livrées après leur libération),
 --    LIVREURS (la feuille de tournée : colonne « Livré » et signature du client à remplir,
 --    feuille rendue au retour ; la consigne est imprimée sur la feuille), USINE (scanner la feuille : chargement le
---    matin, retour le soir — taper ce qui REVIENT, « Tout a été livré »), PATRON / GESTIONNAIRE (Stocks → Sachets →
+--    matin, retour le soir — taper ce qui REVIENT, « Tout a été livré »), PATRON — TABLEAU DE BORD (décembre 2026 :
+--    compte « visualisation », points d'attention, détail au clic, choix du mois, « Imprimer / PDF » ; guide de
+--    formation, partie « Direction »), PATRON / GESTIONNAIRE (Stocks → Sachets →
 --    Tournées : en retard, commandes livrées à valider, secours si la tablette est en panne ; tickets à valider le soir). Voir aussi PROMPT_00.md § 5.8
 --    (inventaire initial, achats payés non retirés, RAPPEL sur les réservations non livrées — traité par le script
 --    scripts/bonsReservationsNonLivrees.js du point 4) si la bascule du stock
@@ -1196,9 +1198,16 @@ ALTER TABLE `journees_revendeur`
 --      r. « Commandes livrées par les revendeurs, fonctionnalité 2 : livraison » (ventes_tmp.id_commande, commandes.id_vente_tmp, commande_prises.anomalie…)
 --      s. « Envois refusés (correction G1), fonctionnalité 1 » (table envois_refuses)
 --      t. « Envois refusés (correction G1), fonctionnalité 2 » (envois_refuses.verifie_par…)
+--      u. « Services de l'usine, fonctionnalité 1 : serveur »       (table services_usine)
 --    Puis relancer « node scripts/verifierBase.js » : il doit répondre « Tout est en place ».
 --    Créer ensuite, sur le web (Utilisateurs), les comptes du profil « usine » (une personne = un compte : chaque
 --    opération porte le nom de son auteur).
+--    TABLEAU DE BORD (refonte de décembre 2026, F1 à F6) : AUCUN SQL. Il est RÉSERVÉ au profil « visualisation »
+--    (le patron) : vérifier qu'un compte « visualisation » existe pour le patron (sinon le créer dans Utilisateurs) ;
+--    admin, gestionnaire et caissier n'y ont plus accès (ils arrivent sur l'accueil). Les anciennes vues MySQL
+--    (situation_general, tendant_client_10, situation_detail_vente…) ne sont plus lues : les laisser en place.
+--    Contrôle après redémarrage : se connecter en « visualisation » → menu « Tableau de bord » : la page s'affiche,
+--    les « Points d'attention » sont en haut, un clic sur une carte ouvre son détail, « Imprimer / PDF » fonctionne.
 --    En production, NE PAS exécuter : la création de bamti_test, la vue situation_detail_vente (elle y existe déjà),
 --    ni les requêtes de contrôle ponctuelles.
 --
@@ -1209,6 +1218,9 @@ ALTER TABLE `journees_revendeur`
 --    serveur réglée automatiquement (NTP) — voir le point 0.
 --    VÉRIFIER server/config/stock.js : bonsActifs: false, SAUF si la bascule du stock se fait ce jour-là
 --    (après l'inventaire initial). Vérifier server/config/caisse.js (DATE_DEBUT, destinataires du revendeur).
+--    VÉRIFIER server/config/usine.js : servicesActifs: false tant que la nouvelle APK « BAMTI Usine » n'est pas sur
+--    TOUTES les tablettes et que les services des personnes présentes ne sont pas ouverts (voir la section
+--    « Services de l'usine : mise en service » à la fin de ce fichier).
 --    LE JOUR DE LA BASCULE (après l'inventaire initial et bonsActifs: true), une seule fois, depuis server/ :
 --        node scripts/bascule.js
 --      → refuse si les bons ne sont pas activés ; donne un bon d'enlèvement à tout ce qui a été créé avant la bascule
@@ -1601,3 +1613,143 @@ ALTER TABLE `envois_refuses`
 
 -- Contrôle : SHOW COLUMNS FROM envois_refuses LIKE 'verifie%';
 -- Retour arrière : ALTER TABLE `envois_refuses` DROP COLUMN `verifie_par`, DROP COLUMN `verifie_le`, DROP COLUMN `verifie_commentaire`;
+
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- ── Vues du tableau de bord factices en local (constaté le 2026-12-09) ──
+-- Sur le PC (bamti_gestion ET bamti_test), situation_general et tendant_client_10 ne lisent aucune table :
+-- « select 1 AS total_vente, 1 AS … » → le tableau de bord affiche 1 partout (sauf « Clients »).
+-- Définitions reprises des dumps de production (bamti_online_25012026.sql, sans DEFINER).
+-- RIEN À FAIRE EN PRODUCTION (les vraies vues y sont). Local : à exécuter par l'utilisateur sur bamti_gestion,
+-- et sur bamti_test si besoin (remplacer USE bamti_gestion par USE bamti_test).
+-- ════════════════════════════════════════════════════════════════════════════
+USE bamti_gestion;
+
+CREATE OR REPLACE VIEW `situation_general` AS
+SELECT r1.total_vente,
+       r4.montant_paiement,
+       (r1.total_vente - r4.montant_paiement) AS montant_credit,
+       r2.total_depense,
+       r3.total_salaire
+FROM (SELECT 1 AS l, SUM(v.montant) AS total_vente FROM ventes v) r1
+LEFT JOIN (SELECT 1 AS l, SUM(d.montant_depense) AS total_depense FROM depenses d) r2 ON r1.l = r2.l
+LEFT JOIN (SELECT 1 AS l, SUM(s.montant_salaire + s.montant_credit + s.montant_gratification) AS total_salaire FROM salaires s) r3 ON r1.l = r3.l
+LEFT JOIN (SELECT 1 AS l, SUM(p.montant) AS montant_paiement FROM paiements p) r4 ON r4.l = r1.l
+LEFT JOIN (SELECT 1 AS l, COUNT(vp.id) - 1 AS nbre_client FROM clients vp) r5 ON r5.l = r1.l;
+
+CREATE OR REPLACE VIEW `tendant_client_10` AS
+WITH ventes_par_mois AS (
+  SELECT v.id_client, MONTH(v.createdAt) AS mois, YEAR(v.createdAt) AS annee,
+         SUM(v.quantite * v.prix_unitaire) AS total_mois
+  FROM ventes v
+  GROUP BY v.id_client, MONTH(v.createdAt), YEAR(v.createdAt)
+),
+dernier_mois AS (
+  SELECT id_client, mois, annee, total_mois AS total_dernier_mois
+  FROM ventes_par_mois
+  WHERE (annee, mois) = (SELECT YEAR(CURDATE()), MONTH(CURDATE()))
+),
+avant_dernier_mois AS (
+  SELECT id_client, mois, annee, total_mois AS total_avant_dernier_mois
+  FROM ventes_par_mois
+  WHERE (annee, mois) = (SELECT YEAR(CURDATE() - INTERVAL 1 MONTH), MONTH(CURDATE() - INTERVAL 1 MONTH))
+)
+SELECT c.id, c.nom, c.prenom,
+       COALESCE(dm.total_dernier_mois, 0) AS total_mois_courant,
+       COALESCE(adm.total_avant_dernier_mois, 0) AS total_mois_precedent,
+       CASE WHEN COALESCE(adm.total_avant_dernier_mois, 0) = 0 THEN 'new'
+            WHEN COALESCE(dm.total_dernier_mois, 0) > COALESCE(adm.total_avant_dernier_mois, 0) THEN 'up'
+            WHEN COALESCE(dm.total_dernier_mois, 0) < COALESCE(adm.total_avant_dernier_mois, 0) THEN 'down'
+            ELSE 'stable' END AS tendance,
+       (SELECT MAX(ventes.createdAt) FROM ventes WHERE ventes.id_client = c.id) AS derniere_vente
+FROM clients c
+LEFT JOIN dernier_mois dm ON c.id = dm.id_client
+LEFT JOIN avant_dernier_mois adm ON c.id = adm.id_client
+ORDER BY COALESCE(dm.total_dernier_mois, 0) DESC
+LIMIT 10;
+
+-- Contrôle : SELECT * FROM situation_general;   → de vrais montants (plus des 1)
+-- Remarque (2026-12-10) : depuis la refonte F1 et F2 du tableau de bord, AUCUNE de ces vues n'est plus lue par
+-- l'application (situation_general, tendant_client_10, situation_detail_vente, situation_detail_depense,
+-- situation_depense_vente_30, paiement_retard) : tout est calculé par services/tableauBord.js.
+-- Ce SQL n'est donc plus nécessaire. Refonte F1 et F2 : AUCUN SQL. Les vues peuvent rester (inutilisées) ;
+-- les supprimer plus tard seulement après vérification qu'aucun autre outil (rapport, export) ne les lit.
+
+-- ── Plusieurs chargements par jour pour le revendeur + appareil partagé (2026-12-12) ──
+-- AUCUN SQL : la base permettait déjà plusieurs chargements par journée (journees_revendeur 1 → N chargements_revendeur,
+-- un bon chacun). Changements de code seulement :
+--   serveur : services/journeeRevendeur.js (motifRefusDemande : nouvelle demande quand tout est vendu, une demande en
+--             cours à la fois, pas de limite), controllers/mobileJourneeController.js (nb_charges, bonus_total,
+--             nouvelle_demande), page « Revendeurs du jour » (une ligne par revendeur, badge « N chargements »,
+--             bouton « Détail », bon scanné cherché dans tous les chargements du jour) ;
+--   application revendeur : bouton « Faire une demande de sachets », vente dès qu'un chargement est fait, appareil
+--             partagé (connexion refusée tant que les envois d'un autre revendeur ne sont pas partis ; envoi,
+--             compteurs, « Ma journée » et alertes par revendeur).
+-- Déploiement : serveur ET nouvelle APK revendeur ensemble (la nouvelle application marche aussi avec l'ancien
+-- serveur, avec un seul chargement ; l'ancienne application ne sait pas refaire une demande).
+-- Contrôle : un revendeur chargé qui a tout vendu voit « Faire une demande de sachets » ; après le 2e chargement,
+-- « Revendeurs du jour » affiche « 2 chargements » et « Détail » liste les deux bons.
+
+-- ── Horloge du téléphone du revendeur (2026-12-12) ──
+-- AUCUN SQL. Serveur : app.js monte middleware/heureServeur.js sur /api/mobile (heure_serveur + fuseau_minutes dans
+-- chaque réponse) ; controllers/mobileDataController.js (sync) refuse une vente ou un versement daté après aujourd'hui
+-- (Niamey) et un versement daté d'avant sa vente. Application revendeur : connexion en ligne refusée si l'heure du
+-- téléphone a plus de 5 minutes d'écart ou un autre fuseau ; écran bloquant pendant la session.
+-- Déploiement : avec la nouvelle APK revendeur (même livraison que « plusieurs chargements par jour »). Avant : régler
+-- tous les téléphones des revendeurs en date, heure et fuseau AUTOMATIQUES.
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- ── Services de l'usine, fonctionnalité 1 : serveur (2026-12-12) ──
+-- Une personne du profil « usine » ne fait une opération (tablette et web) que pendant son service ouvert :
+-- ouvert par le gestionnaire / l'admin, terminé par la personne sur sa tablette (tout envoyé d'abord), confirmé
+-- par le gestionnaire / l'admin. Stock physique noté à l'ouverture et à la fermeture. Interrupteur :
+-- config/usine.js (servicesActifs: false tant que la règle n'est pas mise en service).
+-- Déjà exécuté sur bamti_test. À EXÉCUTER SUR bamti_gestion.
+-- ════════════════════════════════════════════════════════════════════════════
+CREATE TABLE IF NOT EXISTS `services_usine` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `id_user` int(11) NOT NULL,                       -- la personne du profil usine
+  `statut` enum('ouvert','fin_demandee','ferme') NOT NULL DEFAULT 'ouvert',
+  `ouvert_le` datetime NOT NULL,
+  `id_user_ouverture` int(11) NOT NULL,             -- gestionnaire ou admin qui a ouvert
+  `stock_debut` int(11) DEFAULT NULL,               -- stock physique de sachets à l'ouverture (information)
+  `fin_demandee_le` datetime DEFAULT NULL,          -- « Terminer mon service » sur la tablette
+  `nb_annulations_fin` int(11) NOT NULL DEFAULT 0,
+  `ferme_le` datetime DEFAULT NULL,
+  `id_user_fermeture` int(11) DEFAULT NULL,         -- gestionnaire ou admin qui a confirmé
+  `stock_fin` int(11) DEFAULT NULL,                 -- stock physique à la confirmation (information)
+  `commentaire` varchar(255) DEFAULT NULL,
+  `createdAt` datetime NOT NULL,
+  `updatedAt` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_service_usine_personne` (`id_user`, `statut`),
+  KEY `idx_service_usine_ouvert` (`ouvert_le`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Contrôle : SHOW TABLES LIKE 'services_usine';   (ou node scripts/verifierBase.js)
+-- Retour arrière : DROP TABLE `services_usine`;
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- ── Services de l'usine : fonctionnalités 2 à 5 et MISE EN SERVICE (2026-12-12) ──
+-- AUCUN SQL de plus (seule la table services_usine ci-dessus, point « u » du déploiement global).
+-- F2 page web « Services de l'usine » (Stocks → Sachets ; admin, gestionnaire) ; F3 rapport d'un service (page
+-- imprimable, « Télécharger en PDF » = impression du navigateur) ; F4 application « BAMTI Usine » (écrans « Votre
+-- service n'est pas ouvert » / « Service terminé », « Terminer mon service » dans Moi) ; F5 documents.
+--
+-- MISE EN SERVICE, DANS CET ORDRE :
+--   1. SQL « u » passé sur bamti_gestion ; node scripts/verifierBase.js → « Tout est en place ».
+--   2. Code du serveur déployé AVEC server/config/usine.js à servicesActifs: false ; redémarrer.
+--      (La règle arrêtée, rien ne change pour personne ; la page « Services de l'usine » est déjà utilisable.)
+--   3. Nouvelle APK « BAMTI Usine » (npm run apk dans usine/) installée sur TOUTES les tablettes (par-dessus : même
+--      clé de signature). Une ancienne application ne sait pas terminer un service : la personne resterait bloquée.
+--   4. Former : gestionnaire / admin (ouvrir un service, confirmer la fermeture — pas de fermeture directe —,
+--      historique, rapport, PDF) ; personnes de l'usine (attendre l'ouverture, « Terminer mon service » avec Internet
+--      avant de partir, opérations refusées à retirer d'abord, « Annuler la fin », se déconnecter).
+--   5. Le jour choisi : ouvrir sur le web le service de CHAQUE personne présente, PUIS servicesActifs: true dans
+--      server/config/usine.js et redémarrer (pm2 restart …).
+--   Contrôle : une personne sans service → écran « Votre service n'est pas ouvert » sur la tablette, et une action
+--   sur le site refusée (« Votre service n'est pas ouvert… ») ; « Terminer mon service » → ligne jaune sur le web →
+--   « Confirmer la fermeture » → « Rapport » montre ses opérations.
+-- Retour arrière : servicesActifs: false + redémarrer (immédiat ; la table peut rester).
+-- Limite connue : tablette cassée ou personne partie sans terminer → service resté ouvert (pas de fermeture de
+-- secours) ; la remettre à servicesActifs: false si quelqu'un est bloqué sans solution.

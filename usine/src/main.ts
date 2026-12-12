@@ -7,6 +7,7 @@ import router from './router';
 import { chargerCopieBons } from './services/bonsLocaux';
 import { demarrerEnvoiAuto, synchroniser } from './services/envoiAuto';
 import { chargerFile } from './services/file';
+import { chargerService } from './services/service';
 import './services/horloge';
 import { chargerSession, session } from './services/session';
 
@@ -36,6 +37,8 @@ chargerSession();
 // Opérations gardées sur le téléphone et copie des bons ouverts (hors ligne, fonctionnalité 8)
 chargerFile();
 chargerCopieBons();
+// État du service de la personne connectée (services de l'usine) : hors ligne, l'écran suit l'état gardé
+chargerService();
 
 const app = createApp(App).use(IonicVue).use(router);
 

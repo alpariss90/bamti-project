@@ -47,7 +47,7 @@ exports.list = async (req, res) => {
     });
   } catch (err) {
     console.error('[Membres] list :', err);
-    return redirectWithMessage(req, res, 'Erreur lors du chargement des membres.', 'danger', '/dashboard/index');
+    return redirectWithMessage(req, res, 'Erreur lors du chargement des membres.', 'danger', '/');
   }
 };
 

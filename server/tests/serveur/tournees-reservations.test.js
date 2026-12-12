@@ -87,7 +87,7 @@ describe('imprimer la feuille de tournée des réservations', () => {
     expect(html).toContain('class="col-case"'); // le bouton 🖨 d'une ligne ignore cette colonne
 
     const refus = await caissier.agent.post(`/reservations/tournee/${t.id}/annuler`).type('form').send({ motif: 'x' });
-    expect(refus.headers.location).toBe('/dashboard/index');
+    expect(refus.headers.location).toBe('/');
     expect(await texte(admin.agent, await admin.agent.post(`/reservations/tournee/${t.id}/annuler`).type('form').send({ motif: 'erreur' }))).toContain('ses réservations peuvent repartir');
   });
 });

@@ -90,7 +90,7 @@ describe('détail d’une tournée', () => {
     const html = (await admin.agent.get(`/tournees/${tournee.id}`)).text;
     expect(html).not.toContain('name="quantites[');
     const refus = await admin.agent.post(`/tournees/${tournee.id}/depart`).type('form').send({});
-    expect(refus.headers.location).toBe('/dashboard/index');
+    expect(refus.headers.location).toBe('/');
   });
 });
 
@@ -125,6 +125,6 @@ describe('départ et retour en secours (web)', () => {
 
 describe('droits', () => {
   test('caissier : pas d’accès au suivi', async () => {
-    expect((await caissier.agent.get('/tournees/index')).headers.location).toBe('/dashboard/index');
+    expect((await caissier.agent.get('/tournees/index')).headers.location).toBe('/');
   });
 });

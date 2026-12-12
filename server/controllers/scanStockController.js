@@ -8,6 +8,7 @@ const db = require('../models');
 const stockEau = require('../services/stockEau');
 const { aujourdhui, ajouterJours, timezone } = require('../services/rapport/periode');
 const { heureOperation, marquerAnomalie, estUuid, ErreurScan, repondreErreur } = require('./scanController')._interne;
+const serviceUsine = require('../services/serviceUsine');
 
 const { sequelize, StockSachetEntree, MouvementStock, User } = db;
 
@@ -44,6 +45,7 @@ exports.produire = async (req, res) => {
     if (!estUuid(corps.uuid)) throw new ErreurScan('Numéro de l’opération manquant (uuid) : mettez l’application à jour.');
     if (!entierPositif(corps.quantite)) throw new ErreurScan('La quantité produite doit être un nombre entier positif.');
     const { date: heure } = heureOperation(corps.date_operation);
+    serviceUsine.verifierHeureDansService(req.serviceUsine, heure);
 
     // Date de production : le jour de la saisie ou la veille (travail de nuit) ; plus ancienne → sur le web
     const jourSaisie = jourDe(heure);
@@ -108,6 +110,7 @@ exports.perdre = async (req, res) => {
     const corps = req.body || {};
     if (!estUuid(corps.uuid)) throw new ErreurScan('Numéro de l’opération manquant (uuid) : mettez l’application à jour.');
     const { date, enRetard } = heureOperation(corps.date_operation);
+    serviceUsine.verifierHeureDansService(req.serviceUsine, date);
     const existait = await MouvementStock.findOne({ where: { uuid: corps.uuid } });
     if (existait && existait.type !== 'perte') throw new ErreurScan('Numéro d’opération déjà utilisé par une autre opération.');
     const perte = await stockEau.enregistrerPerte({ quantite: corps.quantite, motif: corps.motif, id_user: req.scanUser.id, source: 'mobile', uuid: corps.uuid, date_operation: date });

@@ -70,7 +70,7 @@ describe('production', () => {
     expect(page.text).toContain('id="consultationSeule"');
     expect(page.text).not.toContain('id="entreeForm"');
     const res = await produire(admin, 300);
-    expect(res.headers.location).toBe('/dashboard/index');
+    expect(res.headers.location).toBe('/');
     expect(await StockSachetEntree.sum('quantite')).toBe(5000);
   });
 
@@ -87,7 +87,7 @@ describe('pertes et inventaire', () => {
     const page = await admin.agent.get('/pertes/index');
     expect(page.status).toBe(200);
     expect(page.text).toContain('id="consultationSeule"');
-    expect((await perte(admin)).headers.location).toBe('/dashboard/index');
+    expect((await perte(admin)).headers.location).toBe('/');
     expect(await MouvementStock.count({ where: { type: 'perte' } })).toBe(2);
   });
 
@@ -100,7 +100,7 @@ describe('pertes et inventaire', () => {
     const page = await admin.agent.get('/inventaires/index');
     expect(page.status).toBe(200);
     expect(page.text).toContain('id="consultationSeule"');
-    expect((await admin.agent.post('/inventaires/verifier').type('form').send({ stock_compte: 4900 })).headers.location).toBe('/dashboard/index');
+    expect((await admin.agent.post('/inventaires/verifier').type('form').send({ stock_compte: 4900 })).headers.location).toBe('/');
   });
 });
 

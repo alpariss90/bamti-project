@@ -139,7 +139,7 @@ describe('annulation', () => {
     await venteAdmin({});
     const vente = await Vente.findOne();
     const res = await caissier.agent.post(`/ventes/annuler/${vente.id}`).type('form').send({});
-    expect(res.headers.location).toBe('/dashboard/index');
+    expect(res.headers.location).toBe('/');
     expect(await Vente.count()).toBe(1);
   });
 

@@ -72,6 +72,24 @@
       <ion-router-outlet id="main-content" />
     </ion-split-pane>
     <ion-router-outlet v-else />
+
+    <!-- Date, heure ou fuseau du téléphone faux pendant la session (vu à une réponse du serveur) : rien ne peut être
+         saisi tant que ce n'est pas réglé (2026-12-12, même règle que « BAMTI Usine ») -->
+    <div v-if="horlogeBloque" class="horloge-fausse" data-test="horloge-fausse">
+      <div class="boite">
+        <h2>Réglez la date et l'heure</h2>
+        <p data-test="message-horloge">{{ horloge.message }}</p>
+        <p class="aide">
+          Les ventes et les paiements doivent porter la bonne date.<br />
+          Paramètres du téléphone → Date et heure → Réglage automatique.
+        </p>
+        <ion-button expand="block" :disabled="verificationHorloge" data-test="reverifier" @click="reverifierHorloge">
+          <ion-spinner v-if="verificationHorloge" name="crescent" />
+          <span v-else>J'ai réglé l'heure : vérifier</span>
+        </ion-button>
+        <p v-if="erreurHorloge" class="erreur-horloge">{{ erreurHorloge }}</p>
+      </div>
+    </div>
   </ion-app>
 </template>
 
@@ -79,6 +97,7 @@
 import {
   IonApp,
   IonBadge,
+  IonButton,
   IonContent,
   IonIcon,
   IonItem,
@@ -99,8 +118,27 @@ import { authStore } from '@/stores/auth';
 import { dataStore } from '@/stores/dataStore';
 import { commandesStore } from '@/stores/commandesStore';
 import { creerEnvoiAuto, etatEnvoi, noterEchecEnvoi, noterResultatEnvoi } from '@/services/envoiAuto';
+import { horloge } from '@/services/horloge';
 
 const router = useRouter();
+
+// Horloge du téléphone fausse pendant la session : écran bloquant ; « vérifier » redemande au serveur (toute réponse
+// revérifie l'horloge)
+const horlogeBloque = computed(() => horloge.fausse && authStore.state.isAuthenticated);
+const verificationHorloge = ref(false);
+const erreurHorloge = ref('');
+async function reverifierHorloge(): Promise<void> {
+  verificationHorloge.value = true;
+  erreurHorloge.value = '';
+  try {
+    await authStore.refreshProfile();
+  } catch (e) {
+    erreurHorloge.value = e instanceof Error ? e.message : 'Erreur de communication avec le serveur.';
+  } finally {
+    verificationHorloge.value = false;
+  }
+}
+
 const pendingCount = computed(() => dataStore.getPendingCount());
 // Commandes prises en charge et pas encore livrées (connues même sans réseau)
 const nbMesCommandes = computed(() => commandesStore.nombreMesCommandes(authStore.state.user?.id));
@@ -141,6 +179,8 @@ watch(
 onUnmounted(() => envoiAuto.arreter());
 
 async function logout(): Promise<void> {
+  const avertissement = dataStore.avertissementDeconnexion();
+  if (avertissement && !window.confirm(avertissement)) return;
   envoiAuto.arreter();
   authStore.logout();
   await router.replace('/login');
@@ -189,6 +229,26 @@ function cleanLocalData(): void {
 </script>
 
 <style scoped>
+.horloge-fausse {
+  position: fixed;
+  inset: 0;
+  z-index: 30000;
+  background: rgba(20, 33, 61, 0.92);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.horloge-fausse .boite {
+  background: #fff;
+  color: #222;
+  border-radius: 18px;
+  padding: 24px 20px 20px;
+  max-width: 420px;
+  width: 100%;
+  text-align: center;
+}
+.horloge-fausse .aide { font-size: 13px; color: #666; }
+.erreur-horloge { color: var(--ion-color-danger); }
 .menu-logo {
   display: flex;
   justify-content: center;

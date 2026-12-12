@@ -52,6 +52,7 @@ const TourneeModel = require('./tournee')(sequelize, DataTypes);
 const TourneeLigneModel = require('./tournee_ligne')(sequelize, DataTypes);
 const CommandePriseModel = require('./commande_prise')(sequelize, DataTypes);
 const EnvoiRefuseModel = require('./envoi_refuse')(sequelize, DataTypes);
+const ServiceUsineModel = require('./service_usine')(sequelize, DataTypes);
 const CarteMouvementModel = require('./carte_mouvement')(sequelize, DataTypes);
 //relations entre les tables
 ClientModel.hasMany(VenteModel, { foreignKey: 'id_client', onDelete: 'CASCADE' });
@@ -153,6 +154,10 @@ CommandePriseModel.belongsTo(UserModel, { foreignKey: 'id_user', as: 'auteur', c
 // Envois refusés (correction G1)
 EnvoiRefuseModel.belongsTo(UserModel, { foreignKey: 'id_revendeur', as: 'revendeur', constraints: false });
 EnvoiRefuseModel.belongsTo(UserModel, { foreignKey: 'decide_par', as: 'decideur', constraints: false });
+// Services de l'usine (2026-12-12) : la personne, qui a ouvert, qui a confirmé la fermeture
+ServiceUsineModel.belongsTo(UserModel, { foreignKey: 'id_user', as: 'personne', constraints: false });
+ServiceUsineModel.belongsTo(UserModel, { foreignKey: 'id_user_ouverture', as: 'ouvreur', constraints: false });
+ServiceUsineModel.belongsTo(UserModel, { foreignKey: 'id_user_fermeture', as: 'fermeur', constraints: false });
 MouvementStockModel.belongsTo(TourneeModel, { foreignKey: 'id_tournee', as: 'tournee', constraints: false });
 
 // Relevé des cartes (services/carteComptes.js)
@@ -219,5 +224,6 @@ module.exports = {
   TourneeLigne: TourneeLigneModel,
   CommandePrise: CommandePriseModel,
   EnvoiRefuse: EnvoiRefuseModel,
+  ServiceUsine: ServiceUsineModel,
   CarteMouvement: CarteMouvementModel,
 };

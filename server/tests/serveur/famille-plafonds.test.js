@@ -84,7 +84,7 @@ describe('droits', () => {
   test('plafonds : admin seul ; « Lire une carte » : caissier, gestionnaire et admin (menu Caisse)', async () => {
     const gestionnaire = await connecterWeb('gestionnaire');
     const refus = await regler(gestionnaire.agent, { plafond_jour: 50 });
-    expect(refus.headers.location).toBe('/dashboard/index');
+    expect(refus.headers.location).toBe('/');
     expect((await membre.reload()).plafond_jour).toBeNull();
 
     for (const profil of ['admin', 'gestionnaire', 'caissier']) {

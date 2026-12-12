@@ -4,6 +4,7 @@
 import { rafraichirBons } from './bonsLocaux';
 import { envoyerFile } from './file';
 import { sansReseau } from './http';
+import { rafraichirService } from './service';
 
 export const INTERVALLE_ENVOI_MS = 5 * 60 * 1000;
 
@@ -14,6 +15,8 @@ export async function synchroniser(): Promise<void> {
   if (sansReseau()) return;
   await envoyerFile().catch(() => undefined);
   await rafraichirBons().catch(() => undefined);
+  // État du service de la personne connectée (ouvert par le gestionnaire, fermeture confirmée…)
+  await rafraichirService().catch(() => undefined);
 }
 
 const surRetourReseau = () => {

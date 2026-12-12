@@ -530,6 +530,8 @@ exports.sync = async (req, res) => {
         if (!Number.isInteger(quantite) || quantite <= 0) throw new Error('quantité invalide');
         if (!(prix > 0)) throw new Error('prix invalide');
         if (!v.date_vente) throw new Error('date manquante');
+        // Date du téléphone fausse (2026-12-12) : une vente ne peut pas être datée après aujourd'hui (heure de Niamey)
+        if (String(v.date_vente).slice(0, 10) > aujourdhui()) throw new Error('date dans le futur : vérifiez la date du téléphone');
 
         // Client : par son uuid (client saisi sur un téléphone) sinon par son id (client officiel)
         let clientTmp = null;
@@ -609,6 +611,12 @@ exports.sync = async (req, res) => {
 
         // Après la clôture de sa journée, plus aucun encaissement pour ce jour
         const datePaiement = p.date || aujourdhui();
+        // Date du téléphone fausse (2026-12-12) : ni après aujourd'hui, ni avant la vente (une date passée reste
+        // acceptée : envoi en retard, journée oubliée, ancienne dette)
+        if (String(datePaiement).slice(0, 10) > aujourdhui()) throw new Error('date dans le futur : vérifiez la date du téléphone');
+        if (String(datePaiement).slice(0, 10) < String(venteTmp.date_vente).slice(0, 10)) {
+          throw new Error('date avant celle de la vente : vérifiez la date du téléphone');
+        }
         const journee = await JourneeRevendeur.findOne({ where: { id_user, date_journee: datePaiement }, transaction: t });
         if (journee && journee.statut !== 'ouverte') throw new Error('journée clôturée : plus aucun versement accepté pour ce jour');
 

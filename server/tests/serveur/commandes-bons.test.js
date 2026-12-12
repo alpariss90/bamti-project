@@ -171,3 +171,20 @@ describe('le jour de la bascule : bons des commandes en attente', () => {
     expect(bon).toMatchObject({ origine_type: 'commande', quantite_due: 100, beneficiaire: 'Boutique Ali' });
   });
 });
+
+describe('droit de valider une commande (admin et gestionnaire seulement)', () => {
+  test('le caissier ne voit pas « Valider » et la validation lui est refusée ; le gestionnaire peut', async () => {
+    await creerCommande(100);
+    const c = await derniere();
+
+    const caissier = await connecterWeb('caissier');
+    expect((await caissier.agent.get('/commandes/index')).text).not.toContain('onclick="ouvrirValidation(this)"');
+    const res = await caissier.agent.post(`/commandes/valider/${c.id}`).type('form')
+      .send({ date_paiement: aujourdhui(), montant_recu: 0, livreur: 'Moussa' });
+    expect(res.headers.location).toBe('/');
+    expect((await c.reload()).statut).toBe('en attente');
+
+    const gestionnaire = await connecterWeb('gestionnaire');
+    expect((await gestionnaire.agent.get('/commandes/index')).text).toContain('onclick="ouvrirValidation(this)"');
+  });
+});

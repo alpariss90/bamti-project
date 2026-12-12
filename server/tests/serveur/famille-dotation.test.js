@@ -99,7 +99,7 @@ describe('derniers bons, réimprimer, annuler', () => {
     expect((await caissier.agent.get(`/caisse-cartes/lire?numero=${carte.numero}`)).text).not.toContain(`data-annuler="${bon.code}"`);
 
     const refus = await caissier.agent.post(`/caisse-cartes/bon/${bon.id}/annuler`).type('form').send({ motif: 'x' });
-    expect(refus.headers.location).toBe('/dashboard/index');
+    expect(refus.headers.location).toBe('/');
     expect(await texte(admin.agent, await admin.agent.post(`/caisse-cartes/bon/${bon.id}/annuler`).type('form').send({ motif: '' }))).toContain('motif');
     expect(await texte(admin.agent, await admin.agent.post(`/caisse-cartes/bon/${bon.id}/annuler`).type('form').send({ motif: 'membre absent' }))).toContain('redevient disponible');
     expect((await bon.reload()).statut).toBe('annule');

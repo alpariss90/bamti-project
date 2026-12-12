@@ -101,7 +101,7 @@ describe('cartes client', () => {
     const { agent } = await connecterWeb(profil);
     const client = await creerClient();
     const res = await imprimer(agent, 'client', client.id);
-    expect(res.headers.location).toBe('/dashboard/index');
+    expect(res.headers.location).toBe('/');
     expect(await Carte.count()).toBe(0);
   });
 });
@@ -179,9 +179,9 @@ describe('membres de la famille', () => {
 
   test('le gestionnaire ne peut ni voir les membres ni imprimer de carte famille', async () => {
     const membre = await MembreFamille.create({ nom: 'Test' });
-    expect((await gestionnaire.agent.get('/membres/index')).headers.location).toBe('/dashboard/index');
+    expect((await gestionnaire.agent.get('/membres/index')).headers.location).toBe('/');
     const res = await imprimer(gestionnaire.agent, 'famille', membre.id);
-    expect(res.headers.location).toBe('/dashboard/index');
+    expect(res.headers.location).toBe('/');
     expect(await Carte.count()).toBe(0);
   });
 

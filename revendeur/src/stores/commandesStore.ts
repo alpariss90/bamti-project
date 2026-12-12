@@ -126,7 +126,8 @@ export const commandesStore = {
   ): Promise<LocalVente> {
     if (!etat || etat.date !== aujourdhui) throw new Error('État de la journée inconnu : ouvrez « Ma journée » avec Internet.');
     if (etat.journee.statut !== 'ouverte') throw new Error('Journée clôturée : plus aucune livraison aujourd’hui.');
-    if (etat.chargement?.statut !== 'chargee') throw new Error('Vous n’êtes pas chargé aujourd’hui : livraison impossible.');
+    // Au moins un chargement fait aujourd'hui (plusieurs chargements par jour, 2026-12-12)
+    if (!(etat.charge > 0 || etat.chargement?.statut === 'chargee')) throw new Error('Vous n’êtes pas chargé aujourd’hui : livraison impossible.');
     if (!etatCommandes.mesCommandes.some((c) => c.id === commande.id)) throw new Error('Cette commande n’est plus dans « Mes commandes ».');
     const total = commande.quantite * commande.prix_unitaire;
     let montant = 0;

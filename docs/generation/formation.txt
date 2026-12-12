@@ -24,7 +24,8 @@
 |---|---|
 | Caissière | Caissière |
 | Gestionnaire | Gestionnaire (et Caissière : il peut tout faire à la place de la caissière) |
-| Administrateur (patron) | Administrateur |
+| Administrateur | Administrateur |
+| Direction (patron, compte « visualisation ») | Direction |
 | Agent de l'usine | Usine |
 | Revendeur | Revendeur |
 | Magasinier | Magasinier |
@@ -87,7 +88,7 @@
 
 ## Votre journée
 
-1. **Le matin :** validez les demandes des revendeurs (**Revendeurs → Revendeurs du jour**).
+1. **Le matin :** ouvrez le service de chaque personne de l'usine qui arrive (**Stocks → Sachets → Services de l'usine**) ; validez les demandes des revendeurs (**Revendeurs → Revendeurs du jour**).
 2. **Pendant la journée :** aidez la caisse, ouvrez les **tickets**, suivez les **tournées** et le **stock**.
 3. **Le soir :** recevez les remises d'argent (**Caisse → À recevoir**), validez les **commandes livrées**, faites la **vente des tickets** livrés, clôturez votre propre caisse.
 
@@ -98,11 +99,13 @@
 |---|---|
 | Valider la demande d'un revendeur | **Revendeurs → Revendeurs du jour** → **« Valider »** → « Sachets à charger » + « Bonus » → valider. Un bon est créé : l'usine pourra charger. |
 | Pas assez de stock pour un revendeur | Même page : **modifiez** le bon (quantité plus petite), puis revalidez. |
+| Voir tous les chargements d'un revendeur (il a rechargé dans la journée) | **Revendeurs du jour** → badge « N chargements » → **« Détail »** : un chargement par ligne, total en bas. Une nouvelle demande se valide comme celle du matin. |
 | Revendeur sans téléphone le soir | **Revendeurs du jour** → **« Clôture de secours »** (motif obligatoire). |
 | Recevoir l'argent | **Caisse → À recevoir** → comptez → **« Reçu »** (s'il manque de l'argent : **« Refuser »** + motif). Où est l'argent : **Caisse → Suivi**. |
 | Ouvrir un ticket | **Tickets** → « Client », « Quantité », « Nom chauffeur », « Marque voiture » → **« Ajouter »**. La caissière remettra le bon. |
 | Vente d'un ticket livré (soir) | **Tickets** → « Actions » → **« Effectuer vente »** → date et montant reçu. |
 | Valider une commande livrée (soir) | **Commandes → Gestion des commandes** → **« Valider »** sur la commande (après le retour de la tournée). |
+| Ouvrir / fermer le service d'une personne de l'usine | **Stocks → Sachets → Services de l'usine** → **« Ouvrir le service »** ; le soir, quand elle a touché « Terminer mon service » (ligne jaune) → **« Confirmer la fermeture »**. **« Rapport »** → **« Télécharger en PDF »**. |
 | Suivre les tournées | **Stocks → Sachets → Tournées** (pastille = en retard ; départ et retour **en secours** si la tablette est en panne). |
 | Bons jamais retirés | **Stocks → Sachets → Bons non soldés** (orange après 7 jours, rouge après 30 : appelez le client). |
 | Un revendeur ne peut pas clôturer (« vente refusée ») | **Revendeurs → Envois refusés** → **« Forcer l'acceptation »** (sachets vraiment partis) ou **« Rejeter »** + motif. |
@@ -110,9 +113,9 @@
 
 !> **Jamais :** recevoir une remise (« Reçu ») sans avoir compté l'argent ; valider une commande avant le retour de sa tournée.
 
-# Administrateur (patron)
+# Administrateur
 
-**Votre outil :** le site de gestion. Vous voyez tout. Certaines actions vous sont **réservées**.
+**Votre outil :** le site de gestion. Vous voyez presque tout (le tableau de bord est réservé à la direction). Certaines actions vous sont **réservées**.
 
 ## Ce que vous seul pouvez faire
 
@@ -140,6 +143,22 @@
 4. Le menu affiche « Disponible » : **en rouge**, on a vendu plus que le stock.
 5. Chaque semaine : demandez un **inventaire** à l'usine.
 
+# Direction
+
+**Votre outil :** le **tableau de bord**, sur le site de gestion, avec le compte « visualisation ». Vous seul y avez accès. Vous ne pouvez rien modifier : vous regardez.
+
+|~ 32 | 68 |
+| Je veux… | Où cliquer |
+|---|---|
+| Savoir ce qui ne va pas | **Tableau de bord** → en haut, **« Points d'attention »** : rouge = « À traiter », orange = « À surveiller ». |
+| Voir le détail d'un chiffre | Cliquez sur la carte, le bandeau ou le point : totaux + courte liste (jamais ligne par ligne). |
+| Voir un autre mois | En haut : mois, année → **« Afficher »**. Par défaut : le mois en cours. |
+| Garder la page | **« Imprimer / PDF »** → imprimante « Enregistrer au format PDF » pour un fichier. |
+
+> « Depuis le début » = depuis la création de l'application ; « Sur la période » = le mois choisi, comparé au précédent ; « À ce jour » = maintenant. Le **résultat du mois** est une indication, pas une comptabilité.
+
+!> Un point « À traiter » se règle avec l'administrateur ou le gestionnaire : le tableau de bord ne permet pas d'agir.
+
 # Usine
 
 **Votre outil :** l'application « BAMTI Usine » sur la tablette.
@@ -148,11 +167,11 @@
 
 ## Votre journée
 
-1. **Connectez-vous** (Internet obligatoire), déclarez la **production** de la nuit (onglet **Stock** → **Production**).
+1. Demandez au gestionnaire d'**ouvrir votre service**. **Connectez-vous** (Internet obligatoire), déclarez la **production** de la nuit (onglet **Stock** → **Production**).
 2. **Chargez les revendeurs** validés et les **tournées** (onglet **Livraisons**).
 3. Toute la journée : **scannez les bons** des clients et remettez les sachets.
 4. **Déclarez les pertes** dès qu'elles arrivent.
-5. **Le soir :** retour du soir des revendeurs, retour des tournées. **Déconnectez-vous.**
+5. **Le soir :** retour du soir des revendeurs, retour des tournées. Onglet **Moi** → **« Terminer mon service »** (avec Internet), prévenez le gestionnaire, puis **déconnectez-vous.**
 
 ## Les gestes essentiels
 
@@ -167,6 +186,8 @@
 | Départ d'une tournée | Scannez la feuille → baissez une ligne s'il manque du stock → **« Charger N sachets »**. |
 | Retour d'une tournée | Rescannez la feuille → tapez ce qui **revient** pour chaque client (ou « Tout a été livré ») → **« Enregistrer le retour »**. |
 | Production / pertes / inventaire | Onglet **Stock** → la tuile correspondante. |
+| Écran « Votre service n'est pas ouvert » | Demandez au gestionnaire de l'ouvrir → **« Vérifier »**. |
+| Finir ma journée | Onglet **Moi** → **« Terminer mon service »** → **« Terminer »**. Trop tôt ? **« Annuler la fin de mon service »** (tant que le gestionnaire n'a pas confirmé). |
 
 !> **Jamais :** remettre des sachets sans scan ; remettre sur un bon « Annulé » ou « Soldé » ; charger un revendeur à moitié (le gestionnaire doit d'abord modifier son bon) ; déclarer des sachets abîmés en « retour » (c'est une **perte**) ; travailler sous le nom d'un collègue.
 
@@ -182,12 +203,18 @@
 
 ## Votre journée
 
-1. **Le matin, avec Internet :** ouvrez **« Ma journée »** → tapez la quantité → **« Envoyer ma demande »**.
+1. **Le matin, avec Internet :** ouvrez **« Ma journée »** → **« Faire une demande de sachets »** → tapez la quantité → **« Envoyer ma demande »**.
 2. Attendez **« Demande validée »** (le gestionnaire valide). Un **QR code** s'affiche.
 3. À l'usine, montrez le QR : on vous charge **tout** (avec le bonus). « Reste à vendre » s'affiche.
 4. **Vendez** : **« Liste des clients »** → **« Vente »** sur le client → quantité, prix, paiement → **« Enregistrer vente »**. Ça marche sans réseau.
 5. **Le soir, arrivé à l'usine, avec Internet :** **« Ma journée »** → **« Clôturer ma journée »** → choisissez à qui vous remettez l'argent → **« Clôturer ma journée »** → **remettez l'argent**.
 6. Rendez à l'usine les sachets non vendus : l'usine les compte.
+
+> **Tout vendu avant le soir ?** Refaites une demande (**« Faire une demande de sachets »**) : nouvelle validation, nouveau QR, nouveau chargement. Le bouton n'apparaît que quand tout est vendu. Le soir, une seule clôture pour toute la journée.
+
+!> **Date et heure du téléphone en réglage automatique** (fuseau du Niger) : sinon la connexion est refusée et l'application se bloque (« Réglez la date et l'heure »).
+
+!> **Téléphone partagé avec un autre revendeur :** avant de passer l'appareil, clôturez ou vérifiez « ✓ Tout est envoyé », puis **« Deconnexion »**. Tant que vos ventes ne sont pas parties, l'autre ne peut pas se connecter.
 
 ## Les gestes essentiels
 

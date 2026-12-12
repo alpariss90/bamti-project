@@ -201,7 +201,7 @@ describe('livrer', () => {
     await avecMaCommande();
     const close = etatCharge({ journee: { statut: 'cloturee', cloture_par: 'revendeur', date_cloture: 'x' } });
     await expect(commandesStore.livrer(ALI, prise(), { mode: 'tout' }, close)).rejects.toThrow('Journée clôturée');
-    const validee = etatCharge({ chargement: { statut: 'validee', quantite_demandee: 1, quantite: 1, bonus: 0, motif_annulation: null } });
+    const validee = etatCharge({ chargement: { statut: 'validee', quantite_demandee: 1, quantite: 1, bonus: 0, motif_annulation: null }, charge: 0 });
     await expect(commandesStore.livrer(ALI, prise(), { mode: 'tout' }, validee)).rejects.toThrow('pas chargé');
     await expect(commandesStore.livrer(ALI, commande(9, 10, { id_client: 3 }), { mode: 'tout' }, journeeStore.state.etat)).rejects.toThrow('plus dans « Mes commandes »');
     expect(dataStore.state.ventes).toEqual([]);

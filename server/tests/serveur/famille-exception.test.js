@@ -73,7 +73,7 @@ describe('page Membres', () => {
     const gestionnaire = await connecterWeb('gestionnaire');
     for (const u of [gestionnaire, caissier]) {
       const res = await u.agent.post(`/membres/exception/${membre.id}`).type('form').send({ quantite: 5, motif: 'x' });
-      expect(res.headers.location).toBe('/dashboard/index');
+      expect(res.headers.location).toBe('/');
     }
     expect(await CarteMouvement.count({ where: { type: 'exception' } })).toBe(0);
   });
@@ -104,8 +104,8 @@ describe('fiche de la carte à la caisse', () => {
     const exc = await CarteMouvement.findOne({ where: { type: 'exception' } });
     const gestionnaire = await connecterWeb('gestionnaire');
     for (const u of [gestionnaire, caissier]) {
-      expect((await u.agent.post('/caisse-cartes/exception').type('form').send({ numero: carte.numero, quantite: 3, motif: 'x' })).headers.location).toBe('/dashboard/index');
-      expect((await u.agent.post(`/caisse-cartes/exception/${exc.id}/annuler`).type('form').send({ motif: 'x' })).headers.location).toBe('/dashboard/index');
+      expect((await u.agent.post('/caisse-cartes/exception').type('form').send({ numero: carte.numero, quantite: 3, motif: 'x' })).headers.location).toBe('/');
+      expect((await u.agent.post(`/caisse-cartes/exception/${exc.id}/annuler`).type('form').send({ motif: 'x' })).headers.location).toBe('/');
     }
     expect((await fiche(admin.agent)).text).toContain(`data-annuler-exception="${exc.id}"`);
     const res = await admin.agent.post(`/caisse-cartes/exception/${exc.id}/annuler`).type('form').send({ motif: 'pas venu' });

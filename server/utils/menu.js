@@ -125,6 +125,11 @@ async function calculerCompteurs(profil, idUser) {
     taches.push(db.EnvoiRefuse.count({ where: { statut: 'en_attente' } }).then(n => { compteurs.envoisRefuses = n; }));
   }
 
+  // Services de l'usine : fins de service demandées sur la tablette, à confirmer (gestionnaire, admin)
+  if (aLaPermission(profil, 'services_usine')) {
+    taches.push(db.ServiceUsine.count({ where: { statut: 'fin_demandee' } }).then(n => { compteurs.servicesAConfirmer = n; }));
+  }
+
   // Tournées en retard (Étape 3 F7) : parties un jour d'avant et pas rentrées
   if (aLaPermission(profil, 'tournees.suivi')) {
     taches.push(db.Tournee.count({ where: { statut: 'partie', date_tournee: { [Op.lt]: aujourdhui() } } })

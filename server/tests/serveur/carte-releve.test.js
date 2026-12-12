@@ -89,7 +89,7 @@ describe('relevé', () => {
     expect((await releve(gestionnaire.agent)).status).toBe(200);
     expect((await gestionnaire.agent.get('/personnes/index')).text).toContain(`data-releve="${client.id}"`);
     const magasinier = await connecterWeb('magasinier');
-    expect((await releve(magasinier.agent)).headers.location).toBe('/dashboard/index');
+    expect((await releve(magasinier.agent)).headers.location).toBe('/');
     expect((await caissier.agent.get('/caisse-cartes/releve/99999')).headers.location).toBe('/caisse-cartes/lire');
   });
 });
@@ -144,7 +144,7 @@ describe('annuler un chargement', () => {
     const [c] = await chargements();
     const gestionnaire = await connecterWeb('gestionnaire');
     for (const u of [caissier, gestionnaire]) {
-      expect((await annuler(u.agent, c.id)).headers.location).toBe('/dashboard/index');
+      expect((await annuler(u.agent, c.id)).headers.location).toBe('/');
       expect((await u.agent.get(`/caisse-cartes/lire?numero=${carte.numero}`)).text).not.toContain(`data-annuler-chargement="${c.id}"`);
     }
     expect((await admin.agent.get(`/caisse-cartes/lire?numero=${carte.numero}`)).text).toContain(`data-annuler-chargement="${c.id}"`);

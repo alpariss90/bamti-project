@@ -96,7 +96,7 @@ describe('admin et gestionnaire : valider, modifier, annuler', () => {
     const { chargement } = await jr.demander({ id_revendeur: ali.id, quantite: 1000 });
     for (const url of [`/journees-revendeur/valider/${chargement.id}`, `/journees-revendeur/annuler/${chargement.id}`]) {
       const res = await usine.agent.post(url).type('form').send({ quantite: 1000, bonus: 40 });
-      expect(res.headers.location).toBe('/dashboard/index');
+      expect(res.headers.location).toBe('/');
     }
     expect((await chargement.reload()).statut).toBe('demandee');
     expect((await page(usine.agent)).text).not.toContain('data-test="valider"');
@@ -112,7 +112,7 @@ describe('gestionnaire et usine : demande de secours, chargement', () => {
 
   test('l\'admin ne saisit pas de demande de secours', async () => {
     const res = await admin.agent.post('/journees-revendeur/demande').type('form').send({ id_revendeur: awa.id, quantite: 800 });
-    expect(res.headers.location).toBe('/dashboard/index');
+    expect(res.headers.location).toBe('/');
     expect(await ChargementRevendeur.count()).toBe(0);
   });
 
@@ -146,14 +146,14 @@ describe('gestionnaire et usine : demande de secours, chargement', () => {
   test('le gestionnaire ne charge pas (usine seule)', async () => {
     const c = await demandeValidee();
     const res = await gestionnaire.agent.post('/journees-revendeur/charger').type('form').send({ id_chargement: c.id });
-    expect(res.headers.location).toBe('/dashboard/index');
+    expect(res.headers.location).toBe('/');
     expect((await c.reload()).statut).toBe('validee');
   });
 
   test('l\'admin ne charge pas', async () => {
     const c = await demandeValidee();
     const res = await admin.agent.post('/journees-revendeur/charger').type('form').send({ id_chargement: c.id });
-    expect(res.headers.location).toBe('/dashboard/index');
+    expect(res.headers.location).toBe('/');
     expect((await c.reload()).statut).toBe('validee');
   });
 });
@@ -212,5 +212,76 @@ describe('avant la bascule', () => {
     expect((await chargement.reload())).toMatchObject({ statut: 'chargee', id_bon: null });
     expect(await BonEnlevement.count()).toBe(0);
     expect(await physique()).toBe(5000);
+  });
+});
+
+// Plusieurs chargements dans la journée (2026-12-12) : une ligne par revendeur, badge, total, bouton Détail
+describe('plusieurs chargements dans la journée', () => {
+  const { VenteTmp, ClientTmp } = db;
+
+  // Ali : 1er chargement 1000 + 40 fait et tout vendu, 2e demande 500 validée (+ 20)
+  async function deuxChargements() {
+    const c1 = await demandeValidee(ali, 1000, 40);
+    await jr.charger({ id_chargement: c1.id, id_user: usine.user.id });
+    const client = await ClientTmp.create({ nom: 'Client', prenom: 'Téléphone' });
+    await VenteTmp.create({ type_vente: 'livrer', quantite: 1000, type_paiement: 'total', montant: 25000, prix_unitaire: 25, date_vente: aujourdhui(), id_client: client.id, user: ali.id });
+    const c2 = await demandeValidee(ali, 500, 20);
+    return { c1, c2 };
+  }
+
+  // Bouton « Demande… » de la ligne du revendeur (son id dans l'appel ouvrirDemande)
+  const boutonDemande = (r) => `ouvrirDemande({"id":${r.id},`;
+
+  const detailDe = (html) => {
+    const m = html.match(/data-test="detail" data-detail="([^"]*)"/);
+    return JSON.parse(m[1].replace(/&#34;/g, '"').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'));
+  };
+
+  test('une seule ligne pour Ali, badge, total chargé et détail ligne par ligne', async () => {
+    const { c1 } = await deuxChargements();
+    await jr.charger({ id_chargement: (await ChargementRevendeur.findOne({ where: { statut: 'validee' } })).id, id_user: usine.user.id });
+    const html = (await page(gestionnaire.agent)).text;
+    expect(html.split('Ali Moussa').length - 1).toBeGreaterThanOrEqual(1);
+    expect(html).toContain('data-test="nb-charges"');
+    expect(html).toMatch(/2 chargements/);
+    expect(html).toMatch(/Total chargé : 1[\s  ]500 \+ 60/);
+
+    const d = detailDe(html);
+    expect(d.nom).toBe('Ali Moussa');
+    expect(d.lignes).toHaveLength(2);
+    expect(d.lignes[0]).toMatchObject({ numero: 1, statut: 'Chargé', valide: { quantite: 1000, bonus: 40 } });
+    expect(d.lignes[1]).toMatchObject({ numero: 2, valide: { quantite: 500, bonus: 20 } });
+    expect(d.lignes[0].bon).toBe(stockEau.formaterCode((await BonEnlevement.findByPk(c1.id_bon)).code));
+    expect(d.total).toMatchObject({ charge: 1500, bonus: 60, vendu: 1000, reste: 500 });
+  });
+
+  test('demande de secours : bouton caché tant qu’il reste des sachets ou qu’une demande est en cours', async () => {
+    const c1 = await demandeValidee(ali, 1000, 40);
+    let html = (await page(usine.agent)).text;
+    // Ali a une demande validée : pas de bouton pour lui ; Awa sans demande : bouton présent
+    expect(html).toContain(boutonDemande(awa));
+    expect(html).not.toContain(boutonDemande(ali));
+    await jr.charger({ id_chargement: c1.id, id_user: usine.user.id });
+    html = (await page(usine.agent)).text;
+    expect(html).not.toContain(boutonDemande(ali)); // il lui reste 1 000 sachets
+    const client = await ClientTmp.create({ nom: 'Client', prenom: 'Téléphone' });
+    await VenteTmp.create({ type_vente: 'livrer', quantite: 1000, type_paiement: 'total', montant: 25000, prix_unitaire: 25, date_vente: aujourdhui(), id_client: client.id, user: ali.id });
+    html = (await page(usine.agent)).text;
+    expect(html).toContain(boutonDemande(ali)); // tout vendu : nouvelle demande possible
+    const res = await post(usine.agent, '/journees-revendeur/demande', { id_revendeur: ali.id, quantite: 300 });
+    expect(res.text).toContain('Demande de 300 sachets enregistrée');
+    expect(await ChargementRevendeur.count()).toBe(2);
+  });
+
+  test('bon scanné : le 2e chargement se charge ; le 1er bon répond « déjà été fait »', async () => {
+    const { c1, c2 } = await deuxChargements();
+    const code1 = stockEau.formaterCode((await BonEnlevement.findByPk(c1.id_bon)).code);
+    const code2 = stockEau.formaterCode((await BonEnlevement.findByPk(c2.id_bon)).code);
+    let html = (await page(usine.agent, { code: code1 })).text;
+    expect(html).toContain('a déjà été fait');
+    expect(html).not.toContain('id="confirmationChargement"');
+    html = (await page(usine.agent, { code: code2 })).text;
+    expect(html).toContain('id="confirmationChargement"');
+    expect(html).toMatch(/charger <strong>520 sachets<\/strong>/);
   });
 });

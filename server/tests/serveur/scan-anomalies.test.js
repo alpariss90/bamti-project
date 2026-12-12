@@ -121,7 +121,7 @@ describe('anomalies de l’application dans « À vérifier »', () => {
     const anomalie = await doublonHorsLigne();
     expect((await gestionnaire.agent.get('/revendeurs/verifier')).status).toBe(302);
     const res = await gestionnaire.agent.post(`/revendeurs/verifier/operation/${anomalie.id}`).type('form').send({ commentaire: 'x' });
-    expect(res.headers.location).toBe('/dashboard/index');
+    expect(res.headers.location).toBe('/');
     expect((await anomalie.reload()).anomalie_verifiee_par).toBeNull();
     expect((await calculerCompteurs('gestionnaire')).aVerifier).toBeUndefined();
   });

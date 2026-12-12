@@ -8,7 +8,7 @@ router.get('/index', commandeController.list);
 router.get('/jour', commandeController.jour);
 router.post('/createOrUpdate', commandeController.createOrUpdate);
 router.post('/delete/:id', commandeController.delete);
-router.post('/valider/:id', commandeController.valider);
+router.post('/valider/:id', autorise('commandes.valider'), commandeController.valider);
 // Commandes livrées par les revendeurs (F1) : libérer une prise en charge (admin, gestionnaire ; motif)
 router.post('/liberer/:id', autorise('commandes.gerer'), commandeController.liberer);
 

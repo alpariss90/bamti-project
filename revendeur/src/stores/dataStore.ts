@@ -3,6 +3,8 @@ import { mobileDataService } from '@/services/mobileDataService';
 import { localDataStorage } from '@/services/localDataStorage';
 import { genererUuid } from '@/services/uuid';
 import { alertesStore } from '@/stores/alertesStore';
+import { authStore } from '@/stores/auth';
+import { localAuthStorage } from '@/services/localAuthStorage';
 import type {
   RefusEnvoi,
   LocalClient,
@@ -240,6 +242,39 @@ function appliquerRefus(refuses: RefusEnvoi[]): { refusees: number; rejetes: str
   return { refusees, rejetes };
 }
 
+// Tablette partagée (2026-12-12) : revendeur d'une vente en attente (par son uuid) ; undefined si inconnue
+function revendeurDeVente(uuid: string | null | undefined): number | undefined {
+  return uuid ? state.ventes.find((v) => v.uuid === uuid)?.user : undefined;
+}
+
+// Élément du revendeur connecté ? (personne de connecté, ou vente inconnue : oui, comme avant)
+function aMoi(venteUuid: string | null | undefined): boolean {
+  const moi = authStore.state.user?.id;
+  const id = revendeurDeVente(venteUuid);
+  return moi === undefined || id === undefined || id === moi;
+}
+
+// Refusé par le serveur, en attente de la décision du gestionnaire (correction G1) : déjà reçu par le serveur
+const estRefuse = (uuid: string | null | undefined, liste: { uuid?: string | null; statut?: string }[]) =>
+  !!uuid && liste.some((e) => e.uuid === uuid && e.statut === 'refusee');
+
+// Ventes et versements en attente du revendeur connecté ; sansRefuses : seulement ceux jamais reçus par le serveur
+function mesEnAttente(sansRefuses = false): number {
+  const ventes = state.pendingVentes.filter((p) => aMoi(p.uuid) && !(sansRefuses && estRefuse(p.uuid, state.ventes)));
+  const paiements = state.pendingPaiements.filter((p) => aMoi(p.vente_uuid) && !(sansRefuses && estRefuse(p.uuid, state.paiements)));
+  return ventes.length + paiements.length;
+}
+
+// Revendeurs à qui appartiennent les ventes et versements jamais reçus par le serveur (les refus en attente du
+// gestionnaire, déjà reçus, ne comptent pas : ils restent sur la tablette sans être envoyés par un autre revendeur)
+function proprietairesEnvois(): number[] {
+  const ids = [
+    ...state.pendingVentes.filter((p) => !estRefuse(p.uuid, state.ventes)).map((p) => revendeurDeVente(p.uuid)),
+    ...state.pendingPaiements.filter((p) => !estRefuse(p.uuid, state.paiements)).map((p) => revendeurDeVente(p.vente_uuid)),
+  ].filter((id): id is number => typeof id === 'number');
+  return [...new Set(ids)];
+}
+
 // Envoi de la file d'attente (appelé par dataStore.syncPendingData, un envoi à la fois)
 async function envoyerFile(
   token: string,
@@ -255,6 +290,10 @@ async function envoyerFile(
       .map((vente) => vente.id_client_local)
       .filter((id) => pendingClientIds.has(id))
   );
+  // Tablette partagée (2026-12-12) : le serveur range tout ce qu'il reçoit au nom du revendeur connecté ; on n'envoie
+  // donc que les ventes et versements du revendeur connecté (ceux d'un autre restent jusqu'à sa connexion).
+  const ventesAEnvoyer = state.pendingVentes.filter((vente) => aMoi(vente.uuid));
+  const clientsDeMesVentes = new Set(ventesAEnvoyer.map((vente) => vente.id_client_local));
   const orphanClients = state.pendingClients.filter((client) => !clientIdsWithVentes.has(client.id_local));
   // Envoi automatique : un client tout juste créé (sa vente va suivre) est laissé de côté, le reste part.
   // Bouton « Synchroniser » : on bloque et on explique, comme avant.
@@ -264,7 +303,7 @@ async function envoyerFile(
       `Synchronisation bloquee: chaque client hors ligne doit avoir au moins une vente. Client(s) concerne(s): ${names}.`
     );
   }
-  const clientsAEnvoyer = state.pendingClients.filter((client) => clientIdsWithVentes.has(client.id_local));
+  const clientsAEnvoyer = state.pendingClients.filter((client) => clientsDeMesVentes.has(client.id_local));
 
   // Versement saisi avec l'ancienne version sur une vente inconnue : impossible à rattacher
   const paiementsSansVente = state.pendingPaiements.filter((paiement) => !paiement.vente_uuid);
@@ -277,7 +316,7 @@ async function envoyerFile(
       telephone: client.telephone,
       adresse: client.adresse,
     })),
-    ventes: state.pendingVentes.map((vente) => ({
+    ventes: ventesAEnvoyer.map((vente) => ({
       uuid: vente.uuid as string,
       ...(vente.client_uuid ? { client_uuid: vente.client_uuid } : { id_client: vente.id_client }),
       type_vente: vente.type_vente,
@@ -289,7 +328,7 @@ async function envoyerFile(
       ...(vente.id_commande ? { id_commande: vente.id_commande } : {}),
     })),
     paiements: state.pendingPaiements
-      .filter((paiement) => paiement.vente_uuid)
+      .filter((paiement) => paiement.vente_uuid && aMoi(paiement.vente_uuid))
       .map((paiement) => ({
         uuid: paiement.uuid as string,
         vente_uuid: paiement.vente_uuid as string,
@@ -576,12 +615,42 @@ export const dataStore = {
   },
 
   // Ventes et versements refusés par le serveur qui attendent la décision du gestionnaire (correction G1)
+  // Refus en attente du gestionnaire, du revendeur connecté seulement (tablette partagée)
   getRefuseesCount(): number {
-    return state.ventes.filter((v) => v.statut === 'refusee').length + state.paiements.filter((p) => p.statut === 'refusee').length;
+    return state.ventes.filter((v) => v.statut === 'refusee' && aMoi(v.uuid)).length
+      + state.paiements.filter((p) => p.statut === 'refusee' && aMoi(p.vente_uuid)).length;
+  },
+
+  // Ventes et versements du revendeur connecté encore sur la tablette ; sansRefuses : sans les refus déjà reçus
+  mesEnAttente,
+
+  proprietairesEnvois,
+
+  // Avant « Se déconnecter » : message si des ventes ou versements ne sont pas encore envoyés, sinon null
+  avertissementDeconnexion(): string | null {
+    const n = mesEnAttente(true);
+    if (!n) return null;
+    return `${n} vente(s) ou versement(s) ne sont pas encore envoyés. Tant qu'ils ne sont pas partis, aucun autre `
+      + 'revendeur ne pourra se connecter sur cette tablette. Reconnectez-vous avec Internet pour les envoyer.\n\n'
+      + 'Se déconnecter quand même ?';
+  },
+
+  // Tablette partagée (2026-12-12) : un autre revendeur ne peut pas se connecter tant que des ventes ou versements
+  // d'un premier revendeur ne sont pas envoyés (sinon le serveur les rangerait à son nom). Message, ou null.
+  async refusConnexion(userId: number): Promise<string | null> {
+    await loadFromLocal();
+    const autres = proprietairesEnvois().filter((id) => id !== userId);
+    if (!autres.length) return null;
+    const comptes = localAuthStorage.getOfflineUsers();
+    const noms = autres.map((id) => comptes.find((u) => u.id === id)?.nom || `n° ${id}`).join(', ');
+    return `Des ventes ou des versements de ${noms} ne sont pas encore envoyés depuis cette tablette. `
+      + `${noms} doit d'abord se connecter avec Internet pour les envoyer (ou clôturer sa journée). `
+      + 'Ensuite, vous pourrez vous connecter.';
   },
 
   getPendingCount(): number {
-    return state.pendingClients.length + state.pendingVentes.length + state.pendingPaiements.length;
+    // Tablette partagée : ventes et versements du revendeur connecté seulement
+    return state.pendingClients.length + mesEnAttente();
   },
 
   getVentesByUser(userId: number): LocalVente[] {

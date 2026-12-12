@@ -1,5 +1,5 @@
 // Étape 1 bis, fonctionnalité 1 : règles de la journée du revendeur (services/journeeRevendeur.js) —
-// demande, validation (bon du total), modification, annulation, chargement en totalité, reste à vendre,
+// demande (plusieurs chargements par jour depuis le 2026-12-12), validation (bon du total), modification, annulation, chargement en totalité, reste à vendre,
 // vérification des ventes, retour du soir (dette, anomalie, stock, bon clôturé). Sans écran.
 const { viderBase, creerUtilisateur, db, fermer } = require('../helpers/base');
 const { aujourdhui } = require('../../services/rapport/periode');
@@ -72,11 +72,13 @@ describe('demande', () => {
     expect(await ChargementRevendeur.count()).toBe(1);
   });
 
-  test('une seule demande par jour pour l\'instant ; possible de nouveau après annulation', async () => {
+  test('demande en cours (en attente ou validée) : pas de deuxième demande ; possible de nouveau après annulation', async () => {
     const { chargement } = await jr.demander({ id_revendeur: revendeur.id, quantite: 1000 });
-    await refuse(jr.demander({ id_revendeur: revendeur.id, quantite: 500 }), 'existe déjà');
+    await refuse(jr.demander({ id_revendeur: revendeur.id, quantite: 500 }), 'déjà une demande en attente de validation');
     await jr.annulerDemande({ id_chargement: chargement.id, id_revendeur: revendeur.id });
-    await jr.demander({ id_revendeur: revendeur.id, quantite: 500 });
+    const { chargement: c2 } = await jr.demander({ id_revendeur: revendeur.id, quantite: 500 });
+    await jr.valider({ id_chargement: c2.id, quantite: 500, bonus: 20, id_user: gestionnaire.id });
+    await refuse(jr.demander({ id_revendeur: revendeur.id, quantite: 300 }), 'faites d’abord charger le bon');
     expect(await ChargementRevendeur.count()).toBe(2);
   });
 
@@ -112,6 +114,54 @@ describe('demande', () => {
     const autre = await creerUtilisateur('revendeur');
     const { chargement } = await jr.demander({ id_revendeur: revendeur.id, quantite: 1000 });
     await refuse(jr.annulerDemande({ id_chargement: chargement.id, id_revendeur: autre.id }), 'introuvable');
+  });
+});
+
+// Plusieurs chargements par jour (décisions du 2026-12-12) : nouvelle demande quand tout le chargé est vendu
+describe('plusieurs chargements dans la journée', () => {
+  test('chargé et pas tout vendu : nouvelle demande refusée ; tout vendu : acceptée', async () => {
+    await journeeChargee({ quantite: 1000, bonus: 40 });
+    await refuse(jr.demander({ id_revendeur: revendeur.id, quantite: 500 }), 'Il vous reste 1');
+    await venteTelephone(999);
+    await refuse(jr.demander({ id_revendeur: revendeur.id, quantite: 500 }), 'Il vous reste 1 sachet(s)');
+    await venteTelephone(1);
+    const { chargement } = await jr.demander({ id_revendeur: revendeur.id, quantite: 500 });
+    expect(chargement.statut).toBe('demandee');
+    expect(await JourneeRevendeur.count()).toBe(1); // même journée
+
+    // Le deuxième chargement s'ajoute : chargé et bonus = sommes, les ventes repartent
+    await jr.valider({ id_chargement: chargement.id, quantite: 500, bonus: 20, id_user: gestionnaire.id });
+    await jr.charger({ id_chargement: chargement.id, id_user: usine.id });
+    const e = await jr.etat(revendeur.id);
+    expect(e).toMatchObject({ charge: 1500, bonus: 60, vendu: 1000, resteAVendre: 500 });
+    expect(jr.motifRefusDemande(e)).toContain('Il vous reste 500');
+    await jr.verifierVente({ id_revendeur: revendeur.id, quantite: 500 });
+  });
+
+  test('pas de limite au nombre de demandes ; sans demande ni chargement : rien à redire', async () => {
+    expect(jr.motifRefusDemande(await jr.etat(revendeur.id))).toBeNull();
+    for (let i = 0; i < 3; i++) {
+      await journeeChargee({ quantite: 100, bonus: 4 });
+      await venteTelephone(100);
+    }
+    expect(await ChargementRevendeur.count({ where: { statut: 'chargee' } })).toBe(3);
+    expect(jr.motifRefusDemande(await jr.etat(revendeur.id))).toBeNull();
+  });
+
+  test('retour du soir sur deux chargements : dette sur le total, sachets remis, les deux bons clôturés', async () => {
+    const c1 = await journeeChargee({ quantite: 1000, bonus: 40 });
+    await venteTelephone(1000);
+    const c2 = await journeeChargee({ quantite: 500, bonus: 20 });
+    await venteTelephone(300);
+    const journee = await cloturer();
+    // attendu = 1500 − 1300 = 200 ; ramené 190 → dette 10 ; bonus ramené 60 / 60
+    const retour = await jr.enregistrerRetour({ id_journee: journee.id, ramene: 190, bonus_ramene: 60, bonus_correct: true, id_user: usine.id });
+    expect(retour).toMatchObject({ charge: 1500, bonus_charge: 60, vendu: 1300, ramene: 190, manque_sachets: 10, dette: 10, anomalie: false });
+    // 5000 − 1040 − 520 + 250
+    expect(await physique()).toBe(3690);
+    expect((await BonEnlevement.findByPk(c1.id_bon)).statut).toBe('cloture');
+    expect((await BonEnlevement.findByPk(c2.id_bon)).statut).toBe('cloture');
+    expect(await engage()).toBe(0);
   });
 });
 

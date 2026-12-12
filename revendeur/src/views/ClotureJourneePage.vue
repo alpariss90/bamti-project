@@ -23,7 +23,7 @@
           <ion-card-title>Résumé</ion-card-title>
         </ion-card-header>
         <ion-card-content>
-          <p>Chargé : <strong>{{ etat.charge }}</strong> sachets<span v-if="etat.chargement"> (+ {{ etat.chargement.bonus }} de bonus)</span></p>
+          <p>Chargé : <strong>{{ etat.charge }}</strong> sachets<span v-if="estCharge(etat)"> (+ {{ bonusTotal(etat) }} de bonus)</span></p>
           <p>Vendu : <strong>{{ venduJour }}</strong> sachets</p>
           <p>Argent encaissé : <strong>{{ fmt(encaisse) }} F</strong></p>
           <p v-if="pendingCount > 0" class="aide">{{ pendingCount }} élément(s) encore sur le téléphone : ils seront envoyés d'abord.</p>
@@ -84,7 +84,7 @@ import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { authStore } from '@/stores/auth';
 import { dataStore } from '@/stores/dataStore';
-import { dateDuJour, journeeStore } from '@/stores/journeeStore';
+import { bonusTotal, dateDuJour, estCharge, journeeStore } from '@/stores/journeeStore';
 import { MESSAGE_SANS_CONNEXION } from '@/services/http';
 import type { EtatJournee } from '@/types/data';
 

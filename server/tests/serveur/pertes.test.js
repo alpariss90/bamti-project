@@ -158,7 +158,7 @@ describe('annulation par l\'admin', () => {
     await declarer(gestionnaire.agent, { quantite: 50 });
     const perte = await MouvementStock.findOne();
     const res = await gestionnaire.agent.post(`/pertes/annuler/${perte.id}`).type('form').send({ motif: 'test' });
-    expect(res.headers.location).toBe('/dashboard/index');
+    expect(res.headers.location).toBe('/');
     expect(await physique()).toBe(950);
     expect((await gestionnaire.agent.get('/pertes/index')).text).not.toContain('/pertes/annuler/');
   });

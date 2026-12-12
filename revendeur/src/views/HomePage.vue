@@ -67,63 +67,76 @@
           </ion-card-content>
         </ion-card>
 
-        <!-- Pas de demande (ou demande annulée) -->
-        <ion-card v-else-if="!etat.chargement || etat.chargement.statut === 'annulee'" data-test="pas-de-demande">
-          <ion-card-header><ion-card-title>Demande de sachets</ion-card-title></ion-card-header>
-          <ion-card-content>
-            <p v-if="etat.chargement?.statut === 'annulee'" class="refus">Demande annulée{{ etat.chargement.motif_annulation ? ` : ${etat.chargement.motif_annulation}` : '' }}.</p>
-            <ion-item>
-              <ion-input v-model.number="quantite" type="number" min="1" label="Combien de sachets voulez-vous ?" label-placement="stacked" />
-            </ion-item>
-            <ion-button expand="block" :disabled="occupe || !!etat.journee_a_cloturer" @click="envoyerDemande">Envoyer ma demande</ion-button>
-          </ion-card-content>
-        </ion-card>
+        <!-- Journée ouverte. Plusieurs chargements par jour (2026-12-12) : la carte « Chargé » reste affichée dès qu'un
+             chargement est fait (totaux de tous les chargements) ; en dessous, la demande en cours (en attente ou bon à
+             présenter) ; puis le bouton « Faire une demande de sachets » quand une nouvelle demande est permise. -->
+        <template v-else>
+          <!-- Chargé : reste à vendre -->
+          <ion-card v-if="charge" data-test="charge">
+            <ion-card-header>
+              <ion-card-subtitle>Chargé : {{ etat.charge }} sachets (+ {{ bonus }} de bonus)
+                <ion-badge v-if="(etat.nb_charges ?? 0) > 1" color="primary" data-test="nb-charges">{{ etat.nb_charges }} chargements</ion-badge>
+              </ion-card-subtitle>
+              <ion-card-title class="reste">Reste à vendre : {{ decision.reste }} / {{ etat.charge }}</ion-card-title>
+              <p v-if="reserveCommandes > 0" class="aide" data-test="reserve-commandes">En plus, {{ reserveCommandes }} sachet(s) réservé(s) pour vos commandes à livrer
+                (<router-link to="/commandes">Commandes à livrer</router-link>).</p>
+            </ion-card-header>
+            <ion-card-content>
+              <p>Vendu aujourd'hui : <strong>{{ venduJour }}</strong> sachets</p>
+              <p>Argent encaissé : <strong>{{ fmt(encaisseJour.total) }} F</strong>
+                <span v-if="encaisseJour.nonEnvoye > 0" class="aide"> (dont {{ fmt(encaisseJour.nonEnvoye) }} F pas encore envoyés)</span></p>
+              <ion-button expand="block" color="warning" @click="allerCloturer(etat.date)">Clôturer ma journée</ion-button>
+              <p class="aide">À faire une fois arrivé à l'usine : après la clôture, plus aucune vente aujourd'hui.</p>
+            </ion-card-content>
+          </ion-card>
 
-        <!-- Demande envoyée, en attente de validation -->
-        <ion-card v-else-if="etat.chargement.statut === 'demandee'" data-test="demande-envoyee">
-          <ion-card-header>
-            <ion-card-subtitle>En attente de validation</ion-card-subtitle>
-            <ion-card-title>{{ etat.chargement.quantite_demandee }} sachets demandés</ion-card-title>
-          </ion-card-header>
-          <ion-card-content>
-            <ion-item>
-              <ion-input v-model.number="quantite" type="number" min="1" label="Nouvelle quantité" label-placement="stacked" />
-            </ion-item>
-            <ion-button :disabled="occupe" @click="modifierDemande">Modifier</ion-button>
-            <ion-button color="medium" fill="outline" :disabled="occupe" @click="annulerDemande">Annuler la demande</ion-button>
-          </ion-card-content>
-        </ion-card>
+          <!-- Demande envoyée, en attente de validation -->
+          <ion-card v-if="etat.chargement?.statut === 'demandee'" data-test="demande-envoyee">
+            <ion-card-header>
+              <ion-card-subtitle>{{ charge ? 'Nouvelle demande' : 'Demande' }} en attente de validation</ion-card-subtitle>
+              <ion-card-title>{{ etat.chargement.quantite_demandee }} sachets demandés</ion-card-title>
+            </ion-card-header>
+            <ion-card-content>
+              <ion-item>
+                <ion-input v-model.number="quantite" type="number" min="1" label="Nouvelle quantité" label-placement="stacked" />
+              </ion-item>
+              <ion-button :disabled="occupe" @click="modifierDemande">Modifier</ion-button>
+              <ion-button color="medium" fill="outline" :disabled="occupe" @click="annulerDemande">Annuler la demande</ion-button>
+            </ion-card-content>
+          </ion-card>
 
-        <!-- Demande validée : bon à présenter au magasin -->
-        <ion-card v-else-if="etat.chargement.statut === 'validee'" data-test="bon-a-presenter">
-          <ion-card-header>
-            <ion-card-subtitle>Demande validée</ion-card-subtitle>
-            <ion-card-title>{{ etat.chargement.quantite }} sachets + {{ etat.chargement.bonus }} de bonus</ion-card-title>
-          </ion-card-header>
-          <ion-card-content>
-            <p>Présentez ce bon au magasin pour charger vos sachets.</p>
-            <div v-if="etat.bon" class="qr" v-html="etat.bon.qr_svg" />
-            <p v-if="etat.bon" class="code">N° {{ etat.bon.code_affiche }}</p>
-            <p v-else>L'usine valide votre chargement depuis la page « Revendeurs du jour ».</p>
-          </ion-card-content>
-        </ion-card>
+          <!-- Demande validée : bon à présenter au magasin -->
+          <ion-card v-else-if="etat.chargement?.statut === 'validee'" data-test="bon-a-presenter">
+            <ion-card-header>
+              <ion-card-subtitle>{{ charge ? 'Nouvelle demande validée' : 'Demande validée' }}</ion-card-subtitle>
+              <ion-card-title>{{ etat.chargement.quantite }} sachets + {{ etat.chargement.bonus }} de bonus</ion-card-title>
+            </ion-card-header>
+            <ion-card-content>
+              <p>Présentez ce bon au magasin pour charger vos sachets.</p>
+              <div v-if="etat.bon" class="qr" v-html="etat.bon.qr_svg" />
+              <p v-if="etat.bon" class="code">N° {{ etat.bon.code_affiche }}</p>
+              <p v-else>L'usine valide votre chargement depuis la page « Revendeurs du jour ».</p>
+            </ion-card-content>
+          </ion-card>
 
-        <!-- Chargé : reste à vendre -->
-        <ion-card v-else data-test="charge">
-          <ion-card-header>
-            <ion-card-subtitle>Chargé : {{ etat.charge }} sachets (+ {{ etat.chargement.bonus }} de bonus)</ion-card-subtitle>
-            <ion-card-title class="reste">Reste à vendre : {{ decision.reste }} / {{ etat.charge }}</ion-card-title>
-            <p v-if="reserveCommandes > 0" class="aide" data-test="reserve-commandes">En plus, {{ reserveCommandes }} sachet(s) réservé(s) pour vos commandes à livrer
-              (<router-link to="/commandes">Commandes à livrer</router-link>).</p>
-          </ion-card-header>
-          <ion-card-content>
-            <p>Vendu aujourd'hui : <strong>{{ venduJour }}</strong> sachets</p>
-            <p>Argent encaissé : <strong>{{ fmt(encaisseJour.total) }} F</strong>
-              <span v-if="encaisseJour.nonEnvoye > 0" class="aide"> (dont {{ fmt(encaisseJour.nonEnvoye) }} F pas encore envoyés)</span></p>
-            <ion-button expand="block" color="warning" @click="allerCloturer(etat.date)">Clôturer ma journée</ion-button>
-            <p class="aide">À faire une fois arrivé à l'usine : après la clôture, plus aucune vente aujourd'hui.</p>
-          </ion-card-content>
-        </ion-card>
+          <!-- Nouvelle demande : bouton, puis formulaire au clic -->
+          <ion-card v-else-if="demande.permise || etat.chargement?.statut === 'annulee'" data-test="pas-de-demande">
+            <ion-card-content>
+              <p v-if="etat.chargement?.statut === 'annulee'" class="refus">Demande annulée{{ etat.chargement.motif_annulation ? ` : ${etat.chargement.motif_annulation}` : '' }}.</p>
+              <template v-if="demande.permise">
+                <ion-button v-if="!formulaireDemande" expand="block" data-test="bouton-demande" @click="formulaireDemande = true">Faire une demande de sachets</ion-button>
+                <template v-else>
+                  <ion-item>
+                    <ion-input v-model.number="quantite" type="number" min="1" label="Combien de sachets voulez-vous ?" label-placement="stacked" />
+                  </ion-item>
+                  <ion-button expand="block" :disabled="occupe" data-test="envoyer-demande" @click="envoyerDemande">Envoyer ma demande</ion-button>
+                  <ion-button expand="block" fill="clear" color="medium" :disabled="occupe" @click="formulaireDemande = false">Fermer</ion-button>
+                </template>
+              </template>
+              <p v-else-if="demande.motif" class="aide">{{ demande.motif }}</p>
+            </ion-card-content>
+          </ion-card>
+        </template>
       </template>
 
       <!-- Mon compte -->
@@ -173,7 +186,7 @@ import NetworkStatusBadge from '@/components/NetworkStatusBadge.vue';
 import { useNetworkStatus } from '@/composables/useNetworkStatus';
 import { authStore } from '@/stores/auth';
 import { dataStore } from '@/stores/dataStore';
-import { journeeStore } from '@/stores/journeeStore';
+import { bonusTotal, estCharge, journeeStore } from '@/stores/journeeStore';
 import { alertesStore } from '@/stores/alertesStore';
 import { MESSAGE_SANS_CONNEXION } from '@/services/http';
 
@@ -181,6 +194,11 @@ const router = useRouter();
 const { isOnline } = useNetworkStatus();
 const etat = computed(() => journeeStore.state.etat);
 const decision = computed(() => journeeStore.decisionVente(authStore.state.user?.id));
+// Plusieurs chargements par jour : au moins un chargement fait, bonus de tous les chargements, nouvelle demande permise
+const charge = computed(() => estCharge(etat.value));
+const bonus = computed(() => bonusTotal(etat.value));
+const demande = computed(() => journeeStore.decisionDemande(authStore.state.user?.id));
+const formulaireDemande = ref(false);
 // Sachets réservés par les commandes prises en charge (commandes livrées par les revendeurs)
 const reserveCommandes = computed(() => journeeStore.reserveCommandes(authStore.state.user?.id));
 // Vendu et encaissé calculés sur le téléphone : toujours à jour, même hors ligne
@@ -257,6 +275,7 @@ async function executer(travail: (token: string) => Promise<unknown>): Promise<v
 const envoyerDemande = () => executer(async (token) => {
   await journeeStore.demander(token, Number(quantite.value));
   quantite.value = null;
+  formulaireDemande.value = false;
 });
 const modifierDemande = () => executer((token) => journeeStore.modifierDemande(token, Number(quantite.value)));
 const annulerDemande = () => {
@@ -300,7 +319,7 @@ onIonViewWillEnter(async () => {
   if (isOnline.value && authStore.state.token && dataStore.getPendingCount() > 0) {
     await dataStore.syncPendingData(authStore.state.token, { exclureClientsSansVente: true }).catch(() => undefined);
   }
-  alertesStore.hydrate();
+  alertesStore.hydrate(authStore.state.user?.id ?? null);
   montrerAlertes();
   surveiller();
 });
@@ -311,6 +330,8 @@ onIonViewWillLeave(() => {
 });
 
 async function logout(): Promise<void> {
+  const avertissement = dataStore.avertissementDeconnexion();
+  if (avertissement && !window.confirm(avertissement)) return;
   authStore.logout();
   await router.replace('/login');
 }

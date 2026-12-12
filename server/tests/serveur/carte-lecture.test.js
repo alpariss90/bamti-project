@@ -113,7 +113,7 @@ describe('droits et menu', () => {
     const magasinier = await connecterWeb('magasinier');
     expect((await lire(gestionnaire.agent, '')).status).toBe(200);
     expect((await lire(admin.agent, '')).status).toBe(200);
-    expect((await lire(magasinier.agent, '')).headers.location).toBe('/dashboard/index');
+    expect((await lire(magasinier.agent, '')).headers.location).toBe('/');
     expect(JSON.stringify(construireMenu({ profil: 'caissier', chemin: '/dashboard/index', compteurs: {} }))).toContain('/caisse-cartes/lire');
   });
 });

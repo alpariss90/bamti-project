@@ -65,7 +65,7 @@ describe('accès', () => {
     const journee = await journeeChargee();
     const u = profil === 'usine' ? usine : await connecterWeb(profil);
     const res = await u.agent.post(`/journees-revendeur/secours/${journee.id}`).type('form').send({ motif: 'test', id_destinataire: gestionnaire.user.id, montant: 35000 });
-    expect(res.headers.location).toBe('/dashboard/index');
+    expect(res.headers.location).toBe('/');
     expect((await journee.reload()).statut).toBe('ouverte');
   });
 

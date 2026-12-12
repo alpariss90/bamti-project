@@ -61,6 +61,14 @@ async function etatDuJour(revendeur, date = aujourdhui()) {
   const { journeeCaisse, remise } = await remiseDuJour(revendeur.id, date);
   const destinataires = await caisse.destinatairesPossibles(revendeur);
 
+  // Nouvelle demande de sachets possible ? (plusieurs chargements par jour, décisions du 2026-12-12)
+  // Seulement pour aujourd'hui, journée ouverte, pas de journée précédente à clôturer, puis jr.motifRefusDemande.
+  let motifDemande = null;
+  if (date !== aujourdhui()) motifDemande = 'Les demandes se font seulement pour aujourd’hui.';
+  else if (!e.ouverte) motifDemande = 'Journée clôturée : plus de demande aujourd’hui.';
+  else if (oubliee) motifDemande = 'Clôturez d’abord votre journée précédente.';
+  else motifDemande = jr.motifRefusDemande(e);
+
   return {
     date,
     journee: {
@@ -76,6 +84,10 @@ async function etatDuJour(revendeur, date = aujourdhui()) {
       motif_annulation: chargement.motif_annulation,
     } : null,
     bon,
+    // Le chargement ci-dessus est le DERNIER de la journée ; charge et bonus_total = somme des chargements faits
+    nb_charges: e.chargements.filter(c => c.statut === 'chargee').length,
+    bonus_total: e.bonus,
+    nouvelle_demande: { permise: motifDemande === null, motif: motifDemande },
     charge: e.charge,
     vendu: e.vendu,
     reste_a_vendre: e.resteAVendre,

@@ -21,6 +21,37 @@
         </div>
       </div>
 
+      <!-- Services de l'usine (2026-12-12) : le service en cours et « Terminer mon service » -->
+      <div v-if="monService" class="carte" data-test="mon-service">
+        <div class="carte-titre">
+          <ion-icon :icon="briefcaseOutline" />
+          Mon service
+        </div>
+        <p class="service-depuis" data-test="service-depuis">
+          En service depuis le {{ depuis }}
+        </p>
+        <div v-if="erreurService" class="message erreur" data-test="erreur-service">
+          <ion-icon :icon="alertCircleOutline" />
+          <span>{{ erreurService }}</span>
+        </div>
+        <ion-button
+          expand="block"
+          color="warning"
+          class="bouton-principal"
+          :disabled="finEnCours"
+          data-test="terminer-service"
+          @click="terminer"
+        >
+          <ion-spinner v-if="finEnCours" name="crescent" />
+          <span v-else>Terminer mon service</span>
+        </ion-button>
+        <p class="aide">
+          <ion-icon :icon="informationCircleOutline" />
+          Demande Internet. Tout ce que vous avez fait part d'abord au serveur. Ensuite, vous ne pouvez plus rien
+          saisir : le gestionnaire confirme la fermeture sur le site.
+        </p>
+      </div>
+
       <div class="carte">
         <div class="carte-titre">
           <ion-icon :icon="keyOutline" />
@@ -113,6 +144,7 @@ import {
 } from '@ionic/vue';
 import {
   alertCircleOutline,
+  briefcaseOutline,
   checkmarkCircleOutline,
   informationCircleOutline,
   keyOutline,
@@ -123,8 +155,10 @@ import { computed, ref } from 'vue';
 
 import EnTete from '@/components/EnTete.vue';
 import { changerMotDePasse, deconnecter } from '@/services/auth';
+import { confirmer } from '@/services/confirmer';
 import { enAttente, envoyerFile } from '@/services/file';
 import { messageErreur } from '@/services/http';
+import { etatService, terminerService } from '@/services/service';
 import { session } from '@/services/session';
 
 const version = '1.0.0';
@@ -148,6 +182,44 @@ const libelleProfil = computed(() => (session.user?.profil === 'gestionnaire' ? 
 const finSession = computed(() =>
   session.expireLe ? new Date(session.expireLe).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }) : '',
 );
+
+// ── Mon service (profil usine, règle en route) ──
+const erreurService = ref('');
+const finEnCours = ref(false);
+const monService = computed(() =>
+  etatService.soumis && etatService.idUser === session.user?.id && etatService.service?.statut === 'ouvert'
+    ? etatService.service
+    : null,
+);
+const depuis = computed(() =>
+  monService.value
+    ? new Date(monService.value.ouvert_le).toLocaleString('fr-FR', {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).replace(' ', ' à ')
+    : '',
+);
+
+async function terminer() {
+  const ok = await confirmer(
+    'Terminer mon service ?',
+    'Tout ce que vous avez fait part au serveur. Ensuite, vous ne pourrez plus rien saisir. ' +
+      'Prévenez le gestionnaire : il confirme la fermeture sur le site.',
+    'Terminer',
+  );
+  if (!ok) return;
+  erreurService.value = '';
+  finEnCours.value = true;
+  try {
+    await terminerService(); // l'écran « Service terminé » s'affiche (App.vue)
+  } catch (e) {
+    erreurService.value = messageErreur(e);
+  } finally {
+    finEnCours.value = false;
+  }
+}
 
 async function changer() {
   erreur.value = '';
@@ -236,6 +308,10 @@ async function seDeconnecter() {
 .aide ion-icon {
   flex-shrink: 0;
   font-size: 1rem;
+}
+.service-depuis {
+  margin: 0 2px 12px;
+  font-weight: 600;
 }
 .marge {
   margin: 0 16px 24px;

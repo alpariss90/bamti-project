@@ -14,6 +14,7 @@ const stockEau = require('../services/stockEau');
 const { aLaPermission } = require('../middleware/autorise');
 const { PROFILS_SCAN, JWT_SECRET } = require('../middleware/authScan');
 const { journaliserConnexion } = require('../utils/journalConnexion');
+const serviceUsine = require('../services/serviceUsine');
 
 const { User, Client, BonEnlevement, MouvementStock, StockSachetEntree, Tournee } = db;
 
@@ -53,7 +54,7 @@ async function marquerAnomalie(mouvement, raison) {
 }
 
 function repondreErreur(res, err, contexte) {
-  if (err instanceof stockEau.ErreurStock || err instanceof ErreurScan) {
+  if (err instanceof stockEau.ErreurStock || err instanceof ErreurScan || err instanceof serviceUsine.ErreurService) {
     return res.status(400).json({ success: false, message: err.message });
   }
   console.error(`[Scan] ${contexte} :`, err);
@@ -83,6 +84,8 @@ exports.login = async (req, res) => {
       token,
       user: { id: user.id, nom: user.nom, login: user.login, profil: user.profil },
       droits: DROITS_APPLICATION.filter(d => aLaPermission(user.profil, d)),
+      // Services de l'usine (2026-12-12) : état du service de la personne
+      service: await serviceUsine.etatPour(user),
     });
   } catch (err) {
     console.error('[Scan] login :', err);
@@ -170,6 +173,7 @@ function operationEnLigne(action) {
     try {
       const { code, quantite, uuid, motif } = req.body || {};
       const { date, enRetard } = heureOperation(req.body && req.body.date_operation);
+      serviceUsine.verifierHeureDansService(req.serviceUsine, date);
       const donnees = {
         code, quantite, id_user: req.scanUser.id, source: 'mobile',
         uuid: estUuid(uuid) ? uuid : undefined, date_operation: date,
@@ -226,6 +230,7 @@ exports.sync = async (req, res) => {
       if (!estUuid(op.uuid)) throw new ErreurScan('identifiant (uuid) manquant : mettez l’application à jour');
       if (!['enlever', 'retourner'].includes(op.type)) throw new ErreurScan(`type d’opération inconnu : ${op.type}`);
       const { date, enRetard } = heureOperation(op.date_operation);
+      serviceUsine.verifierHeureDansService(req.serviceUsine, date);
       const donnees = {
         code: op.code, quantite: op.quantite, id_user: req.scanUser.id, source: 'mobile',
         uuid: op.uuid, date_operation: date, accepterDepassement: true,
@@ -241,7 +246,7 @@ exports.sync = async (req, res) => {
       if (enRetard) await marquerAnomalie(r.mouvement, 'reçu plus de 24 h après le scan');
       if (r.mouvement.anomalie) resultat.anomalies.push({ uuid: op.uuid, code: op.code, raison: r.mouvement.motif || 'conflit sur le bon (déjà soldé, annulé ou dépassé)' });
     } catch (err) {
-      if (!(err instanceof stockEau.ErreurStock || err instanceof ErreurScan)) console.error('[Scan] sync :', err);
+      if (!(err instanceof stockEau.ErreurStock || err instanceof ErreurScan || err instanceof serviceUsine.ErreurService)) console.error('[Scan] sync :', err);
       resultat.erreurs.push({ uuid: op && op.uuid, code: op && op.code, message: err.message });
     }
   }

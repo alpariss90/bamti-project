@@ -1,0 +1,187 @@
+<%- include('../partials/header') %>
+<%# Services de l'usine (fonctionnalité 2, 2026-12-12) : controllers/serviceUsineController.js %>
+<%
+  const fmt = n => (n === null || n === undefined ? '—' : new Intl.NumberFormat('fr-FR').format(n));
+  const TZ = { timeZone: 'Africa/Niamey' };
+  const heure = d => d ? new Date(d).toLocaleTimeString('fr-FR', { ...TZ, hour: '2-digit', minute: '2-digit' }) : '';
+  const quand = d => d ? `${new Date(d).toLocaleDateString('fr-FR', { ...TZ, day: '2-digit', month: '2-digit' })} à ${heure(d)}` : '';
+  const duree = (a, b) => {
+    const min = Math.max(0, Math.round((new Date(b) - new Date(a)) / 60000));
+    const h = Math.floor(min / 60);
+    return h ? `${h} h ${String(min % 60).padStart(2, '0')}` : `${min} min`;
+  };
+  const nomDe = u => (u ? u.nom : '?');
+  const ETAT = { ouvert: ['success', 'En service'], fin_demandee: ['warning text-dark', 'Fin demandée'], ferme: ['secondary', 'Fermé'] };
+%>
+
+<div class="container-fluid no-margin-top">
+
+  <div class="card shadow-sm mt-0">
+    <div class="card-header text-white" style="background:#1e3a5f;">
+      <h4 class="mb-0"><i class="ri-time-line me-1"></i> Services de l’usine</h4>
+    </div>
+    <div class="card-body py-2 small">
+      Le gestionnaire ou l’administrateur <strong>ouvre</strong> le service d’une personne de l’usine. Elle le
+      <strong>termine</strong> sur sa tablette (« Terminer mon service »), puis vous <strong>confirmez</strong> la fermeture ici.
+      Sans service ouvert, elle ne peut rien enregistrer (tablette et site).
+    </div>
+  </div>
+
+  <% if (!actif) { %>
+    <div class="alert alert-info mt-3 mb-0" data-test="regle-arretee">
+      <i class="bi bi-info-circle me-1"></i> La règle des services <strong>n’est pas encore en route</strong> :
+      pour l’instant, les personnes de l’usine travaillent sans service. Vous pouvez déjà ouvrir les services.
+    </div>
+  <% } %>
+
+  <% if (message) { %>
+    <div class="alert alert-<%= message.type %> mt-3 mb-0" role="alert"><%= message.text %></div>
+  <% } %>
+
+  <%# ── Les personnes de l'usine et leur service en cours ── %>
+  <div class="table-responsive mt-3">
+    <table class="table table-hover table-bordered align-middle" id="tablePersonnes">
+      <thead class="table-secondary">
+        <tr><th>Personne</th><th>Service</th><th>Ouvert</th><th>Fin demandée</th><th class="text-end">Actions</th></tr>
+      </thead>
+      <tbody>
+        <% if (!lignes.length) { %>
+          <tr><td colspan="5" class="text-muted">Aucune personne active du profil « usine ».</td></tr>
+        <% } %>
+        <% lignes.forEach(l => { const s = l.service; %>
+          <tr id="personne-<%= l.personne.id %>" class="<%= s && s.statut === 'fin_demandee' ? 'table-warning' : '' %>">
+            <td class="fw-semibold"><%= l.personne.nom %>
+              <% if (l.desactivee) { %><span class="badge bg-danger ms-1">compte désactivé</span><% } %>
+            </td>
+            <td>
+              <% if (s) { %>
+                <span class="badge bg-<%= ETAT[s.statut][0] %>" data-test="etat"><%= ETAT[s.statut][1] %></span>
+                <% if (s.nb_annulations_fin > 0) { %><span class="small text-muted ms-1">(fin annulée <%= s.nb_annulations_fin %> fois)</span><% } %>
+              <% } else { %>
+                <span class="badge bg-light text-dark border" data-test="etat">Pas de service</span>
+              <% } %>
+            </td>
+            <td>
+              <% if (s) { %>
+                <%= quand(s.ouvert_le) %> <span class="small text-muted">par <%= nomDe(s.ouvreur) %> · depuis <%= duree(s.ouvert_le, maintenant) %></span>
+              <% } %>
+            </td>
+            <td><%= s && s.fin_demandee_le ? heure(s.fin_demandee_le) : '' %></td>
+            <td class="text-end text-nowrap">
+              <% if (!s && !l.desactivee) { %>
+                <form action="/services-usine/ouvrir" method="POST" class="d-inline" data-nom="<%= l.personne.nom %>"
+                      onsubmit="if (!confirm('Ouvrir le service de ' + this.dataset.nom + ' ?')) return false; this.querySelector('button').disabled = true;">
+                  <input type="hidden" name="id_user" value="<%= l.personne.id %>">
+                  <button class="btn btn-sm btn-success" type="submit" data-test="ouvrir"><i class="bi bi-play-fill"></i> Ouvrir le service</button>
+                </form>
+              <% } else if (s && s.statut === 'fin_demandee') { %>
+                <button class="btn btn-sm btn-primary" type="button" data-test="confirmer"
+                        data-id="<%= s.id %>" data-nom="<%= l.personne.nom %>" onclick="ouvrirConfirmation(this.dataset)">
+                  <i class="bi bi-check2-circle"></i> Confirmer la fermeture
+                </button>
+              <% } else if (s) { %>
+                <span class="small text-muted">Attend « Terminer mon service » sur la tablette</span>
+              <% } %>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+
+  <%# ── Historique ── %>
+  <div class="card shadow-sm mt-4">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <h5 class="mb-0">Historique des services</h5>
+      <form action="/services-usine/index" method="GET" class="d-flex flex-wrap gap-2 align-items-center">
+        <label class="small">Du</label>
+        <input type="date" name="du" class="form-control form-control-sm" value="<%= filtres.du %>" style="width:auto">
+        <label class="small">au</label>
+        <input type="date" name="au" class="form-control form-control-sm" value="<%= filtres.au %>" style="width:auto">
+        <select name="personne" class="form-select form-select-sm" style="width:auto">
+          <option value="">Toutes les personnes</option>
+          <% personnes.forEach(p => { %>
+            <option value="<%= p.id %>" <%= filtres.personne === p.id ? 'selected' : '' %>><%= p.nom %></option>
+          <% }) %>
+        </select>
+        <button class="btn btn-sm btn-primary" type="submit">Afficher</button>
+      </form>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm table-bordered align-middle mb-0" id="tableHistorique">
+        <thead class="table-light">
+          <tr>
+            <th>Personne</th><th>Ouvert</th><th>Fermé</th><th>Durée</th>
+            <th class="text-end">Stock au début</th><th class="text-end">Stock à la fin</th><th>État</th><th>Commentaire</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% if (!historique.length) { %>
+            <tr><td colspan="9" class="text-muted">Aucun service sur cette période.</td></tr>
+          <% } %>
+          <% historique.forEach(s => { %>
+            <tr id="service-<%= s.id %>">
+              <td class="fw-semibold"><%= nomDe(s.personne) %></td>
+              <td><%= quand(s.ouvert_le) %> <div class="small text-muted">par <%= nomDe(s.ouvreur) %></div></td>
+              <td>
+                <% if (s.ferme_le) { %><%= quand(s.ferme_le) %> <div class="small text-muted">par <%= nomDe(s.fermeur) %></div><% } %>
+              </td>
+              <td class="text-nowrap"><%= duree(s.ouvert_le, s.ferme_le || maintenant) %><%= s.ferme_le ? '' : ' (en cours)' %></td>
+              <td class="text-end"><%= fmt(s.stock_debut) %></td>
+              <td class="text-end"><%= fmt(s.stock_fin) %></td>
+              <td>
+                <span class="badge bg-<%= ETAT[s.statut][0] %>"><%= ETAT[s.statut][1] %></span>
+                <% if (s.nb_annulations_fin > 0) { %><div class="small text-muted">fin annulée <%= s.nb_annulations_fin %> fois</div><% } %>
+              </td>
+              <td class="small"><%= s.commentaire || '' %></td>
+              <td class="text-nowrap"><a class="btn btn-sm btn-outline-primary" href="/services-usine/rapport/<%= s.id %>" data-test="rapport"><i class="bi bi-file-earmark-text"></i> Rapport</a></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <div class="card-footer small text-muted">
+      Le stock indiqué est celui de toute l’usine (sachets) au moment de l’ouverture et de la fermeture.
+    </div>
+  </div>
+</div>
+
+<%# Fenêtre « Confirmer la fermeture » %>
+<div class="modal fade" id="modalConfirmer" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <form class="modal-content" method="POST" id="formConfirmer" onsubmit="this.querySelector('button[type=submit]').disabled = true;">
+      <div class="modal-header">
+        <h5 class="modal-title" id="titreConfirmer">Confirmer la fermeture</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-2">La personne a terminé son service sur sa tablette : tout ce qu’elle a fait est envoyé.
+          Une fois fermé, le service ne peut plus être rouvert (il faudra en ouvrir un nouveau).</p>
+        <label for="commentaire" class="form-label">Commentaire (facultatif)</label>
+        <input type="text" class="form-control" id="commentaire" name="commentaire" maxlength="255">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
+        <button type="submit" class="btn btn-primary">Confirmer la fermeture</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function ouvrirConfirmation(d) {
+    document.getElementById('formConfirmer').action = `/services-usine/confirmer/${d.id}`;
+    document.getElementById('titreConfirmer').textContent = `Fermer le service de ${d.nom}`;
+    document.getElementById('commentaire').value = '';
+    new bootstrap.Modal(document.getElementById('modalConfirmer')).show();
+  }
+
+  // Actualisation toutes les minutes (fins de service demandées sur les tablettes), en pause pendant une saisie
+  setInterval(() => {
+    const occupe = document.querySelector('.modal.show')
+      || (document.activeElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName));
+    if (!occupe) window.location.reload();
+  }, 60000);
+</script>
+
+<%- include('../partials/footer') %>

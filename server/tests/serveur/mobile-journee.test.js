@@ -89,6 +89,46 @@ describe('état du jour et demande', () => {
     expect(e).toMatchObject({ ventes_ouvertes: true, charge: 1000, vendu: 0, reste_a_vendre: 1000 });
   });
 
+  // Plusieurs chargements par jour (décisions du 2026-12-12)
+  test("nouvelle demande : refusée tant qu'il reste à vendre, acceptée quand tout est vendu ; chargé et bonus additionnés", async () => {
+    let e = await etat();
+    expect(e.nouvelle_demande).toEqual({ permise: true, motif: null });
+    expect(e).toMatchObject({ nb_charges: 0, bonus_total: 0 });
+
+    await journeeChargee(1000, 40);
+    e = await etat();
+    expect(e).toMatchObject({ nb_charges: 1, bonus_total: 40 });
+    expect(e.nouvelle_demande.permise).toBe(false);
+    expect(e.nouvelle_demande.motif).toMatch(/Il vous reste 1.000 sachet/);
+    let res = await api('post', '/demande', { quantite: 500, uuid: uuid() });
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/Il vous reste/);
+
+    await sync({ ventes: [vente(1000)] });
+    expect((await etat()).nouvelle_demande).toEqual({ permise: true, motif: null });
+    res = await api('post', '/demande', { quantite: 500, uuid: uuid() });
+    expect(res.status).toBe(200);
+    // « chargement » = le dernier (la nouvelle demande) ; le chargé du jour reste, les ventes restent ouvertes
+    expect(res.body.data).toMatchObject({ chargement: { statut: 'demandee', quantite_demandee: 500 }, charge: 1000, nb_charges: 1, ventes_ouvertes: true });
+    expect(res.body.data.nouvelle_demande.motif).toMatch(/déjà une demande en attente/);
+
+    const c2 = await ChargementRevendeur.findOne({ order: [['id', 'DESC']] });
+    await jr.valider({ id_chargement: c2.id, quantite: 500, bonus: 20, id_user: gestionnaire.user.id });
+    await jr.charger({ id_chargement: c2.id, id_user: usine.user.id });
+    e = await etat();
+    expect(e).toMatchObject({ nb_charges: 2, bonus_total: 60, charge: 1500, vendu: 1000, reste_a_vendre: 500 });
+  });
+
+  test("journée clôturée ou journée d'hier à clôturer : nouvelle demande pas permise (avec le motif)", async () => {
+    const hier = ajouterJours(JOUR, -1);
+    const j = await JourneeRevendeur.create({ id_user: mobile.user.id, date_journee: hier });
+    await ChargementRevendeur.create({ id_journee: j.id, quantite_demandee: 500, quantite: 500, bonus: 0, statut: 'chargee', id_user_demande: mobile.user.id });
+    expect((await etat()).nouvelle_demande).toEqual({ permise: false, motif: 'Clôturez d’abord votre journée précédente.' });
+    await api('post', '/cloturer', { date: hier });
+    await api('post', '/cloturer', {});
+    expect((await etat()).nouvelle_demande).toEqual({ permise: false, motif: 'Journée clôturée : plus de demande aujourd’hui.' });
+  });
+
   test('un revendeur ne voit que sa journée', async () => {
     await journeeChargee();
     const autre = await connecterMobile();
