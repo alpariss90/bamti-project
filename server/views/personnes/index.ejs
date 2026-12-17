@@ -86,7 +86,7 @@
                 <input type="checkbox" class="form-check-input" id="toutCocher" title="Tout cocher (clients affichés après recherche)">
               </th>
             <% } %>
-            <th>#</th>
+            <th title="Numéro du client dans la base : à donner au client, on le retrouve avec ce numéro à la caisse">N° client</th>
             <th>Nom</th>
             <th>Prénom</th>
             <th>Téléphone</th>
@@ -102,7 +102,7 @@
               <% if (peut('cartes')) { %>
                 <td><input type="checkbox" class="form-check-input choix-carte" value="<%= client.id %>"></td>
               <% } %>
-              <th scope="row"><%= index + 1 %></th>
+              <th scope="row"><%= client.id %></th>
               <td><%= client.nom %></td>
               <td><%= client.prenom || '-' %></td>
               <td><%= client.telephone || '-' %></td>

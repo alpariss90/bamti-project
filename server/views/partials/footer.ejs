@@ -37,10 +37,20 @@
     $(document).ready( function () {
     	$('#dtable').DataTable();
 		
+		// Recherche : par le texte (accents et majuscules ignorés) ; pour une option qui porte
+		// data-numero (clients des pages de vente), un nombre tapé ne trouve que ce numéro exact.
+		function sansAccents(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
 		$('.select2-client').select2({
       	theme: "bootstrap4",
       	placeholder: "-- Choisir un client --",
-      	allowClear: true
+      	allowClear: true,
+      	matcher: function (params, data) {
+      		const terme = (params.term || '').trim();
+      		if (terme === '') return data;
+      		const numero = data.element && data.element.getAttribute('data-numero');
+      		if (numero !== null && numero !== undefined && /^\d+$/.test(terme)) return numero === terme ? data : null;
+      		return sansAccents(data.text).indexOf(sansAccents(terme)) > -1 ? data : null;
+      	}
     });
 		
 	});

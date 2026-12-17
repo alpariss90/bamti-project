@@ -1,6 +1,6 @@
 @titre Guide de formation rapide
 @soustitre L'essentiel par poste : caissière, gestionnaire, administrateur, usine, revendeur, magasinier
-@meta Version 1 — novembre 2026
+@meta Version 2 — décembre 2026
 @meta Pour le détail de chaque écran : voir le « Guide utilisateur »
 
 # À lire par tout le monde
@@ -8,6 +8,10 @@
 ## La règle d'or
 
 !> **Aucun sachet ne sort de l'usine sans scan.** La caisse vend et imprime un **bon d'enlèvement** (QR + numéro de 10 chiffres). L'usine scanne ce bon et remet les sachets. C'est à ce moment-là que le stock baisse.
+
+## Le bonus des clients (sachets offerts)
+
+> À partir de **50 sachets**, le champ **« Bonus »** est obligatoire : tapez les sachets offerts, ou **0**. Toujours **moins du dixième** de la quantité (100 sachets → 9 au plus), **jamais** pour « Anonyme ». Le client paie la quantité ; le bonus sort de l'usine en plus. Chaque bonus porte le nom de qui l'a donné : l'administrateur les voit tous.
 
 ## Cinq règles pour tout le monde
 
@@ -38,7 +42,7 @@
 
 1. Connectez-vous au site.
 2. Vendez, imprimez les reçus, donnez la **copie client** (avec QR) au client.
-3. Préparez les **feuilles de tournée** des livreurs (commandes et réservations).
+3. Préparez les **feuilles de tournée** des réservations ; **réimprimez** celles des commandes (elles sont créées par le gestionnaire ou l'administrateur).
 4. Quand la personne d'un **ticket** arrive : vérifiez-la, puis **« Remettre le bon »**.
 5. Servez les **cartes** (famille et clients prépayés).
 6. Le soir : **clôturez votre caisse** et remettez l'argent au gestionnaire ou à l'administrateur.
@@ -48,11 +52,11 @@
 |~ 32 | 68 |
 | Je veux… | Où cliquer |
 |---|---|
-| Faire une vente | Menu **Ventes** → remplir « Client », « Type de vente » (« Usine » ou « Livrée » + nom du livreur), « Qté », « Prix unitaire » → **« Ajouter »** → **« Imprimer le reçu »**. Donnez la copie client (avec QR), gardez la copie caissier. |
+| Faire une vente | Menu **Ventes** → remplir « Client » (si le client donne son **numéro**, tapez-le : il sort tout seul ; sinon tapez son nom), « Type de vente » (« Usine » ou « Livrée » + nom du livreur), « Qté », « Bonus » (à partir de 50 sachets : 0 s'il n'y en a pas), « Prix unitaire » → **« Ajouter »** → **« Imprimer le reçu »**. Donnez la copie client (avec QR), gardez la copie caissier. Avec un bonus, le reçu dit « Sachets à retirer à l’usine : 100 + 6 = 106 ». |
 | Un client de passage | Choisissez le client **« Anonyme »**. |
 | Faire une réservation | Menu **Réservations** → **« Faire une réservation »**. Elle est payée tout de suite. |
-| Préparer la tournée des commandes | **Commandes → Commandes du jour** → cochez ce que le livreur emporte → **« Imprimer la feuille de tournée »** → « Nom du chauffeur », « Immatriculation du véhicule » → **« Imprimer »**. Donnez la feuille au livreur. |
-| Préparer la tournée des réservations | **Réservations → Réservations du jour** (ou « Non livrées ») → même chose. |
+| Tournée des commandes | Le gestionnaire ou l'administrateur crée la feuille (avec les bonus). Vous la **réimprimez** si besoin : **Commandes → Commandes du jour** → « Feuilles de tournée d'aujourd'hui » → **« Réimprimer »**. |
+| Préparer la tournée des réservations | **Réservations → Réservations du jour** (ou « Non livrées ») → cochez ce que le livreur emporte → **« Imprimer la feuille de tournée »** → « Nom du chauffeur », « Immatriculation du véhicule » → **« Imprimer »**. Donnez la feuille au livreur. |
 | Feuille abîmée à l'impression | Dans « Feuilles de tournée d'aujourd'hui », **« Réimprimer »** (même QR). Ne refaites pas une nouvelle feuille. |
 | Remettre le bon d'un ticket | **Tickets** → ligne « NON LIVRE » → « Actions » → **« Remettre le bon »**. **Vérifiez le nom de la personne et la voiture** avant de valider. |
 | Servir une carte | **Caisse → Lire une carte** → scannez la carte (voir la fiche « Cartes »). |
@@ -64,11 +68,11 @@
 | Carte | Ce qu'il faut faire |
 |---|---|
 | **Famille** (orange) | La fiche affiche « Peut prendre N » : tapez la quantité → **« Doter et imprimer le bon »**. « Bloqué » : on ne sert pas (seul l'administrateur accorde une exception). |
-| **Client** : charger | Le client paie d'avance : sachets + prix → **« Encaisser et charger »** → encaissez → donnez le reçu. |
+| **Client** : charger | Le client paie d'avance : sachets (+ « Bonus » à partir de 50) + prix → **« Encaisser et charger »** → encaissez → donnez le reçu. 100 achetés + 4 de bonus : la carte reçoit 104. |
 | **Client** : retirer | Vérifiez le nom affiché → quantité → **« Retirer et imprimer le bon »**. |
 | **Client** : relevé | Bouton **« Relevé »** sur la fiche → **Imprimer**. |
 
-!> **Jamais :** charger la carte du client « Anonyme » (c'est refusé), servir sans carte, remettre le bon d'un ticket sans vérifier la personne et la voiture, refaire une feuille de tournée au lieu de la réimprimer.
+!> **Jamais :** donner un bonus qui n'a pas été décidé, charger la carte du client « Anonyme » (c'est refusé), servir sans carte, remettre le bon d'un ticket sans vérifier la personne et la voiture, refaire une feuille de tournée au lieu de la réimprimer.
 
 ## En cas de problème
 
@@ -89,7 +93,7 @@
 ## Votre journée
 
 1. **Le matin :** ouvrez le service de chaque personne de l'usine qui arrive (**Stocks → Sachets → Services de l'usine**) ; validez les demandes des revendeurs (**Revendeurs → Revendeurs du jour**).
-2. **Pendant la journée :** aidez la caisse, ouvrez les **tickets**, suivez les **tournées** et le **stock**.
+2. **Pendant la journée :** aidez la caisse, ouvrez les **tickets**, imprimez les **feuilles de tournée des commandes** (avec le bonus de chacune), suivez les **tournées** et le **stock**.
 3. **Le soir :** recevez les remises d'argent (**Caisse → À recevoir**), validez les **commandes livrées**, faites la **vente des tickets** livrés, clôturez votre propre caisse.
 
 ## Les gestes essentiels
@@ -102,8 +106,10 @@
 | Voir tous les chargements d'un revendeur (il a rechargé dans la journée) | **Revendeurs du jour** → badge « N chargements » → **« Détail »** : un chargement par ligne, total en bas. Une nouvelle demande se valide comme celle du matin. |
 | Revendeur sans téléphone le soir | **Revendeurs du jour** → **« Clôture de secours »** (motif obligatoire). |
 | Recevoir l'argent | **Caisse → À recevoir** → comptez → **« Reçu »** (s'il manque de l'argent : **« Refuser »** + motif). Où est l'argent : **Caisse → Suivi**. |
-| Ouvrir un ticket | **Tickets** → « Client », « Quantité », « Nom chauffeur », « Marque voiture » → **« Ajouter »**. La caissière remettra le bon. |
-| Vente d'un ticket livré (soir) | **Tickets** → « Actions » → **« Effectuer vente »** → date et montant reçu. |
+| Ouvrir un ticket | **Tickets** → « Client », « Quantité », « Bonus » (à partir de 50 sachets), « Nom chauffeur », « Marque voiture » → **« Ajouter »**. La caissière remettra le bon. |
+| Vente d'un ticket livré (soir) | **Tickets** → « Actions » → **« Effectuer vente »** → date et montant reçu. Le client paie ce qu'il a retiré, sans dépasser ce qu'il a acheté : le bonus n'est pas payé. |
+| Nouveau client à la caisse | La caissière ne crée pas de client : elle vous appelle. **Paramètres → Clients** → Nom, Prénom, Téléphone → **« Ajouter »**. Le message donne son **numéro** (« Client créé : n° 125 ») : donnez-le au client ; la prochaine fois, il le dit à la caisse et on le retrouve tout de suite. |
+| Préparer la tournée des commandes | **Commandes → Commandes du jour** → cochez ce que le livreur emporte → tapez le **« Bonus »** de chaque commande de 50 sachets ou plus (0 s'il n'y en a pas) → **« Imprimer la feuille de tournée »** → chauffeur, immatriculation → **« Imprimer »**. Un seul bonus par commande. |
 | Valider une commande livrée (soir) | **Commandes → Gestion des commandes** → **« Valider »** sur la commande (après le retour de la tournée). |
 | Ouvrir / fermer le service d'une personne de l'usine | **Stocks → Sachets → Services de l'usine** → **« Ouvrir le service »** ; le soir, quand elle a touché « Terminer mon service » (ligne jaune) → **« Confirmer la fermeture »**. **« Rapport »** → **« Télécharger en PDF »**. |
 | Suivre les tournées | **Stocks → Sachets → Tournées** (pastille = en retard ; départ et retour **en secours** si la tablette est en panne). |
@@ -111,7 +117,7 @@
 | Un revendeur ne peut pas clôturer (« vente refusée ») | **Revendeurs → Envois refusés** → **« Forcer l'acceptation »** (sachets vraiment partis) ou **« Rejeter »** + motif. |
 | Un revendeur a pris une commande mais ne vient pas | **Commandes du jour** (ou Gestion des commandes) → **« Libérer »** + motif, puis prévenez-le. |
 
-!> **Jamais :** recevoir une remise (« Reçu ») sans avoir compté l'argent ; valider une commande avant le retour de sa tournée.
+!> **Jamais :** recevoir une remise (« Reçu ») sans avoir compté l'argent ; valider une commande avant le retour de sa tournée. Une commande part et revient **en entier** : pas de livraison à moitié.
 
 # Administrateur
 
@@ -132,6 +138,7 @@
 | Vérifier les anomalies | **Revendeurs → À vérifier** : retours avec surplus, clôtures de secours, opérations de l'usine en conflit → **« Marquer vérifiée »**. |
 | Annuler une perte | **Stocks → Sachets → Pertes et casse** → annuler (motif). |
 | Anciennes données des revendeurs | **Revendeurs → Suivi des revendeurs** → « Anciennes données — En attente de validation ». |
+| Suivre les bonus des clients | **Bonus clients → Détail des bonus** (période, personne, origine) ou **Par utilisateur** (part offerte de chacun) → **« Imprimer / PDF »**. |
 | Paie | **Paie** → Salaires de base, Avances & retenues, Salaires. |
 | Sauvegardes et rapports | **Système → Sauvegardes**, **Système → Rapports d'activité**. |
 
@@ -141,7 +148,7 @@
 2. **Revendeurs → À vérifier** : regardez les anomalies.
 3. **Revendeurs → Dettes revendeurs** : suivez les dettes en sachets.
 4. Le menu affiche « Disponible » : **en rouge**, on a vendu plus que le stock.
-5. Chaque semaine : demandez un **inventaire** à l'usine.
+5. Chaque semaine : demandez un **inventaire** à l'usine, et regardez **Bonus clients → Par utilisateur** (une « part offerte » bien plus haute que les autres mérite une question).
 
 # Direction
 
@@ -183,13 +190,13 @@
 | Erreur de remise | Sur le bon → **« Ramener des sachets »** + motif. |
 | Charger un revendeur | **Livraisons → Revendeurs** → scannez son bon ou **« Charger »** → comptez → **« Charger N sachets »**. **Tout, sans rien changer.** |
 | Retour du soir d'un revendeur | **Livraisons → Revendeurs → Retours à faire → « Retour »** → comptez d'abord → tapez ce qu'il ramène → **« Enregistrer le retour »**. |
-| Départ d'une tournée | Scannez la feuille → baissez une ligne s'il manque du stock → **« Charger N sachets »**. |
-| Retour d'une tournée | Rescannez la feuille → tapez ce qui **revient** pour chaque client (ou « Tout a été livré ») → **« Enregistrer le retour »**. |
+| Départ d'une tournée | Scannez la feuille → **commande** : « Tout charger (106) » (bonus compris) ou « Ne pas charger » ; **réservation** : baissez une ligne s'il manque du stock → **« Charger N sachets »**. |
+| Retour d'une tournée | Rescannez la feuille → **commande** : « Tout livré » ou « Tout revenu » ; **réservation** : tapez ce qui **revient** (ou « Tout a été livré ») → **« Enregistrer le retour »**. |
 | Production / pertes / inventaire | Onglet **Stock** → la tuile correspondante. |
 | Écran « Votre service n'est pas ouvert » | Demandez au gestionnaire de l'ouvrir → **« Vérifier »**. |
 | Finir ma journée | Onglet **Moi** → **« Terminer mon service »** → **« Terminer »**. Trop tôt ? **« Annuler la fin de mon service »** (tant que le gestionnaire n'a pas confirmé). |
 
-!> **Jamais :** remettre des sachets sans scan ; remettre sur un bon « Annulé » ou « Soldé » ; charger un revendeur à moitié (le gestionnaire doit d'abord modifier son bon) ; déclarer des sachets abîmés en « retour » (c'est une **perte**) ; travailler sous le nom d'un collègue.
+!> **Jamais :** décider d'un bonus (c'est le bureau qui décide : vous chargez ce qui est écrit) ; charger ou rentrer une commande à moitié ; remettre des sachets sans scan ; remettre sur un bon « Annulé » ou « Soldé » ; charger un revendeur à moitié (le gestionnaire doit d'abord modifier son bon) ; déclarer des sachets abîmés en « retour » (c'est une **perte**) ; travailler sous le nom d'un collègue.
 
 ## Sans réseau
 

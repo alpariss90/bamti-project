@@ -39,7 +39,8 @@
           <select class="form-select select2-client" id="id_client" name="id_client" required>
             <option value="">-- Choisir un client --</option>
             <% clients.forEach(client => { %>
-              <option value="<%= client.id %>"><%= client.nom %> <%= client.prenom || '' %></option>
+              <%# Numéro du client devant le nom : taper le numéro trouve directement le client (partials/footer.ejs) %>
+              <option value="<%= client.id %>" data-numero="<%= client.id %>"><%= client.id %> — <%= client.nom %> <%= client.prenom || '' %></option>
             <% }) %>
           </select>
           <div class="invalid-feedback">Veuillez sélectionner un client.</div>
