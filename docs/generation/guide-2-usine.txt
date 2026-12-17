@@ -246,14 +246,16 @@ Sans cette validation, le revendeur n'apparaît pas dans « À charger ».
 
 **Qui :** usine. Le gestionnaire voit en lecture seule.
 
-**Avant :** la caissière a imprimé la **feuille de tournée** sur le web (« Commandes du jour » ou « Réservations du jour »), avec le livreur et le véhicule. La feuille porte un QR.
+**Avant :** le bureau a imprimé la **feuille de tournée** sur le web, avec le livreur et le véhicule : l'admin ou le gestionnaire pour les **commandes** (avec le bonus de chaque commande), la caissière pour les **réservations**. La feuille porte un QR.
+
+> **Commandes : tout ou rien.** Une commande part **en entier** (bonus compris) ou ne part pas, et revient **en entier** ou est **tout livrée**. Il n'y a jamais de chargement ni de retour à moitié pour une commande. Les réservations, elles, peuvent être baissées ou revenir en partie.
 
 ### Le départ (chargement du matin)
 
 1. Scannez le QR de la feuille (onglet Scanner, ou **« Livraisons »** → **« Tournées »** → **« Scanner une feuille de tournée »**). Feuille perdue ou QR abîmé : touchez la feuille dans la carte **« À charger »**.
-2. L'écran **« Tournée »** liste les clients avec la quantité prévue.
-3. Si un client est passé à l'usine entre-temps, la ligne affiche « Déjà retiré en partie à l'usine : reste N » et se règle sur le reste.
-4. **S'il manque du stock**, baissez une ou plusieurs lignes avec − (jusqu'à 0).
+2. L'écran **« Tournée »** liste les clients avec la quantité à charger. Une commande avec bonus affiche le total (ex. **106**) et, en vert, « 100 + 6 de bonus offert ».
+3. **Commande** : deux boutons, **« Tout charger (106) »** (choisi au départ) ou **« Ne pas charger »** (si le stock manque, le client ne la recevra pas aujourd'hui). Si le client a déjà pris une partie à l'usine, la ligne affiche « Déjà retiré en partie à l'usine (reste N) : cette commande ne part pas » et reste à 0.
+4. **Réservation** : si un client est passé à l'usine entre-temps, la ligne affiche « Déjà retiré en partie à l'usine : reste N » et se règle sur le reste. **S'il manque du stock**, baissez une ou plusieurs lignes avec − (jusqu'à 0).
 5. Touchez **« Charger N sachets »**, puis **« Charger »**.
 
 > **Après :** les sachets sortent du stock et la tournée passe à « Partie ». **Elle devra obligatoirement être rentrée le soir.**
@@ -263,16 +265,22 @@ Sans cette validation, le revendeur n'apparaît pas dans « À charger ».
 **Avant :** le livreur rapporte la feuille, avec la colonne « Livré » remplie et les signatures des clients.
 
 1. Rescannez la feuille, ou touchez-la dans la carte **« À rentrer »**.
-2. Pour chaque client, comptez ce qui **revient** et tapez-le dans **« Revenu »** (0 si tout est livré). Si tout a été livré, touchez **« Tout a été livré (0 partout) »**.
+2. Pour chaque client, comptez ce qui **revient** :
+  - **commande** : touchez **« Tout livré »** ou **« Tout revenu (106) »** (bonus compris) ;
+  - **réservation** : tapez-le dans **« Revenu »** (0 si tout est livré).
+  Si tout a été livré partout, touchez **« Tout a été livré (0 partout) »**.
 3. Le **livré** se calcule tout seul : comparez-le avec la colonne « Livré » de la feuille papier.
 4. Ajoutez un commentaire si besoin, touchez **« Enregistrer le retour »**, puis **« Enregistrer »**.
 
-> **Après :** ce qui revient rentre en stock et la tournée passe à « Rentrée ». Une **réservation** livrée en entier passe toute seule à « livrée ». Pour une **commande**, le bureau devra ensuite la **valider** sur le web (vente du livré). Un client pas entièrement livré garde le reste sur son bon et pourra repartir dans une autre tournée.
+> **Après :** ce qui revient rentre en stock et la tournée passe à « Rentrée ». Une **réservation** livrée en entier passe toute seule à « livrée ». Pour une **commande**, le bureau devra ensuite la **valider** sur le web (vente du livré ; le bonus n'est pas payé). Une commande revenue en entier perd son bonus et pourra repartir dans une autre tournée ; une réservation pas entièrement livrée garde le reste sur son bon.
 
 |~ 45 | 55 |
 | Message | Ce qu'il faut faire |
 |---|---|
 | « Rien à charger : toutes les lignes sont à 0. » | Mettez au moins une ligne au-dessus de 0. |
+| « <client> : chargez toute la commande (106 sachets) ou rien. » / « Bon … : chargez toute la ligne (106 sachets, dont 6 de bonus) ou 0. » | Une commande part en entier ou pas du tout. |
+| « <client> : il ne reste que N sachet(s) sur ce bon (retiré en partie à l'usine) : ne chargez pas cette commande. » | Mettez « Ne pas charger » et prévenez le bureau. |
+| « <client> : pas de retour partiel pour une commande (tout livré ou tout revenu). » | Choisissez « Tout livré » ou « Tout revenu ». |
 | « Cette tournée est déjà partie. » / « … déjà rentrée. » | Le départ (ou le retour) a déjà été fait. |
 | « Cette feuille a été annulée sur le web : rien à charger. » | Ne rien charger : demandez une nouvelle feuille au bureau. |
 | « <client> : N revenu(s) pour M chargé(s). » | Il revient plus que ce qui était chargé : recomptez. |
@@ -413,7 +421,7 @@ Tant que le gestionnaire n'a pas confirmé, touchez **« Annuler la fin de mon s
 | La caisse imprime le bon (vente, carte, ticket « Remettre le bon ») | Retire les sachets | Ticket : passe à « LIVRE » tout seul ; le soir, la caissière fait « Effectuer vente » |
 | Le revendeur fait sa demande ; le gestionnaire la valide sur le web | Charge en totalité | Le revendeur peut vendre dans son application |
 | Le revendeur clôture sa journée et remet l'argent (ou clôture de secours du gestionnaire) | Retour du soir | Dette ou anomalie suivies sur le web par l'administrateur |
-| La caissière imprime la feuille de tournée | Départ, puis retour | Commandes à valider sur le web ; réservations « livrées » toutes seules |
+| L'admin ou le gestionnaire imprime la feuille des commandes (avec les bonus) ; la caissière celle des réservations | Départ, puis retour (commandes : tout ou rien) | Commandes à valider sur le web ; réservations « livrées » toutes seules |
 | — | Production, pertes, inventaire | Annulation d'une perte : administrateur (web) |
 | Le gestionnaire ouvre votre service (web) | Travaille, puis « Terminer mon service » | Le gestionnaire confirme la fermeture et peut imprimer le rapport (web) |
 

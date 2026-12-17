@@ -50,8 +50,9 @@ exports.createOrUpdate = async (req, res) => {
       await client.update({ nom, prenom, telephone, adresse });
       return redirectWithMessage(req, res, 'Client mis à jour avec succès.', 'warning');
     } else {
-      await Client.create({ nom, prenom, telephone, adresse });
-      return redirectWithMessage(req, res, 'Client ajouté avec succès.', 'success');
+      const nouveau = await Client.create({ nom, prenom, telephone, adresse });
+      // Le numéro (id) est donné au client : à la caisse, on le retrouve en tapant ce numéro
+      return redirectWithMessage(req, res, `Client créé : n° ${nouveau.id} (à donner au client).`, 'success');
     }
   } catch (err) {
     console.error('Erreur lors de la création/mise à jour :', err);

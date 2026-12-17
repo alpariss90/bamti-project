@@ -1,24 +1,32 @@
 -- ════════════════════════════════════════════════════════════════════════════
--- Mise à jour de la base de PRODUCTION (bamti_online) — préparé le 2026-12-12
--- D'après la sortie de « node scripts/verifierBase.js » sur le VPS (11 tables, 19 colonnes, 4 listes de valeurs).
--- Contenu : points d à u du « DÉPLOIEMENT GLOBAL » de commandes.txt (a, b, c déjà en production).
+-- Mise à jour de la base de PRODUCTION (bamti_new, anciennement bamti_online) — préparé le 2026-12-17
+-- UN SEUL FICHIER : points d à y du « DÉPLOIEMENT GLOBAL » de commandes.txt (a, b, c déjà en production).
+--   d à u : revendeur (uuid, journée, commandes, envois refusés), cartes, stock réel, tournées, tickets, usine ;
+--   v à y : bonus clients (ventes, tickets, tournées de commandes, suivi).
+-- D'après « node scripts/verifierBase.js » sur le VPS le 2026-12-17 : 11 tables, 24 colonnes, 4 listes de valeurs.
+-- Remplace maj_prod_20261212.sql et maj_prod_bonus_20261217.sql (fusionnés ici).
 -- ════════════════════════════════════════════════════════════════════════════
 --
 -- AVANT :
 --   1. Les revendeurs ont tous appuyé sur « Synchroniser » avec l'ANCIENNE application (plus rien en attente).
---   2. Sauvegarde :  mysqldump -u UTILISATEUR -p bamti_online > sauvegarde_avant_maj_20261212.sql
+--   2. Sauvegarde :  mysqldump -u UTILISATEUR -p bamti_new > sauvegarde_avant_maj_20261217.sql
 --      (garder le fichier hors du serveur)
 --   3. NE PAS redémarrer l'application avant la fin de ce script.
 --
 -- EXÉCUTION (depuis le dossier qui contient ce fichier) :
---   mysql -u UTILISATEUR -p --default-character-set=utf8mb4 bamti_online < maj_prod_20261212.sql
+--   mysql -u UTILISATEUR -p --default-character-set=utf8mb4 bamti_new < maj_prod_20261217.sql
 --   Le script s'arrête à la première erreur : NE PAS le relancer en entier, noter le message et le point
---   (d, e, f…) où il s'est arrêté (les points d'avant sont passés).
+--   (d, e, f… y) où il s'est arrêté (les points d'avant sont passés).
 --
 -- APRÈS :
 --   node scripts/verifierBase.js  → doit répondre « Tout est en place »
 --   (l'avertissement sur le fuseau MySQL UTC+0 est normal en production : db.js SANS timezone).
---   Puis déployer le code, npm install, redémarrer (voir commandes.txt, points 4 et suivants).
+--   Puis vérifier config/stock.js (bonsActifs) et config/usine.js (servicesActifs), déployer le code, npm install,
+--   redémarrer, et installer la nouvelle « BAMTI Usine » sur toutes les tablettes LE MÊME JOUR
+--   (voir commandes.txt, points 4 et suivants, et la section « Bonus clients : mise en service »).
+--
+-- Tout est AJOUT (nouvelles tables, colonnes vides ou à 0 par défaut, listes de valeurs élargies) : l'ancien code
+-- continue de fonctionner sur la base mise à jour.
 -- ════════════════════════════════════════════════════════════════════════════
 
 SET NAMES utf8mb4;
@@ -381,6 +389,37 @@ CREATE TABLE IF NOT EXISTS `services_usine` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 
+
+-- ── v. Bonus clients, fonctionnalité 1 : ventes ──
+-- Sachets offerts (à partir de 50 sachets, moins du dixième, jamais pour « Anonyme ») ; le client paie la quantité.
+ALTER TABLE `ventes`
+  ADD COLUMN `bonus` int(11) NOT NULL DEFAULT 0 AFTER `quantite`;
+ALTER TABLE `ventes_annuler`
+  ADD COLUMN `bonus` int(11) NOT NULL DEFAULT 0 AFTER `quantite`;
+
+
+-- ── w. Bonus clients, fonctionnalité 3 : tickets ──
+-- Le ticket garde son bonus ; le bon d'enlèvement aussi (quantité due = quantité + bonus).
+ALTER TABLE `tickets`
+  ADD COLUMN `bonus` int(11) NOT NULL DEFAULT 0 AFTER `quantite`;
+ALTER TABLE `bons_enlevement`
+  ADD COLUMN `bonus` int(11) NOT NULL DEFAULT 0 AFTER `quantite_due`;
+
+
+-- ── x. Bonus clients, fonctionnalité 4 : tournées de commandes ──
+-- Bonus de chaque ligne de la feuille de tournée (saisi par l'admin ou le gestionnaire à la création).
+ALTER TABLE `tournee_lignes`
+  ADD COLUMN `bonus` int(11) NOT NULL DEFAULT 0 AFTER `quantite_prevue`;
+
+
+-- ── y. Bonus clients, fonctionnalité 6 : suivi des bonus ──
+-- D'où vient le bonus d'une vente (pour le compter une fois) et qui a créé le ticket (qui a décidé son bonus).
+ALTER TABLE `ventes`
+  ADD COLUMN `bonus_origine` enum('vente','carte','ticket','commande') DEFAULT NULL AFTER `bonus`;
+ALTER TABLE `tickets`
+  ADD COLUMN `id_user` int(11) DEFAULT NULL AFTER `id_user_remise`;
+
+
 -- ── Contrôles (lecture seule) : point d, ÉTAPE 3 ──
 -- Versements en attente alors que leur vente est déjà validée (resteront « en attente » : à traiter à la main) :
 SELECT pt.id, pt.montant, pt.date, vt.id AS id_vente_tmp, vt.user, vt.date_vente
@@ -394,3 +433,20 @@ FROM `ventes_tmp` vt
 WHERE vt.is_sync = 0
 GROUP BY vt.user, vt.date_vente
 ORDER BY vt.date_vente;
+
+
+-- ── Contrôles des bonus (lecture seule) ──
+SHOW COLUMNS FROM `ventes` LIKE 'bonus%';
+SHOW COLUMNS FROM `ventes_annuler` LIKE 'bonus';
+SHOW COLUMNS FROM `tickets` LIKE 'bonus';
+SHOW COLUMNS FROM `tickets` LIKE 'id_user';
+SHOW COLUMNS FROM `bons_enlevement` LIKE 'bonus';
+SHOW COLUMNS FROM `tournee_lignes` LIKE 'bonus';
+
+
+-- ── Retour arrière des bonus, points v à y (NE PAS exécuter sauf décision) ──
+-- ALTER TABLE `ventes` DROP COLUMN `bonus_origine`, DROP COLUMN `bonus`;
+-- ALTER TABLE `ventes_annuler` DROP COLUMN `bonus`;
+-- ALTER TABLE `tickets` DROP COLUMN `id_user`, DROP COLUMN `bonus`;
+-- ALTER TABLE `bons_enlevement` DROP COLUMN `bonus`;
+-- ALTER TABLE `tournee_lignes` DROP COLUMN `bonus`;

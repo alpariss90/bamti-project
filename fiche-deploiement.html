@@ -111,7 +111,7 @@
     <ul class="cases">
       <li><input type="checkbox" id="c1"><label for="c1"><strong>1. Sauvegarde</strong> de la base de production (<code>mysqldump</code>) et copie du fichier <strong>hors du serveur</strong>.</label></li>
       <li><input type="checkbox" id="c2"><label for="c2"><strong>2. Contrôle</strong> depuis <code>server/</code> : <code>node scripts/verifierBase.js</code> → noter ce qui manque ; comparer l'heure affichée avec une montre.</label></li>
-      <li><input type="checkbox" id="c3"><label for="c3"><strong>3. SQL</strong> : exécuter les sections manquantes de <code>commandes.txt</code>, dans l'ordre de la liste (points a à y ; une section déjà passée se saute). Production : <code>maj_prod_20261212.sql</code> (d à u) puis <code>maj_prod_bonus_20261217.sql</code> (v à y).
+      <li><input type="checkbox" id="c3"><label for="c3"><strong>3. SQL</strong> : exécuter les sections manquantes de <code>commandes.txt</code>, dans l'ordre de la liste (points a à y ; une section déjà passée se saute). Production (base <code>bamti_new</code>) : un seul fichier, <code>server/maj_prod_20261217.sql</code> (points d à y).
         <span class="sous">Ne pas exécuter en production : la création de bamti_test, la vue situation_detail_vente, les requêtes de contrôle.</span></label></li>
       <li><input type="checkbox" id="c4"><label for="c4"><strong>4. Recontrôle</strong> : <code>node scripts/verifierBase.js</code> doit répondre <strong>« Tout est en place »</strong>. <span class="attention">Sinon : on s'arrête là.</span></label></li>
       <li><input type="checkbox" id="c5"><label for="c5"><strong>5. Code serveur</strong> déployé, puis <code>npm install</code> (nouvelle dépendance bwip-js).</label></li>

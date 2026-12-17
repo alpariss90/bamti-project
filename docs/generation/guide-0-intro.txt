@@ -1,6 +1,6 @@
 @titre Guide utilisateur
 @soustitre Site de gestion (web) · Application « BAMTI Usine » · Application revendeur
-@meta Version 1 — novembre 2026
+@meta Version 2 — décembre 2026
 @meta À garder près du poste de travail
 
 # Avant de commencer

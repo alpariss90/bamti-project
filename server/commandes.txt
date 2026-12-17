@@ -1225,7 +1225,7 @@ ALTER TABLE `journees_revendeur`
 --    VÉRIFIER server/config/usine.js : servicesActifs: false tant que la nouvelle APK « BAMTI Usine » n'est pas sur
 --    TOUTES les tablettes et que les services des personnes présentes ne sont pas ouverts (voir la section
 --    « Services de l'usine : mise en service » à la fin de ce fichier).
---    BONUS CLIENTS (2026-12-17) : SQL v, w, x, y (fichier prêt pour la production : server/maj_prod_bonus_20261217.sql),
+--    BONUS CLIENTS (2026-12-17) : SQL v, w, x, y (production : tout est dans server/maj_prod_20261217.sql, points d à y),
 --    puis serveur ET nouvelle APK « BAMTI Usine » LE MÊME JOUR (voir « Bonus clients : mise en service » à la fin).
 --    LE JOUR DE LA BASCULE (après l'inventaire initial et bonsActifs: true), une seule fois, depuis server/ :
 --        node scripts/bascule.js
@@ -1827,8 +1827,8 @@ ALTER TABLE `tickets`
 
 -- ════════════════════════════════════════════════════════════════════════════
 -- ── Bonus clients : fonctionnalité 7, MISE EN SERVICE (2026-12-17) ──
--- AUCUN SQL de plus (points v, w, x, y ci-dessus). Pour la production : server/maj_prod_bonus_20261217.sql
--- (les quatre points, avec les contrôles), à passer APRÈS maj_prod_20261212.sql.
+-- AUCUN SQL de plus (points v, w, x, y ci-dessus). Pour la production (base bamti_new) : server/maj_prod_20261217.sql
+-- (UN SEUL fichier : points d à y, avec les contrôles et le retour arrière des bonus).
 -- Documents : server/fiche-bonus.html (le patron : les règles, qui fait quoi, où voir le suivi) ;
 -- server/fiche-caisse.html (champ Bonus à la vente et à la carte ; feuilles de commandes créées par le gestionnaire
 -- ou le patron, la caissière réimprime) ; usine/fiche-usine.html (commande : tout ou rien) ; fiche-deploiement.html.

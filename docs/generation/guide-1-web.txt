@@ -4,6 +4,7 @@
 
 Le site de gestion est l'outil du bureau, de la caisse et de la direction. Il sert à :
 - vendre, encaisser et imprimer les reçus (avec le bon d'enlèvement que l'usine scanne) ;
+- offrir un **bonus** (sachets gratuits) aux gros acheteurs, et suivre qui l'a donné ;
 - gérer les commandes, les réservations, les tickets et les feuilles de tournée ;
 - lire les cartes (carte famille orange, carte client bleue) ;
 - clôturer la caisse chaque soir et remettre l'argent ;
@@ -66,7 +67,7 @@ Depuis la mise en service des bons d'enlèvement, **la caisse ne fait plus sorti
 |~ 20 | 45 | 35 |
 | Profil | Ce qu'il fait sur le site | Sections à lire |
 |---|---|---|
-| **Admin** | Presque tout (sauf le tableau de bord) : valide, annule, règle les plafonds, reçoit l'argent, gère les comptes et la paie. Il consulte le stock d'eau mais ne fait ni production, ni retrait, ni perte, ni inventaire | Tout le chapitre |
+| **Admin** | Presque tout (sauf le tableau de bord) : valide, annule, règle les plafonds, reçoit l'argent, gère les comptes et la paie, suit les bonus des clients. Il consulte le stock d'eau mais ne fait ni production, ni retrait, ni perte, ni inventaire | Tout le chapitre |
 | **Gestionnaire** | Gestion courante : ventes, commandes, tickets, caisse, revendeurs, cartes, dépenses, personnel, congés ; saisies de secours pour l'usine | 1.2 à 1.16, 1.18 (sauf membres de la famille), 1.19 (logs), 1.20 (sauvegardes) |
 | **Caissier** | Ventes du jour, commandes, réservations, tickets (« Remettre le bon »), cartes, clôture de sa caisse | 1.2, 1.3 (ventes du caissier), 1.4 à 1.8 |
 | **Magasinier** | Matières premières (rouleaux, emballage) et matériel | 1.2, 1.12, 1.13 |
@@ -186,6 +187,31 @@ La page imprimée porte le mois et la date d'impression ; les boutons n'y figure
 
 Chaque vente (type « Usine » ou « Livrée ») crée un **bon d'enlèvement**. Le reçu imprimé porte le QR du bon : c'est ce reçu que le client présente à l'usine. La vente ne fait pas baisser le stock : c'est le scan à l'usine qui fait sortir les sachets.
 
+### Le bonus des clients (sachets offerts)
+
+Un **bonus** est un nombre de sachets **offerts** à un client qui achète beaucoup. Il est décidé au bureau, jamais à l'usine. Il existe pour les **ventes**, les **chargements de carte client**, les **tickets** et les **commandes livrées en tournée**.
+
+- Le champ **« Bonus (sachets offerts) »** apparaît tout seul dès que la quantité atteint **50 sachets**. Il est alors **obligatoire** : tapez le bonus, ou **0** s'il n'y en a pas. Il n'est jamais rempli à l'avance.
+- Le bonus doit rester **en dessous du dixième** de la quantité. L'aide sous le champ le rappelle : « 0 s’il n’y en a pas — au plus 9 » pour 100 sachets.
+- **Jamais de bonus pour le client « Anonyme »** : le champ ne s'affiche pas.
+- Le client **paie la quantité seulement**. Le bonus sort de l'usine **en plus** : le bon d'enlèvement porte la quantité + le bonus.
+
+|~ 25 | 15 | 15 | 15 | 15 | 15 |
+| Quantité achetée | 50 | 100 | 150 | 200 | 500 |
+|---|---|---|---|---|---|
+| Bonus au plus | 4 | 9 | 14 | 19 | 49 |
+
+> Chaque bonus porte le nom de la personne qui l'a décidé. L'administrateur les voit tous (voir « Suivi des bonus (admin) » plus bas).
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Saisissez le bonus (0 s’il n’y en a pas) : il est obligatoire à partir de 50 sachets. » | Tapez le bonus, ou 0. |
+| « Le bonus doit rester inférieur au dixième de la quantité (au plus N pour Q sachets). » | Baissez le bonus à N au plus. |
+| « Le bonus doit être un nombre entier de sachets (0 ou plus). » | Tapez un nombre entier. |
+| « Pas de bonus pour le client « Anonyme ». » | Mettez 0, ou choisissez le vrai client. |
+| « Pas de bonus en dessous de 50 sachets. » | Mettez 0 : la quantité est trop petite. |
+
 ### Vendre (profil caissier)
 
 **Qui :** caissier.
@@ -194,16 +220,18 @@ Chaque vente (type « Usine » ou « Livrée ») crée un **bon d'enlèvement**.
 
 La page « Gestion des ventes » affiche en haut le **« Montant du jour »** : le total de vos ventes saisies aujourd'hui.
 
-1. **« Client »** : choisissez le client. Pour un client de passage, choisissez **« Anonyme »**.
+1. **« Client »** : choisissez le client. Chaque client s'affiche avec son **numéro** devant le nom (« 125 — Moussa Ali »). Si le client donne son numéro, tapez-le : seul ce client sort, appuyez sur **Entrée**. Sinon, tapez son nom. Pour un client de passage, choisissez **« Anonyme »**.
 2. **« Type de vente »** : **« Usine »** (le client prend ses sachets à l'usine) ou **« Livrée »** (on lui livre).
 3. Si la vente est « Livrée », tapez le **« Livreur »** (obligatoire).
-4. **« Qté »** : le nombre de sachets.
+4. **« Qté »** : le nombre de sachets. À partir de 50 sachets, remplissez aussi le **« Bonus (sachets offerts) »** (0 s'il n'y en a pas ; voir « Le bonus des clients » ci-dessus).
 5. **« Prix unitaire »** : le prix d'un sachet en FCFA.
 6. **« Paiement »** : seulement **« Total »** (le caissier encaisse toujours tout).
 7. Cliquez sur **« Ajouter »**. La vente est datée d'aujourd'hui.
 8. Encaissez l'argent.
 9. Dans le bandeau vert, cliquez sur **« Imprimer le reçu »**. Une page s'imprime avec **deux copies** : la « COPIE CLIENT » (avec le QR) et la « COPIE CAISSIER » (sans QR, « Copie caissier : ne permet pas de retirer les sachets. »).
 10. Découpez sur la ligne « ✂ découper ici ». Donnez la **copie client** au client, gardez la **copie caissier**.
+
+Avec un bonus, le reçu ajoute la ligne **« + 6 bonus offert »** à 0 FCFA et **« Sachets à retirer à l’usine : 100 + 6 = 106 »**. Dans la liste, la quantité porte le badge vert **« + 6 bonus »**.
 
 > **Après :** le client va à l'usine avec sa copie client ; l'usine scanne le QR et lui remet les sachets (il peut les prendre en plusieurs fois). L'argent est dans **votre** caisse du jour : vous devrez la clôturer le soir (voir 1.7). La liste en bas de page ne montre que **vos** ventes.
 
@@ -226,9 +254,9 @@ La page « Gestion des ventes » affiche en haut le **« Montant du jour »** : 
 
 **Où :** menu → **Ventes** → **« Nouvelle vente / liste »**.
 
-1. **« Client »** : choisissez le client (« -- Choisir un client -- »), ou « Anonyme ».
+1. **« Client »** : choisissez le client (« -- Choisir un client -- »), ou « Anonyme ». Comme à la caisse, vous pouvez taper le **numéro du client** (seul ce client sort) ou son nom.
 2. **« Type de vente »** : « Livrée » ou « Usine ». Pour « Livrée », tapez le **« Livreur »** (« Nom du livreur »).
-3. **« Qté »** et **« Prix unitaire »** : le **« Montant total »** se calcule tout seul.
+3. **« Qté »** et **« Prix unitaire »** : le **« Montant total »** se calcule tout seul (sur la quantité, jamais sur le bonus). À partir de 50 sachets, remplissez le **« Bonus (sachets offerts) »** (0 s'il n'y en a pas).
 4. **« Paiement »** :
   - **« Total »** : le client paie tout ;
   - **« Échelonner »** : le client paie une partie. Tapez le **« Montant reçu »** (« 0 si rien payé »). Il paiera le reste plus tard par des versements.
@@ -260,7 +288,7 @@ La page « Gestion des ventes » affiche en haut le **« Montant du jour »** : 
 - Vente au comptant : le bouton **« print »** réimprime le reçu.
 - Vente échelonnée : menu **« Actions »** → **« Faire un versement »** (s'il reste à payer), **« Détails »**, **« Imprimer »**.
 
-Le reçu porte : « Reçu N° REC-… », le client, le type de vente, le paiement (Comptant ou Échelonné), la quantité, le prix, le montant, et le cadre **« Bon d'enlèvement »** (QR, numéro, « Sachets à retirer : N », ou « Retirés : … — Reste : … », ou « ENTIÈREMENT RETIRÉ »), puis « Montant total », « Montant payé », « Reste à payer » (« SOLDÉ »). Un bon annulé n'a plus de cadre.
+Le reçu porte : « Reçu N° REC-… », le client, le type de vente, le paiement (Comptant ou Échelonné), la quantité, le prix, le montant, et le cadre **« Bon d'enlèvement »** (QR, numéro, « Sachets à retirer : N », ou « Retirés : … — Reste : … », ou « ENTIÈREMENT RETIRÉ »), puis « Montant total », « Montant payé », « Reste à payer » (« SOLDÉ »). Un bon annulé n'a plus de cadre. Une vente avec bonus montre en plus « + N bonus offert » et « Sachets à retirer à l’usine : Q + N = total ».
 
 ### Faire un versement (client qui paie une partie de sa dette)
 
@@ -301,7 +329,7 @@ Le reçu porte : « Reçu N° REC-… », le client, le type de vente, le paieme
 3. Cliquez sur **« Confirmer l'annulation »**.
 4. **Rendez l'argent au client** et reprenez son reçu.
 
-> **Après :** la vente part dans « Ventes annulées », ses paiements sont supprimés et son bon est **annulé** : l'usine ne peut plus rien remettre avec ce reçu. Pour une réservation, le bon de la réservation est annulé aussi.
+> **Après :** la vente part dans « Ventes annulées » (avec son bonus), ses paiements sont supprimés et son bon est **annulé** : l'usine ne peut plus rien remettre avec ce reçu. Pour une réservation, le bon de la réservation est annulé aussi. Le bonus d'une vente annulée n'est plus compté dans le suivi des bonus.
 
 !> Si la journée de caisse de la personne qui avait encaissé est **déjà clôturée**, le montant clôturé ne change pas. Prévenez-la : elle devra l'expliquer dans le commentaire de sa remise, et vous en tiendrez compte à la réception.
 
@@ -339,15 +367,49 @@ La liste montre chaque vente annulée : « Client », « Type vente », « Qté 
 
 ✓> Imprimez la liste des redevables chaque semaine pour relancer les clients.
 
+### Suivi des bonus (admin)
+
+**Qui :** admin seulement.
+
+**Où :** menu → **Bonus clients** → **« Détail des bonus »** ou **« Par utilisateur »**.
+
+Chaque bonus est compté **une seule fois**, là où il a été décidé, avec **la personne qui l'a décidé** :
+
+|~ 25 | 40 | 35 |
+| Origine | Donné par | Date |
+|---|---|---|
+| Vente | Qui a enregistré la vente | Date de la vente |
+| Carte | Qui a chargé la carte | Date du chargement |
+| Ticket | Qui a créé le ticket | Jour de création du ticket |
+| Commande | Qui a créé la feuille de tournée | Date de la feuille |
+
+Ne sont **pas comptés** : les ventes annulées, les chargements de carte annulés, les tickets annulés, les feuilles de tournée annulées, les commandes laissées à l'usine au départ et les commandes **revenues en entier**. Quand un ticket est vendu alors que le client n'a pas tout retiré, seul le bonus vraiment retiré compte (« Remis en partie (3 sur 7) »).
+
+#### Détail des bonus
+
+1. Choisissez **« Du »** et **« Au »** (le mois en cours au départ), et si besoin **« Donné par »** (une personne) et **« Origine »** (Vente, Carte, Ticket, Commande).
+2. Cliquez sur **« Filtrer »**.
+3. Le tableau montre chaque bonus : « Date », « Origine », « Référence », « Client », « Sachets payés », « Bonus offert », « Donné par », « État » (« Remis », « Retiré en partie », « Pas encore retiré », « Chargé sur la carte », « Feuille imprimée, pas encore partie », « En route », « Livré »), avec le total en bas.
+
+#### Bonus par utilisateur
+
+1. Choisissez la période, puis cliquez sur **« Afficher »**.
+2. Une ligne par personne, la plus généreuse en premier : « Nombre de bonus », « Sachets payés », « Bonus offert », **« Part offerte »** (bonus ÷ sachets payés, en %) et la répartition « dont Vente / Carte / Ticket / Commande ».
+3. **« Détail »** sur une ligne ouvre la liste de cette personne.
+
+**« Imprimer / PDF »** (sur les deux pages) ouvre une page A4 avec l'en-tête BAMTI, la période, le tableau et « Vu par le directeur », et lance l'impression.
+
+✓> Regardez chaque semaine la « Part offerte » de chacun : une personne bien au-dessus des autres mérite une question.
+
 ## 1.4 Commandes
 
 Une **commande** est une livraison prévue pour un client, payée **à la livraison**. Le parcours complet :
 1. l'admin ou le gestionnaire **crée la commande** : un bon d'enlèvement est créé ;
-2. le jour de la livraison, la caisse **coche les commandes** dans « Commandes du jour » et **imprime la feuille de tournée** (avec un QR) ;
-3. l'**usine scanne la feuille** au départ et charge le camion ;
+2. le jour de la livraison, l'admin ou le gestionnaire **coche les commandes** dans « Commandes du jour », tape le **bonus** de chacune et **imprime la feuille de tournée** (avec un QR). La caisse peut ensuite la **réimprimer** ;
+3. l'**usine scanne la feuille** au départ et charge le camion : chaque commande part **en entier** (bonus compris) ou ne part pas ;
 4. le livreur fait remplir la colonne « Livré » et signer chaque client ;
-5. au retour, l'**usine rescanne la feuille** et saisit ce qui revient ;
-6. le soir, on **« Valider »** chaque commande livrée : la vente est créée pour ce qui a été **livré**, et on encaisse.
+5. au retour, l'**usine rescanne la feuille** : chaque commande est **tout livrée** ou **tout revenue** ;
+6. le soir, on **« Valider »** chaque commande livrée : la vente est créée pour ce qui a été **livré** (le bonus est offert, pas payé), et on encaisse.
 
 ### Créer une commande
 
@@ -375,7 +437,7 @@ Une **commande** est une livraison prévue pour un client, payée **à la livrai
 
 ### Lire la liste des commandes
 
-La « Liste des commandes » affiche : « Client », « Téléphone », « Quantité » (avec « Bon … » et, après une tournée, « Livré : N · reste M »), « Statut » (« En attente », « Livrée », « Annulée »), « Date », « Livreur », « Observation », « Actions ».
+La « Liste des commandes » affiche : « Client », « Téléphone », « Quantité » (avec « Bon … » et, après une tournée, « Livré : N · reste M », et « dont N bonus offert » si un bonus a été livré), « Statut » (« En attente », « Livrée », « Annulée »), « Date », « Livreur », « Observation », « Actions ».
 
 Dans « Actions », à la place du bouton « Valider », un texte gris explique pourquoi la commande ne peut pas encore être validée :
 - « Sur la feuille n° … (pas encore partie) » : la tournée n'est pas encore partie ;
@@ -384,7 +446,7 @@ Dans « Actions », à la place du bouton « Valider », un texte gris explique 
 
 ### Commandes du jour et feuille de tournée
 
-**Qui :** admin, gestionnaire, caissier.
+**Qui :** créer la feuille : **admin, gestionnaire** (ils décident du bonus). Le **caissier** voit la page, réimprime les feuilles, mais ne crée pas de feuille (pas de bouton, cases grisées).
 
 **Où :** menu → **Commandes** → **« Commandes du jour »** (la pastille compte les commandes du jour en attente).
 
@@ -392,22 +454,23 @@ La page montre deux tableaux : « Commandes du jour — JJ/MM/AAAA » et « Comm
 
 1. Lisez le cadre : « Cochez les commandes (du jour et/ou en retard) que le livreur emporte, puis imprimez la feuille : son QR sert au chargement et au retour à l'usine. »
 2. **Cochez** les commandes que le livreur emporte.
-3. Cliquez sur **« Imprimer la feuille de tournée »** (le bouton compte les cases cochées).
-4. Dans la fenêtre « Informations pour l'impression », tapez le **« Nom du chauffeur »** et l'**« Immatriculation du véhicule »**.
-5. Cliquez sur **« Imprimer »**. La feuille s'ouvre et s'imprime.
-6. Donnez la feuille au livreur.
+3. Pour chaque commande cochée de **50 sachets ou plus** (sauf « Anonyme »), tapez le **« Bonus »** dans le petit champ sous la quantité : **0** s'il n'y en a pas, au plus ce qu'indique le champ (« 0 à 9 » pour 100 sachets). Le bonus se calcule sur la quantité de la commande.
+4. Cliquez sur **« Imprimer la feuille de tournée »** (le bouton compte les cases cochées). S'il manque un bonus : « Saisissez le bonus de chaque commande cochée (0 s’il n’y en a pas). »
+5. Dans la fenêtre « Informations pour l'impression », tapez le **« Nom du chauffeur »** et l'**« Immatriculation du véhicule »**.
+6. Cliquez sur **« Imprimer »**. La feuille s'ouvre et s'imprime.
+7. Donnez la feuille au livreur.
 
-Une case grisée ne peut pas être cochée ; la raison est écrite à côté : « Sans bon d’enlèvement », « Sur la feuille n° … », « Annulée », « Plus rien à livrer ».
+Une case grisée ne peut pas être cochée ; la raison est écrite à côté : « Sans bon d’enlèvement », « Sur la feuille n° … », « Annulée », « Plus rien à livrer ». « Bonus déjà donné : N » veut dire que cette commande a déjà reçu son bonus : **un seul bonus par commande**.
 
-La feuille « Feuille de tournée — commandes » porte le numéro, la date, le chauffeur, le véhicule, le QR, et pour chaque client : « Client », « Téléphone », « À livrer », « PU (F) », « Montant (F) », une colonne **« Livré »** vide (à remplir à la main) et **« Signature du client »**.
+La feuille « Feuille de tournée — commandes » porte le numéro, la date, le chauffeur, le véhicule, le QR, et pour chaque client : « Client », « Téléphone », « À livrer », **« Bonus offert »**, **« À charger »** (à livrer + bonus), « PU (F) », « Montant (F) » (sur « À livrer » seulement), une colonne **« Livré »** vide (à remplir à la main) et **« Signature du client »**. La consigne rappelle : chaque client reçoit tout (« À charger », bonus compris) ou rien ; le client paie seulement « À livrer ».
 
-> **Après :** le livreur passe à l'usine, qui **scanne le QR au départ** et charge les sachets. Pendant la tournée, il note dans « Livré » ce que chaque client a reçu. Au retour, l'usine **rescanne** et saisit ce qui revient. Ensuite seulement, vous pouvez **valider** chaque commande (ci-dessous).
+> **Après :** le livreur passe à l'usine, qui **scanne le QR au départ** et charge les sachets : chaque commande en entier ou pas du tout. Pendant la tournée, il note dans « Livré » ce que chaque client a reçu. Au retour, l'usine **rescanne** : chaque commande est **tout livrée** ou **tout revenue** (jamais à moitié). Si une commande revient en entier, son bonus est annulé : il pourra être redonné sur une autre feuille. Ensuite seulement, vous pouvez **valider** chaque commande (ci-dessous).
 
 #### Les feuilles de tournée d'aujourd'hui
 
 En bas de la page, le tableau « Feuilles de tournée d'aujourd'hui » (et celles des jours précédents pas encore rentrées) montre : « N° de feuille », « Date », « Chauffeur », « Véhicule », « Commandes », « Sachets », « Statut » (« Pas encore partie », « Partie », « Rentrée », « Annulée »).
 - **« Réimprimer »** : réimprime la **même** feuille avec le même QR.
-- **Annuler une feuille** (admin, gestionnaire ; seulement si elle n'est pas encore partie) : tapez le **« Motif de l'annulation »**, puis cliquez sur **« Annuler »**. Les commandes peuvent alors repartir sur une autre feuille.
+- **Annuler une feuille** (admin, gestionnaire ; seulement si elle n'est pas encore partie) : tapez le **« Motif de l'annulation »**, puis cliquez sur **« Annuler »**. Les commandes peuvent alors repartir sur une autre feuille ; leur bonus est annulé et peut être tapé à nouveau.
 
 !> Papier coincé dans l'imprimante ? Cliquez sur **« Réimprimer »**. **Ne refaites jamais une nouvelle feuille** pour les mêmes commandes.
 
@@ -419,6 +482,8 @@ En bas de la page, le tableau « Feuilles de tournée d'aujourd'hui » (et celle
 | « La commande n° N n’a pas de bon d’enlèvement. » | Prévenez l'administrateur. |
 | « Le bon … est déjà sur la feuille n° … (pas encore rentrée). » | Cette commande est déjà sur une feuille : réimprimez celle-ci. |
 | « Le bon … n'a plus rien à livrer. » | Tout a déjà été livré ou retiré. |
+| « Bon … : Saisissez le bonus (0 s’il n’y en a pas) : … » et les autres messages du bonus | Voir « Le bonus des clients » (1.3) : corrigez le bonus de cette commande. |
+| « Bon … : le bonus de cette commande a déjà été donné. » | Mettez 0 : un seul bonus par commande. |
 | « Feuille n° … annulée : ses commandes peuvent repartir sur une autre feuille. » | C'est fait. |
 | « Indiquez le motif de l’annulation. » | Tapez le motif avant de cliquer sur « Annuler ». |
 | « Cette tournée est partie : les sachets sont sortis. Enregistrez son retour au lieu de l’annuler. » | L'usine doit enregistrer le retour. |
@@ -432,19 +497,19 @@ En bas de la page, le tableau « Feuilles de tournée d'aujourd'hui » (et celle
 
 **Avant :** l'usine a enregistré le **retour** de la tournée (dans « BAMTI Usine »). La commande n'est plus sur une feuille « partie ».
 
-1. La fenêtre « Valider la livraison » s'ouvre : « Commande n° … — client — N sachet(s) », et « Livré : N sachet(s) — le reste (M) sera abandonné · Livreur : … ».
+1. La fenêtre « Valider la livraison » s'ouvre : « Commande n° … — client — N sachet(s) », et « Livré : N sachet(s) + B bonus offert (non payé) — le reste (M) sera abandonné · Livreur : … ».
 2. Le livreur est repris de la tournée (ou « Retrait à l’usine »).
 3. Ajoutez une **« Observation (facultatif) »** si besoin.
 4. **« Date de paiement »** : la date de la vente et du paiement (au plus aujourd'hui).
-5. **« Montant reçu »** : ce que le client a payé (« 0 si rien payé »). L'aide rappelle « Total : N F ».
+5. **« Montant reçu »** : ce que le client a payé (« 0 si rien payé »). L'aide rappelle « Total : N F » (le bonus n'est pas compté).
 6. Cliquez sur **« Valider la livraison »** et encaissez l'argent rapporté par le livreur.
 
-> **Après :** une vente « Livrée » est créée pour la quantité **livrée**, le paiement entre dans **votre** caisse, la commande passe « Livrée » et son bon est clôturé (ce qui n'a pas été livré est abandonné). Le site affiche la liste des ventes.
+> **Après :** une vente « Livrée » est créée pour la quantité **livrée** (le bonus est noté sur la vente, sans être payé), le paiement entre dans **votre** caisse, la commande passe « Livrée » et son bon est clôturé (ce qui n'a pas été livré est abandonné). Le site affiche la liste des ventes.
 
 |~ 45 | 55 |
 | Message | Ce qu'il faut faire |
 |---|---|
-| « Commande #N validé et vente enregistré avec succès. » (+ « N sachet(s) livré(s) sur M : le reste est abandonné. ») | C'est fait. |
+| « Commande #N validé et vente enregistré avec succès. » (+ « N sachet(s) livré(s) sur M : le reste est abandonné. », + « Bonus offert : B sachet(s). ») | C'est fait. |
 | « Saisissez la date de paiement. » / « La date de paiement ne peut pas être dans le futur. » | Corrigez la date. |
 | « La commande est sur la feuille de tournée n° … (partie, pas encore rentrée) : enregistrez d’abord son retour. » | Demandez à l'usine d'enregistrer le retour de la tournée. |
 | « … (pas encore partie) : annulez d’abord cette feuille. » | La tournée n'est pas partie : annulez la feuille, ou attendez la livraison. |
@@ -578,10 +643,10 @@ Sur « Réservations du jour », le tableau « Feuilles de tournée d'aujourd'hu
 ## 1.6 Tickets
 
 Un **ticket** sert quand un client appelle le **patron** pour envoyer quelqu'un chercher de l'eau. Le parcours :
-1. le patron (ou le gestionnaire) **ouvre le ticket** : client, quantité, nom de la personne envoyée, voiture. Un bon est créé mais **pas imprimé** ;
+1. le patron (ou le gestionnaire) **ouvre le ticket** : client, quantité, bonus éventuel, nom de la personne envoyée, voiture. Un bon est créé mais **pas imprimé** ;
 2. quand la personne arrive, la **caissière vérifie** son nom et la voiture et clique sur **« Remettre le bon »** : la fiche avec le QR s'imprime ;
 3. l'**usine scanne** la fiche et remet les sachets. Le ticket passe **« LIVRE » tout seul** quand tout est retiré ;
-4. le soir, le patron ou le gestionnaire fait **« Effectuer vente »** : la vente est créée pour ce qui a été retiré.
+4. le soir, le patron ou le gestionnaire fait **« Effectuer vente »** : la vente est créée pour ce qui a été retiré (le bonus n'est pas payé).
 
 |~ 30 | 70 |
 | Statut du ticket | Signification |
@@ -598,13 +663,13 @@ Un **ticket** sert quand un client appelle le **patron** pour envoyer quelqu'un 
 **Où :** menu → **« Tickets »** → formulaire en haut.
 
 1. **« Client »** (« -- Sélectionner un client -- »).
-2. **« Quantité »**.
+2. **« Quantité »**. À partir de 50 sachets, remplissez le **« Bonus (sachets offerts) »** (0 s'il n'y en a pas ; voir 1.3).
 3. **« Nom chauffeur »** : la personne envoyée.
 4. **« Marque voiture »**.
 5. Cliquez sur **« Ajouter »**.
 6. Prévenez la caisse que la personne va venir.
 
-> **Après :** le ticket est « NON LIVRE ». Le bon n'est pas imprimé : c'est la caissière qui le remettra quand la personne arrivera.
+> **Après :** le ticket est « NON LIVRE ». Le bon n'est pas imprimé : c'est la caissière qui le remettra quand la personne arrivera. Avec un bonus, le bon porte la quantité + le bonus (ex. 156 sachets pour 150 + 6) ; la liste montre « + 6 bonus » et « retiré X / 156 ». Le ticket garde le nom de la personne qui l'a créé : c'est elle qui a décidé du bonus.
 
 !> Il n'y a **pas de bouton « Modifier »** pour un ticket. Pour corriger (mauvaise personne, mauvaise quantité), **annulez** le ticket et ouvrez-en un nouveau.
 
@@ -632,7 +697,7 @@ Un **ticket** sert quand un client appelle le **patron** pour envoyer quelqu'un 
 
 !> Le menu « Remettre le bon » n'apparaît **que pour le profil caissier**. L'admin et le gestionnaire ne le voient pas : si la caissière est absente, il faut qu'une personne connectée avec un compte caissier fasse la remise.
 
-La fiche « Entreprise BAMTI — Bon d'enlèvement » (« Ticket n° … · à présenter à l'usine ») porte le QR, le numéro, « N sachets », le client, « Personne envoyée », « Voiture », « Bon remis » (date et nom), la consigne « L'usine scanne le QR et remet les sachets. Aucun sachet ne sort sans scan. » et les signatures « Caisse : » et « Usine : ».
+La fiche « Entreprise BAMTI — Bon d'enlèvement » (« Ticket n° … · à présenter à l'usine ») porte le QR, le numéro, « N sachets » (avec un bonus : « 150 achetés + 6 de bonus (offerts) »), le client, « Personne envoyée », « Voiture », « Bon remis » (date et nom), la consigne « L'usine scanne le QR et remet les sachets. Aucun sachet ne sort sans scan. » et les signatures « Caisse : » et « Usine : ».
 
 Pour réimprimer : **« Actions »** → **« Réimprimer le bon »** (même QR).
 
@@ -651,7 +716,7 @@ Pour réimprimer : **« Actions »** → **« Réimprimer le bon »** (même QR)
 
 **Avant :** l'usine a scanné le bon et remis les sachets.
 
-1. La fenêtre « Effectuer la vente » s'ouvre. La quantité est celle **retirée à l'usine**, au prix fixe de **350 F** le sachet.
+1. La fenêtre « Effectuer la vente » s'ouvre. La quantité à payer est celle **retirée à l'usine**, **sans dépasser la quantité achetée**, au prix fixe de **350 F** le sachet. Ce qui a été retiré au-delà est le bonus : « + 6 de bonus (non payé) ».
 2. **« Date de paiement »** (au plus aujourd'hui).
 3. **« Montant reçu »** (« 0 si rien payé »).
 4. Cliquez sur **« Effectuer la vente »**.
@@ -911,15 +976,15 @@ Le bon « Entreprise BAMTI — Bon famille » porte le QR, le numéro, « N sach
 
 **Avant :** l'admin ou le gestionnaire a créé la fiche du client et imprimé sa carte (voir 1.18).
 
-1. **« Sachets »** : le nombre de sachets achetés.
+1. **« Sachets »** : le nombre de sachets achetés. À partir de 50 sachets, remplissez le **« Bonus (sachets offerts) »** (0 s'il n'y en a pas ; voir 1.3).
 2. **« Prix du sachet (F) »** : déjà rempli avec le prix du dernier chargement de ce client. Vérifiez-le.
-3. Le **« Montant à payer »** se calcule tout seul.
-4. Cliquez sur **« Encaisser et charger »**. Confirmez « Encaisser N F et charger Q sachet(s) sur la carte ? ».
+3. Le **« Montant à payer »** se calcule tout seul (sur les sachets achetés seulement).
+4. Cliquez sur **« Encaisser et charger »**. Confirmez « Encaisser N F et charger Q sachet(s) sur la carte ? » (avec un bonus : « 104 sachet(s) (100 + 4 de bonus) »).
 5. Encaissez l'argent. Le **reçu** s'ouvre et s'imprime : donnez-le au client.
 
-> **Après :** le solde de la carte augmente. Une vente « Chargement carte » payée en totalité est créée au nom du client, et l'argent est dans **votre** caisse du jour. **Pas de bon, pas de sortie de stock** : les sachets sortiront au moment des retraits.
+> **Après :** le solde de la carte augmente de la quantité **et** du bonus (100 achetés + 4 offerts → la carte reçoit 104). Une vente « Chargement carte » payée en totalité est créée au nom du client, et l'argent est dans **votre** caisse du jour. **Pas de bon, pas de sortie de stock** : les sachets sortiront au moment des retraits.
 
-Le reçu « Entreprise BAMTI — Reçu de chargement » porte : client, carte, date, sachets chargés, prix du sachet, montant payé, ancien solde, nouveau solde, caissier, et « Les sachets se retirent à la caisse avec la carte, en une ou plusieurs fois. Le solde est en sachets : il ne change pas si le prix change. Gardez ce reçu. ». Pour le réimprimer : bouton **« Reçu »** sur la ligne « Chargement » (fiche ou relevé).
+Le reçu « Entreprise BAMTI — Reçu de chargement » porte : client, carte, date, « Sachets achetés », « Bonus offert » (« + 4 (non payé) »), « Sachets chargés », prix du sachet, montant payé, ancien solde, nouveau solde, caissier, et « Les sachets se retirent à la caisse avec la carte, en une ou plusieurs fois. Le solde est en sachets : il ne change pas si le prix change. Gardez ce reçu. ». Pour le réimprimer : bouton **« Reçu »** sur la ligne « Chargement » (fiche ou relevé).
 
 > Le paiement se fait **en totalité seulement**. Le reste d'une carte n'est jamais remboursé.
 
@@ -987,7 +1052,7 @@ Le relevé « Relevé de la carte — {nom} » montre « Solde au début », « 
 1. Confirmez : « Annuler ce chargement ? La vente sera annulée et il faudra rendre l’argent au client. »
 2. **Rendez l'argent** au client.
 
-> **Après :** les sachets sont retirés de la carte (ligne « Annulation » avec le badge « annulé ») et la vente part dans « Ventes annulées ».
+> **Après :** les sachets sont retirés de la carte, bonus compris (ligne « Annulation » avec le badge « annulé »), et la vente part dans « Ventes annulées ».
 
 !> Si la journée de caisse de la personne qui avait encaissé est déjà clôturée, son montant clôturé ne change pas : prévenez-la pour qu'elle explique l'écart.
 
@@ -1487,13 +1552,16 @@ Le détail montre qui a créé la feuille, le départ, le retour, et chaque lign
 
 À utiliser **seulement** si la tablette de l'usine ne fonctionne pas (« Secours : à utiliser seulement si la tablette de l'usine ne fonctionne pas. Mêmes règles que l'application. »).
 
-- **Départ** (tournée « Pas encore partie ») : vérifiez la colonne **« À charger »** (baissez si le stock manque), cliquez sur **« Enregistrer le départ (secours) »** et confirmez. Message : « Départ enregistré (web) : N sachets chargés. »
-- **Retour** (tournée « Partie ») : tapez pour chaque ligne ce qui est **« Revenu »** (0 si tout est livré) ou cliquez sur **« Tout a été livré (0 partout) »**, ajoutez un commentaire, cliquez sur **« Enregistrer le retour (secours) »** et confirmez (« Il ne pourra plus être modifié. »). Message : « Retour enregistré (web) : N sachets livrés, M remis en stock. »
+- **Départ** (tournée « Pas encore partie ») : vérifiez la colonne **« À charger »**. Réservation : baissez si le stock manque. **Commande** : choisissez **« Tout : 106 »** (bonus compris, « + 6 bonus » sous le prévu) ou **« Rien (0) »**. Cliquez sur **« Enregistrer le départ (secours) »** et confirmez. Message : « Départ enregistré (web) : N sachets chargés. »
+- **Retour** (tournée « Partie ») : pour chaque réservation, tapez ce qui est **« Revenu »** (0 si tout est livré) ; pour chaque **commande**, choisissez **« Tout livré (0) »** ou **« Tout revenu (106) »**. Ou cliquez sur **« Tout a été livré (0 partout) »**. Puis ajoutez un commentaire, cliquez sur **« Enregistrer le retour (secours) »** et confirmez (« Il ne pourra plus être modifié. »). Message : « Retour enregistré (web) : N sachets livrés, M remis en stock. »
 
 |~ 45 | 55 |
 | Message | Ce qu'il faut faire |
 |---|---|
 | « Rien à charger : toutes les lignes sont à 0. » | Mettez au moins une ligne au-dessus de 0. |
+| « Bon … : chargez toute la ligne (106 sachets, dont 6 de bonus) ou 0. » | Une commande part en entier ou pas du tout. |
+| « Bon … : il ne reste que N sachet(s) sur ce bon (retiré en partie à l’usine) : mettez 0 pour cette commande. » | Le client a déjà pris une partie à l'usine : la commande ne part pas sur cette feuille. |
+| « Bon … : pas de retour partiel pour une commande — 0 si tout est livré, N si tout revient. » | Tout livré (0) ou tout revenu (N). |
 | « Bon … : indiquez ce qui revient (0 si tout est livré). » | Remplissez chaque ligne « Revenu ». |
 | « Bon … : N ramené(s) pour M chargé(s). » | Il revient plus que chargé : recomptez. |
 | « Cette tournée est déjà partie. » / « Cette tournée est déjà rentrée. » | Déjà fait (souvent par la tablette). |
@@ -1880,10 +1948,13 @@ Messages : « Salaire du personnel {nom} mis à jour avec succès. » ; « Veuil
 
 > Un client n'est jamais supprimé depuis l'écran.
 
+✓> **Le numéro du client** : la colonne « N° client » de la liste donne le numéro de chaque client. À la création, le message l'affiche (« Client créé : n° 125 (à donner au client). »). Donnez-le au client : la prochaine fois, il dit seulement son numéro à la caisse, et on le retrouve sans le recréer (pas de doublon).
+
 |~ 45 | 55 |
 | Message | Ce qu'il faut faire |
 |---|---|
-| « Client ajouté avec succès. » / « Client mis à jour avec succès. » | C'est fait. |
+| « Client créé : n° N (à donner au client). » | C'est fait : donnez le numéro N au client (écrit sur un papier). |
+| « Client mis à jour avec succès. » | C'est fait. |
 | « Le nom du client est obligatoire. » | Tapez le nom. |
 | « Erreur lors de la création ou modification du client. » | Réessayez. |
 
@@ -2104,9 +2175,9 @@ En haut, « Envoi automatique : activé / désactivé » indique si le rapport p
 |~ 16 | 28 | 28 | 28 |
 | Qui | Le matin | Dans la journée | Le soir |
 |---|---|---|---|
-| **Caisse** | Se connecte avec **son** compte | Ventes et reçus (copie client avec QR) ; réservations ; cartes (charger, retirer, doter) ; « Remettre le bon » des tickets ; feuilles de tournée (Commandes du jour, Réservations du jour) | « Valider » les commandes livrées ; **clôture** sa caisse et remet l'argent ; se déconnecte |
-| **Gestionnaire** | **Valide** les demandes des revendeurs (+ bonus) | Crée commandes et tickets ; corrige un chargement si l'usine manque de stock ; saisit les dépenses ; renfort caisse et cartes | **Reçoit** les remises (« À recevoir ») ; « Effectuer vente » des tickets ; clôture sa propre caisse ; remet l'argent à l'admin |
-| **Admin** | Lit les pastilles (« À vérifier », « Non validées ») | Ouvre les tickets ; règle les plafonds et exceptions famille ; annule les ventes et chargements erronés ; valide les dépenses | Reçoit l'argent ; contrôle « Suivi » de la caisse, « Dettes revendeurs », « Bons non soldés » ; vérifie les anomalies |
+| **Caisse** | Se connecte avec **son** compte | Ventes et reçus (copie client avec QR, bonus à partir de 50 sachets) ; réservations ; cartes (charger, retirer, doter) ; « Remettre le bon » des tickets ; feuilles de tournée des réservations ; réimpression des feuilles de commandes | « Valider » les commandes livrées ; **clôture** sa caisse et remet l'argent ; se déconnecte |
+| **Gestionnaire** | **Valide** les demandes des revendeurs (+ bonus) | Crée commandes et tickets (bonus du ticket) ; imprime les feuilles de tournée des commandes (bonus de chaque commande) ; corrige un chargement si l'usine manque de stock ; saisit les dépenses ; renfort caisse et cartes | **Reçoit** les remises (« À recevoir ») ; « Effectuer vente » des tickets ; clôture sa propre caisse ; remet l'argent à l'admin |
+| **Admin** | Lit les pastilles (« À vérifier », « Non validées ») | Ouvre les tickets ; règle les plafonds et exceptions famille ; annule les ventes et chargements erronés ; valide les dépenses | Reçoit l'argent ; contrôle « Suivi » de la caisse, « Dettes revendeurs », « Bons non soldés », « Bonus clients » ; vérifie les anomalies |
 | **Usine** | Charge les revendeurs et les tournées (« BAMTI Usine ») | Scanne les bons des clients ; production ; pertes | Retours du soir des revendeurs ; retours des tournées ; inventaire chaque semaine |
 | **Revendeur** | Fait sa demande dans son application | Vend (après le chargement) | Clôture sa journée et remet l'argent ; ramène les sachets |
 
@@ -2120,11 +2191,12 @@ En haut, « Envoi automatique : activé / désactivé » indique si le rapport p
 | Le revendeur fait sa demande | Le gestionnaire ou l'admin valide (+ bonus) | L'usine charge, le revendeur vend |
 | Le revendeur clôture | Le destinataire clique « Reçu » ; l'usine fait le retour du soir | L'admin vérifie dettes et anomalies |
 | Le patron ouvre un ticket | La caissière vérifie et « Remettre le bon » ; l'usine scanne | Le soir, admin ou gestionnaire : « Effectuer vente » |
-| La caisse imprime une feuille de tournée | L'usine scanne au départ et au retour | Commandes : « Valider » ; réservations : livrées toutes seules |
+| L'admin ou le gestionnaire imprime une feuille de commandes (avec les bonus) ; la caisse imprime celle des réservations | L'usine scanne au départ et au retour (commandes : tout ou rien) | Commandes : « Valider » ; réservations : livrées toutes seules |
+| Quelqu'un donne un bonus (vente, carte, ticket, feuille de commandes) | Le bon porte la quantité + le bonus ; l'usine remet le tout | L'admin le voit dans « Bonus clients », avec le nom de qui l'a donné |
 | L'admin crée un membre de la famille | L'admin imprime sa carte et règle ses plafonds | La caisse dote ; l'usine scanne le bon |
 | Le gestionnaire crée un client et sa carte | La caisse charge la carte (encaisse) | La caisse imprime les bons de retrait ; l'usine scanne |
 | Le caissier clôture sa caisse | Le gestionnaire ou l'admin clique « Reçu » | Le gestionnaire remet à l'admin |
 | Le gestionnaire saisit une dépense | L'admin la valide | Elle compte dans le filtrage et le tableau de bord |
 | Le magasinier saisit un mouvement de matière | Le gestionnaire ou l'admin le valide | Il compte dans le stock des matières |
 
-✓> Deux fiches d'une page, à imprimer et à afficher, résument les gestes de la caisse : **« fiche-caisse.html »** (ventes, feuilles de tournée, tickets, clôture de caisse) et **« fiche-cartes.html »** (lecture des cartes, dotation famille, chargement et retrait sur carte client). Elles se trouvent dans le dossier server du projet ; ouvrez-les dans le navigateur et imprimez-les.
+✓> Deux fiches d'une page, à imprimer et à afficher, résument les gestes de la caisse : **« fiche-caisse.html »** (ventes, feuilles de tournée, tickets, bonus des clients) et **« fiche-cartes.html »** (lecture des cartes, dotation famille, chargement et retrait sur carte client). Pour le patron, **« fiche-bonus.html »** résume la règle du bonus et le suivi. Elles se trouvent dans le dossier server du projet ; ouvrez-les dans le navigateur et imprimez-les.
