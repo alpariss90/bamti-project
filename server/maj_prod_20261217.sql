@@ -1,8 +1,9 @@
 -- ════════════════════════════════════════════════════════════════════════════
 -- Mise à jour de la base de PRODUCTION (bamti_new, anciennement bamti_online) — préparé le 2026-12-17
--- UN SEUL FICHIER : points d à y du « DÉPLOIEMENT GLOBAL » de commandes.txt (a, b, c déjà en production).
+-- UN SEUL FICHIER : points d à z du « DÉPLOIEMENT GLOBAL » de commandes.txt (a, b, c déjà en production).
 --   d à u : revendeur (uuid, journée, commandes, envois refusés), cartes, stock réel, tournées, tickets, usine ;
---   v à y : bonus clients (ventes, tickets, tournées de commandes, suivi).
+--   v à y : bonus clients (ventes, tickets, tournées de commandes, suivi) ;
+--   z : sauvegarde de la base jointe au rapport journalier (.env : SAUVEGARDE_ACTIF=true).
 -- D'après « node scripts/verifierBase.js » sur le VPS le 2026-12-17 : 11 tables, 24 colonnes, 4 listes de valeurs.
 -- Remplace maj_prod_20261212.sql et maj_prod_bonus_20261217.sql (fusionnés ici).
 -- ════════════════════════════════════════════════════════════════════════════
@@ -16,7 +17,7 @@
 -- EXÉCUTION (depuis le dossier qui contient ce fichier) :
 --   mysql -u UTILISATEUR -p --default-character-set=utf8mb4 bamti_new < maj_prod_20261217.sql
 --   Le script s'arrête à la première erreur : NE PAS le relancer en entier, noter le message et le point
---   (d, e, f… y) où il s'est arrêté (les points d'avant sont passés).
+--   (d, e, f… z) où il s'est arrêté (les points d'avant sont passés).
 --
 -- APRÈS :
 --   node scripts/verifierBase.js  → doit répondre « Tout est en place »
@@ -420,6 +421,14 @@ ALTER TABLE `tickets`
   ADD COLUMN `id_user` int(11) DEFAULT NULL AFTER `id_user_remise`;
 
 
+-- ── z. Sauvegarde de la base jointe au rapport journalier ──
+-- Note, pour chaque rapport, la sauvegarde jointe (fichier, taille) ou son problème.
+ALTER TABLE `rapports_envoyes`
+  ADD COLUMN `sauvegarde_fichier` varchar(255) DEFAULT NULL AFTER `envoye_le`,
+  ADD COLUMN `sauvegarde_taille` int(11) DEFAULT NULL AFTER `sauvegarde_fichier`,
+  ADD COLUMN `sauvegarde_erreur` varchar(500) DEFAULT NULL AFTER `sauvegarde_taille`;
+
+
 -- ── Contrôles (lecture seule) : point d, ÉTAPE 3 ──
 -- Versements en attente alors que leur vente est déjà validée (resteront « en attente » : à traiter à la main) :
 SELECT pt.id, pt.montant, pt.date, vt.id AS id_vente_tmp, vt.user, vt.date_vente
@@ -442,6 +451,7 @@ SHOW COLUMNS FROM `tickets` LIKE 'bonus';
 SHOW COLUMNS FROM `tickets` LIKE 'id_user';
 SHOW COLUMNS FROM `bons_enlevement` LIKE 'bonus';
 SHOW COLUMNS FROM `tournee_lignes` LIKE 'bonus';
+SHOW COLUMNS FROM `rapports_envoyes` LIKE 'sauvegarde%';
 
 
 -- ── Retour arrière des bonus, points v à y (NE PAS exécuter sauf décision) ──

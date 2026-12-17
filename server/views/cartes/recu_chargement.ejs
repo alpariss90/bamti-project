@@ -60,6 +60,8 @@
       <tr><th>Caissier</th><td><%= auteur || '-' %></td></tr>
     </table>
     <p class="consigne">Les sachets se retirent à la caisse avec la carte, en une ou plusieurs fois. Le solde est en sachets : il ne change pas si le prix change. Gardez ce reçu.</p>
+    <%# Mention du logiciel (texte : config/constantes.js). Écrite ici et pas par include : la page reçoit « client », que EJS prend pour une option %>
+    <div class="credit-logiciel" style="text-align:center;font-size:8px;color:#888;margin-top:6px;font-family:Arial,sans-serif;"><%= creditLogiciel %></div>
   </div>
   <script>
     if (new URLSearchParams(location.search).get('imprimer') === '1') window.addEventListener('load', () => window.print());

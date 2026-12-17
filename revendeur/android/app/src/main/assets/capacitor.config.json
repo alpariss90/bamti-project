@@ -3,8 +3,7 @@
 	"appName": "BAM.TI REVENDEUR",
 	"webDir": "dist",
 	"server": {
-		"androidScheme": "http",
-		"cleartext": true
+		"androidScheme": "http"
 	},
 	"plugins": {
 		"SplashScreen": {

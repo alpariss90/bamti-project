@@ -11,6 +11,7 @@ const { RapportEnvoye } = require('../../models');
 const { collecterDonnees } = require('./donnees');
 const { genererDocument, fmt, fmtQte } = require('./pdf');
 const { envoyerMail } = require('./mail');
+const sauvegarde = require('../sauvegarde');
 const periodes = require('./periode');
 
 const MAX_TENTATIVES = 5;
@@ -25,7 +26,8 @@ async function genererRapport(periode) {
 }
 
 // Génère et envoie le rapport d'une période. Retourne la liste des destinataires.
-async function envoyerRapport(periode) {
+// sauvegardeJointe : résultat de sauvegarde.preparerPourRapport() (rapport journalier automatique seulement).
+async function envoyerRapport(periode, sauvegardeJointe = null) {
   const { donnees, fichier } = await genererRapport(periode);
   const titre = `${periodes.titreRapport(periode.type)} ${periode.libelle}`;
 
@@ -50,12 +52,14 @@ async function envoyerRapport(periode) {
       <li>Entrées : <strong>${fmt(donnees.materiels.entrees)}</strong>, sorties : <strong>${fmt(donnees.materiels.sorties)}</strong>,
         rebuts : <strong>${fmt(donnees.materiels.rebuts)}</strong> (détail par matériel dans le rapport joint)</li>
     </ul>
+    ${sauvegardeJointe ? `<p>${sauvegardeJointe.info}</p>` : ''}
     <p style="color:#888;font-size:12px">Message envoyé automatiquement par la plateforme BAMTI.</p>`;
 
   return envoyerMail({
     sujet: `[BAMTI] ${titre}`,
     html,
-    pieceJointe: { filename: fichier.nom, content: fichier.buffer, contentType: fichier.contentType }
+    pieceJointe: { filename: fichier.nom, content: fichier.buffer, contentType: fichier.contentType },
+    autresPiecesJointes: sauvegardeJointe && sauvegardeJointe.pieceJointe ? [sauvegardeJointe.pieceJointe] : []
   });
 }
 
@@ -91,17 +95,26 @@ async function traiterRapportAutomatique(type) {
   const ligne = await prendreVerrou(periode);
   if (!ligne) return;
 
+  // Rapport journalier : la sauvegarde de la base part en pièce jointe du même mail (un seul mail par jour)
+  let sauvegardeJointe = null;
   try {
-    const to = await envoyerRapport(periode);
+    if (type === 'journalier' && sauvegarde.actif()) sauvegardeJointe = await sauvegarde.preparerPourRapport();
+    const to = await envoyerRapport(periode, sauvegardeJointe);
     await RapportEnvoye.update(
-      { statut: 'envoye', destinataires: to.join(', '), envoye_le: new Date(), message_erreur: null },
+      {
+        statut: 'envoye', destinataires: to.join(', '), envoye_le: new Date(), message_erreur: null,
+        ...(sauvegardeJointe ? sauvegardeJointe.journal : {})
+      },
       { where: { id: ligne.id } }
     );
     console.log(`[Rapport] ${type} ${periode.debut} envoyé à ${to.join(', ')}`);
   } catch (err) {
     console.error(`[Rapport] Échec de l'envoi ${type} ${periode.debut} :`, err);
     await RapportEnvoye.update(
-      { statut: 'echec', message_erreur: String(err.message || err).slice(0, 2000) },
+      {
+        statut: 'echec', message_erreur: String(err.message || err).slice(0, 2000),
+        ...(sauvegardeJointe ? sauvegardeJointe.journal : {})
+      },
       { where: { id: ligne.id } }
     );
   }
@@ -141,6 +154,7 @@ function historique(limite = 50) {
 }
 
 module.exports = {
+  traiterRapportAutomatique,
   genererRapport,
   envoyerRapport,
   demarrerPlanification,

@@ -4,6 +4,7 @@ const PizZip = require('pizzip');
 const Docxtemplater = require('docxtemplater');
 const libre = require('libreoffice-convert');
 const { montantEnLettres } = require('../utils/nombreEnLettres');
+const { CREDIT_LOGICIEL } = require('../config/constantes');
 
 const TEMPLATE_PATH = path.join(__dirname, '..', 'public', 'modeldoc', 'facture_proforma.docx');
 
@@ -63,7 +64,9 @@ exports.proformaGenerate = async (req, res) => {
       quantite: qte,
       prix_unitaire: formatMontant(prix),
       montant: formatMontant(montant),
-      montant_lettres: montantEnLettres(montant)
+      montant_lettres: montantEnLettres(montant),
+      // Mention du logiciel en bas de la facture (config/constantes.js)
+      credit_logiciel: CREDIT_LOGICIEL
     });
 
     const docxBuffer = doc.getZip().generate({ type: 'nodebuffer' });

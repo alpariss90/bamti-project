@@ -1,6 +1,7 @@
 import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router';
+import { brancherBoutonRetour } from './services/boutonRetour';
 
 import { IonicVue } from '@ionic/vue';
 
@@ -37,6 +38,9 @@ import './theme/variables.css';
 const app = createApp(App)
   .use(IonicVue)
   .use(router);
+
+// Bouton « retour » d'Android : double appui pour quitter sur la connexion, rien sur l'accueil
+brancherBoutonRetour(router);
 
 router.isReady().then(() => {
   app.mount('#app');

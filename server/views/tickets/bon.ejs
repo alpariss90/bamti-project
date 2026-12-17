@@ -64,6 +64,8 @@
       <div>Caisse :</div>
       <div>Usine :</div>
     </div>
+    <%# Mention du logiciel (texte : config/constantes.js). Écrite ici et pas par include : la page reçoit « client », que EJS prend pour une option %>
+    <div class="credit-logiciel" style="text-align:center;font-size:8px;color:#888;margin-top:6px;font-family:Arial,sans-serif;"><%= creditLogiciel %></div>
   </div>
   <script>
     if (new URLSearchParams(location.search).get('imprimer') === '1') window.addEventListener('load', () => window.print());

@@ -32,14 +32,15 @@ function destinataires() {
   return liste;
 }
 
-async function envoyerMail({ sujet, html, pieceJointe }) {
+// pieceJointe : le rapport ; autresPiecesJointes : la sauvegarde de la base (rapport journalier, services/sauvegarde.js)
+async function envoyerMail({ sujet, html, pieceJointe, autresPiecesJointes = [] }) {
   const to = destinataires();
   await getTransporteur().sendMail({
     from: process.env.SMTP_FROM || process.env.SMTP_USER,
     to: to.join(', '),
     subject: sujet,
     html,
-    attachments: [pieceJointe]
+    attachments: [pieceJointe, ...autresPiecesJointes]
   });
   return to;
 }

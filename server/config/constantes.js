@@ -10,5 +10,9 @@ module.exports = {
 
   // Prix d'un sachet pour la « valeur estimée » des statistiques de la famille (Étape 4 F6), à titre indicatif
   // (la famille ne paie pas : rien n'entre en caisse). Par défaut : le prix de vente d'un ticket.
-  PRIX_SACHET_ESTIME: 350
+  PRIX_SACHET_ESTIME: 350,
+
+  // Mention imprimée en bas de tout ce qui est remis au client (reçus, bons, factures, relevés), décision du
+  // 2026-12-17 ; affichée par views/partials/credit_logiciel.ejs et credit_logiciel_pages.ejs, et /js/recu-vente.js
+  CREDIT_LOGICIEL: 'Logiciel développé par Al-Itqan Information System — Tél. 80 72 87 69'
 };

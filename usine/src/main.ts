@@ -5,6 +5,7 @@ import { createApp, watch } from 'vue';
 import App from './App.vue';
 import router from './router';
 import { chargerCopieBons } from './services/bonsLocaux';
+import { brancherBoutonRetour } from './services/boutonRetour';
 import { demarrerEnvoiAuto, synchroniser } from './services/envoiAuto';
 import { chargerFile } from './services/file';
 import { chargerService } from './services/service';
@@ -41,6 +42,9 @@ chargerCopieBons();
 chargerService();
 
 const app = createApp(App).use(IonicVue).use(router);
+
+// Bouton « retour » d'Android : double appui pour quitter sur la connexion, rien sur l'accueil
+brancherBoutonRetour(router);
 
 // Session fermée (expirée, déconnexion) : retour à l'écran de connexion
 watch(

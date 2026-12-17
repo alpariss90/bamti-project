@@ -4,6 +4,7 @@ var express = require('express');
 var path = require('path');
 var cookieParser = require('cookie-parser');
 var logger = require('morgan');
+const { CREDIT_LOGICIEL } = require('./config/constantes');
 
 // ── API Mobile : routes JWT ───────────────────────────────────────────────────
 const mobileAuthRoutes = require('./routes/api/auth');
@@ -105,6 +106,8 @@ app.use((req, res, next) => {
   res.locals.success = req.flash('success');
   res.locals.error = req.flash('error');
   res.locals.warning = req.flash('warning');
+  // Mention du logiciel en bas des imprimés remis au client (config/constantes.js)
+  res.locals.creditLogiciel = CREDIT_LOGICIEL;
   next();
 });
 
