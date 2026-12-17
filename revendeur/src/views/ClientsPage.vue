@@ -191,7 +191,7 @@ const clientForm = ref({
 });
 
 const venteForm = ref({
-  type_vente: 'usine' as 'livrer' | 'usine',
+  type_vente: 'livrer' as 'livrer' | 'usine',
   quantite: 1,
   prix_unitaire: 350,
   type_paiement: 'total' as 'total' | 'echellonner',
@@ -237,7 +237,7 @@ async function saveClient(): Promise<void> {
 function openVenteModal(client: LocalClient): void {
   selectedClient.value = client;
   venteForm.value = {
-    type_vente: 'usine',
+    type_vente: 'livrer',
     quantite: 1,
     prix_unitaire: 350,
     type_paiement: 'total',
