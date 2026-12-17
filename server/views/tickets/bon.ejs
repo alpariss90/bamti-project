@@ -45,7 +45,12 @@
       <div class="qr"><%- qr %></div>
       <div>
         <div class="numero">N° <%= codeAffiche %></div>
-        <div class="quantite"><%= ticket.quantite %> sachets</div>
+        <% if (bon.bonus > 0) { %>
+          <div class="quantite" data-a-retirer="<%= bon.quantite_due %>"><%= bon.quantite_due %> sachets</div>
+          <div data-bonus="<%= bon.bonus %>"><%= ticket.quantite %> achetés + <strong><%= bon.bonus %> de bonus</strong> (offerts)</div>
+        <% } else { %>
+          <div class="quantite"><%= ticket.quantite %> sachets</div>
+        <% } %>
         <div>Client : <strong><%= client %></strong></div>
       </div>
     </div>

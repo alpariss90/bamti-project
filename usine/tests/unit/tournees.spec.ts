@@ -8,7 +8,9 @@ import {
   chargeParDefaut,
   erreurChargement,
   libelleMouvement,
+  ligneBloquee,
   retireEnPartie,
+  totalLigne,
 } from '@/services/regles';
 import { session } from '@/services/session';
 import {
@@ -39,6 +41,40 @@ describe('départ', () => {
     );
     expect(erreurChargement([ALI, HALIMA], { 1: '', 2: 10 })).toContain('Boutique Ali : tapez un nombre entier');
     expect(erreurChargement([ALI, HALIMA], { 1: 0, 2: 0 })).toBe('Rien à charger : toutes les lignes sont à 0.');
+  });
+});
+
+// Bonus clients F5 : ligne de commande = toute la ligne (bonus compris) ou rien, au départ comme au retour
+const CMD = { id: 4, client: 'Boutique Sani', prevu: 100, bonus: 6, a_charger: 106, reste: 106, charge: 106, tout_ou_rien: true };
+const CMD_RETIREE = { ...CMD, id: 5, client: 'Maison Awa', reste: 80 };
+
+describe('commande : tout ou rien (bonus F5)', () => {
+  test('ligne entière = prévu + bonus ; chargée en entier par défaut ; bloquée (0) si retirée en partie', () => {
+    expect(totalLigne(CMD)).toBe(106);
+    expect(totalLigne(ALI)).toBe(100); // ancien serveur : pas d'a_charger
+    expect(chargeParDefaut(CMD)).toBe(106);
+    expect(ligneBloquee(CMD)).toBe(false);
+    expect(chargeParDefaut(CMD_RETIREE)).toBe(0);
+    expect(ligneBloquee(CMD_RETIREE)).toBe(true);
+    expect(retireEnPartie(CMD_RETIREE)).toBe(true);
+    expect(ligneBloquee(HALIMA)).toBe(false); // réservation / ancien serveur : saisie libre
+  });
+
+  test('départ : 0 ou la ligne entière ; retirée en partie : 0 seulement', () => {
+    expect(erreurChargement([CMD], { 4: 106 })).toBeNull();
+    expect(erreurChargement([CMD, ALI], { 4: 0, 1: 100 })).toBeNull();
+    expect(erreurChargement([CMD], { 4: 100 })).toBe('Boutique Sani : chargez toute la commande (106 sachets) ou rien.');
+    expect(erreurChargement([CMD_RETIREE, ALI], { 5: 80, 1: 100 })).toContain('Maison Awa : il ne reste que 80 sachet(s) sur ce bon');
+    expect(erreurChargement([CMD_RETIREE, ALI], { 5: 0, 1: 100 })).toBeNull();
+  });
+
+  test('retour : tout livré (0) ou tout revenu ; partiel refusé', () => {
+    expect(calculRetourTournee([CMD], { 4: 0 })).toMatchObject({ complet: true, livre: 106, ramene: 0 });
+    expect(calculRetourTournee([CMD], { 4: 106 })).toMatchObject({ complet: true, livre: 0, ramene: 106 });
+    const partiel = calculRetourTournee([CMD], { 4: 6 });
+    expect(partiel.complet).toBe(false);
+    expect(partiel.erreur).toBe('Boutique Sani : pas de retour partiel pour une commande (tout livré ou tout revenu).');
+    expect(partiel.livreParLigne[4]).toBeNull();
   });
 });
 

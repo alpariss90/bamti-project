@@ -32,7 +32,7 @@ afterAll(fermer);
 const texte = async (agent, res) => (await pageApres(agent, res)).text;
 const poster = async (agent, url, donnees = {}) => texte(agent, await agent.post(url).type('form').send(donnees));
 async function ouvrirTicket(quantite = 100) {
-  await poster(admin.agent, '/tickets/createOrUpdate', { id_client: client.id, quantite, nom_chauffeur: 'Moussa Garba', marque_voiture: 'Toyota AB 1234' });
+  await poster(admin.agent, '/tickets/createOrUpdate', { id_client: client.id, quantite, bonus: quantite >= 50 ? 0 : '', nom_chauffeur: 'Moussa Garba', marque_voiture: 'Toyota AB 1234' });
   return Ticket.findOne({ order: [['id', 'DESC']] });
 }
 const bonDe = t => BonEnlevement.findOne({ where: { origine_type: 'ticket', origine_id: t.id } });
@@ -93,7 +93,7 @@ describe('ticket avec bon (après la bascule)', () => {
 
   test('modification (le bon suit) et annulation tant que rien n’est retiré ; refusées ensuite', async () => {
     const t = await ouvrirTicket(100);
-    await poster(admin.agent, '/tickets/createOrUpdate', { id: t.id, id_client: client.id, quantite: 120, nom_chauffeur: 'Issa', marque_voiture: 'Hilux' });
+    await poster(admin.agent, '/tickets/createOrUpdate', { id: t.id, id_client: client.id, quantite: 120, bonus: 0, nom_chauffeur: 'Issa', marque_voiture: 'Hilux' });
     expect(await bonDe(t)).toMatchObject({ quantite_due: 120, beneficiaire: 'Boutique Ali — Issa, Hilux' });
     expect(await poster(admin.agent, `/tickets/delete/${t.id}`)).toContain('annulé');
     expect((await t.reload()).statut).toBe('ANNULE');

@@ -210,19 +210,47 @@ export const ecartTexte = (e: number): string => (e > 0 ? `+${formaterNombre(e)}
 
 // ── Tournées (Étape 3, fonctionnalité 6) ─────────────────────────────────────
 
-type LigneCharge = { id: number; prevu: number; reste: number; client: string };
-type LigneRetour = { id: number; charge: number | null; client: string };
+// Bonus clients F5 (2026-12-17) : une ligne de COMMANDE (tout_ou_rien) part en entier, bonus compris (a_charger),
+// ou pas du tout, et revient en entier ou pas du tout. Les réservations gardent la saisie libre. Un ancien serveur
+// n'envoie pas tout_ou_rien : l'application garde alors l'ancien fonctionnement.
+type LigneCharge = {
+  id: number;
+  prevu: number;
+  reste: number;
+  client: string;
+  bonus?: number;
+  a_charger?: number;
+  tout_ou_rien?: boolean;
+};
+type LigneRetour = { id: number; charge: number | null; client: string; tout_ou_rien?: boolean };
+type Partielle = Pick<LigneCharge, 'prevu' | 'reste' | 'a_charger' | 'tout_ou_rien'>;
 
-// Départ : par défaut tout le prévu, au plus ce qui reste sur le bon (client passé à l'usine entre-temps)
-export const chargeParDefaut = (l: Pick<LigneCharge, 'prevu' | 'reste'>): number => Math.min(l.prevu, l.reste);
-export const retireEnPartie = (l: Pick<LigneCharge, 'prevu' | 'reste'>): boolean => l.reste < l.prevu;
+// Sachets d'une ligne entière : prévu + bonus
+export const totalLigne = (l: Pick<LigneCharge, 'prevu' | 'a_charger'>): number => l.a_charger ?? l.prevu;
 
-// Départ : chaque ligne entre 0 et le reste, au moins un sachet en tout ; message ou null
+// Ligne de commande retirée en partie à l'usine après l'impression : elle ne peut plus partir entière
+export const ligneBloquee = (l: Partielle): boolean => !!l.tout_ou_rien && l.reste < totalLigne(l);
+
+// Départ : par défaut tout le prévu, au plus ce qui reste sur le bon (client passé à l'usine entre-temps) ;
+// commande : la ligne entière, ou 0 si elle ne peut plus partir entière
+export const chargeParDefaut = (l: Partielle): number => {
+  if (l.tout_ou_rien) return ligneBloquee(l) ? 0 : totalLigne(l);
+  return Math.min(l.prevu, l.reste);
+};
+export const retireEnPartie = (l: Partielle): boolean => l.reste < (l.tout_ou_rien ? totalLigne(l) : l.prevu);
+
+// Départ : chaque ligne entre 0 et le reste (commande : 0 ou la ligne entière), au moins un sachet ; message ou null
 export function erreurChargement(lignes: LigneCharge[], quantites: Record<number, unknown>): string | null {
   let total = 0;
   for (const l of lignes) {
     const q = entierOuNul(quantites[l.id]);
     if (q === null) return `${l.client} : tapez un nombre entier de sachets (0 si rien).`;
+    if (l.tout_ou_rien && q !== 0) {
+      if (ligneBloquee(l)) {
+        return `${l.client} : il ne reste que ${l.reste} sachet(s) sur ce bon (retiré en partie à l'usine) : ne chargez pas cette commande.`;
+      }
+      if (q !== totalLigne(l)) return `${l.client} : chargez toute la commande (${totalLigne(l)} sachets) ou rien.`;
+    }
     if (q > l.reste) return `${l.client} : il ne reste que ${l.reste} sachet(s) à livrer.`;
     total += q;
   }
@@ -259,6 +287,11 @@ export function calculRetourTournee(lignes: LigneRetour[], revenus: Record<numbe
     if (r > charge) {
       livreParLigne[l.id] = null;
       erreur = erreur || `${l.client} : ${r} revenu(s) pour ${charge} chargé(s).`;
+      continue;
+    }
+    if (l.tout_ou_rien && r !== 0 && r !== charge) {
+      livreParLigne[l.id] = null;
+      erreur = erreur || `${l.client} : pas de retour partiel pour une commande (tout livré ou tout revenu).`;
       continue;
     }
     livreParLigne[l.id] = charge - r;

@@ -33,7 +33,7 @@ afterAll(() => { STOCK.bonsActifs = bonsActifsAvant; });
 afterAll(fermer);
 
 const charger = (quantite, prix = 50, numero = carte.numero) =>
-  caissier.agent.post('/caisse-cartes/charger').type('form').send({ numero, quantite, prix_unitaire: prix });
+  caissier.agent.post('/caisse-cartes/charger').type('form').send({ numero, quantite, prix_unitaire: prix, bonus: 0 });
 const retirer = (quantite, numero = carte.numero) =>
   caissier.agent.post('/caisse-cartes/retirer').type('form').send({ numero, quantite });
 const releve = (agent, query = '') => agent.get(`/caisse-cartes/releve/${client.id}${query}`);

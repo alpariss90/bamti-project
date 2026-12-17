@@ -6,6 +6,8 @@ module.exports = (sequelize, DataTypes) => {
     id_tournee: { type: DataTypes.INTEGER, allowNull: false },
     id_bon: { type: DataTypes.INTEGER, allowNull: false },
     quantite_prevue: { type: DataTypes.INTEGER, allowNull: false },
+    // Bonus clients F4 (tournées de commandes) : sachets offerts en plus de quantite_prevue, ajoutés au bon
+    bonus: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
     // Vides tant que le départ (puis le retour) n'est pas fait
     quantite_chargee: { type: DataTypes.INTEGER, allowNull: true },
     quantite_ramenee: { type: DataTypes.INTEGER, allowNull: true },

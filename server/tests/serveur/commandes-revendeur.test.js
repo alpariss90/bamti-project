@@ -6,7 +6,7 @@
 // web : pas de tournée, ni modification / annulation / validation tant qu'elle est prise ; libérer (gestion, motif) ;
 // libération automatique à la clôture ; historique.
 const crypto = require('crypto');
-const { viderBase, connecterWeb, connecterMobile, creerClient, pageApres, request, app, db, fermer } = require('../helpers/base');
+const { viderBase, connecterWeb, connecterMobile, creerClient, pageApres, request, app, db, fermer, creerTourneeSansBonus } = require('../helpers/base');
 const { aujourdhui, ajouterJours } = require('../../services/rapport/periode');
 const jr = require('../../services/journeeRevendeur');
 const tournees = require('../../services/tournees');
@@ -136,7 +136,7 @@ describe('prise en charge', () => {
     await stockEau.enlever({ id_bon: (await bonDe(entamee)).id, quantite: 10, id_user: usine.user.id });
     await creerCommande(100, ajouterJours(JOUR, 2));
     const surFeuille = await creerCommande(100);
-    await tournees.creerTournee({ type: 'commande', ids_bons: [(await bonDe(surFeuille)).id], livreur: 'Issa', id_user: admin.user.id });
+    await creerTourneeSansBonus({ type: 'commande', ids_bons: [(await bonDe(surFeuille)).id], livreur: 'Issa', id_user: admin.user.id });
     const enRetard = await creerCommande(100, ajouterJours(JOUR, -2));
     const l = await liste(ali);
     expect(l.disponibles.map(x => x.id)).toEqual([enRetard.id]);
@@ -154,7 +154,7 @@ describe('web et tournées', () => {
     const bon = await bonDe(c);
 
     expect((await tournees.bonsDisponibles('commande')).map(b => b.id)).not.toContain(bon.id);
-    await expect(tournees.creerTournee({ type: 'commande', ids_bons: [bon.id], livreur: 'Issa', id_user: admin.user.id }))
+    await expect(creerTourneeSansBonus({ type: 'commande', ids_bons: [bon.id], livreur: 'Issa', id_user: admin.user.id }))
       .rejects.toThrow('prise en charge par un revendeur');
 
     const prise = 'Cette commande est prise en charge par Ali Moussa (revendeur) : libérez-la d’abord.';
@@ -274,7 +274,7 @@ describe('livraison', () => {
     expect(erreurs[0]).toContain('prise par un autre revendeur : voyez le gestionnaire');
 
     await web(gestionnaire.agent, `/commandes/liberer/${c.id}`, { motif: 'x' });
-    await tournees.creerTournee({ type: 'commande', ids_bons: [(await bonDe(c)).id], livreur: 'Moussa', id_user: admin.user.id });
+    await creerTourneeSansBonus({ type: 'commande', ids_bons: [(await bonDe(c)).id], livreur: 'Moussa', id_user: admin.user.id });
     erreurs = (await sync(ali, [livraison(c)])).body.resultats.erreurs;
     expect(erreurs[0]).toContain('sur une feuille de tournée');
 

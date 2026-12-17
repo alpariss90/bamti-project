@@ -8,14 +8,21 @@ const { montantRecu } = require('../services/premierPaiement');
 const stockEau = require('../services/stockEau');
 const STOCK = require('../config/stock');
 const { peut } = require('../middleware/autorise');
+const { lireBonus, SEUIL_BONUS } = require('../services/bonus');
+const { ID_CLIENT_ANONYME } = require('../config/constantes');
+
+// Champ « Bonus » des formulaires de vente (public/js/bonus.js)
+const REGLE_BONUS = { seuil: SEUIL_BONUS, anonyme: ID_CLIENT_ANONYME };
 
 // Après une vente : bon d'enlèvement (stock réel, config/stock.js) ou, avant la bascule, sortie de stock immédiate.
 // Les ventes « usine » et « livrer » ont toutes un bon : les sachets quittent l'usine dans les deux cas.
 // Retourne le texte à ajouter au message de confirmation (numéro du bon), vide sans bon.
+// Bonus (services/bonus.js) : le bon (ou la sortie) porte quantité + bonus ; le montant reste sur la quantité seule.
 async function sortieOuBonVente(vente, req, t) {
+  const aSortir = Number(vente.quantite) + Number(vente.bonus || 0); // la quantité peut arriver en texte (formulaire)
   if (!STOCK.bonsActifs) {
     await enregistrerSortieSachet({
-      quantite: vente.quantite,
+      quantite: aSortir,
       date: vente.date_vente,
       motif: `Vente #${vente.id}`,
       id_vente: vente.id,
@@ -30,7 +37,8 @@ async function sortieOuBonVente(vente, req, t) {
     origine_id: vente.id,
     id_client: vente.id_client,
     beneficiaire: client ? [client.nom, client.prenom].filter(Boolean).join(' ') : null,
-    quantite: vente.quantite,
+    quantite: Number(vente.quantite),
+    bonus: Number(vente.bonus || 0),
     date: aujourdhui(),
     id_user: req.session.user.id
   }, t);
@@ -154,6 +162,7 @@ exports.list = async (req, res) => {
       pageNumbers: buildPageWindow(currentPage, totalPages),
       searchQuery: q,
       searchDate: date,
+      regleBonus: REGLE_BONUS,
     });
   } catch (err) {
     console.error(err);
@@ -188,7 +197,7 @@ today.setHours(0, 0, 0, 0); // Set to beginning of today
 
     const clients = await Client.findAll({ attributes: ['id', 'nom', 'prenom'], order: [['nom', 'ASC']]});
 
-    res.render('ventes/caissier', { ventes: ventesData, clients, montantJour, message: req.flash('message')[0] || null, pageTitle: 'Gestion des ventes' });
+    res.render('ventes/caissier', { ventes: ventesData, clients, montantJour, message: req.flash('message')[0] || null, pageTitle: 'Gestion des ventes', regleBonus: REGLE_BONUS });
   } catch (err) {
     console.error(err);
     redirectWithMessage(req, res, 'Erreur serveur lors du chargement des ventes.', 'danger');
@@ -284,6 +293,12 @@ exports.createOrUpdate = async (req, res) => {
       return redirectWithMessage(req, res, erreurLivreur, 'danger');
     }
 
+    const { bonus, erreur: erreurBonus } = lireBonus({ quantite, bonus: req.body.bonus, id_client });
+    if (erreurBonus) {
+      await t.rollback();
+      return redirectWithMessage(req, res, erreurBonus, 'danger');
+    }
+
     const montantTotal = quantite * prix_unitaire;
 
     //console.log(res.locals.currentUser.id+"+++++++++++++++++++++++++++++++");
@@ -312,7 +327,7 @@ exports.createOrUpdate = async (req, res) => {
       }
 
       const vente = await Vente.create(
-        { type_vente, quantite, prix_unitaire, montant: montantTotal, id_client, type_paiement: typePaiement, date_vente, livreur, user: req.session.user.id },
+        { type_vente, quantite, bonus, bonus_origine: 'vente', prix_unitaire, montant: montantTotal, id_client, type_paiement: typePaiement, date_vente, livreur, user: req.session.user.id },
         { transaction: t }
       );
 
@@ -366,6 +381,12 @@ exports.createOrUpdateCaissier = async (req, res) => {
       return redirectWithMessageCaissier(req, res, erreurLivreur, 'danger');
     }
 
+    const { bonus, erreur: erreurBonus } = lireBonus({ quantite, bonus: req.body.bonus, id_client });
+    if (erreurBonus) {
+      await t.rollback();
+      return redirectWithMessageCaissier(req, res, erreurBonus, 'danger');
+    }
+
     const montantTotal = quantite * prix_unitaire;
     const date_vente = new Date();
     date_vente.setHours(0, 0, 0, 0);
@@ -384,7 +405,7 @@ exports.createOrUpdateCaissier = async (req, res) => {
       }
 
       const vente = await Vente.create(
-        { type_vente, quantite, prix_unitaire, montant: montantTotal, id_client, type_paiement, date_vente, livreur, user: req.session.user.id },
+        { type_vente, quantite, bonus, bonus_origine: 'vente', prix_unitaire, montant: montantTotal, id_client, type_paiement, date_vente, livreur, user: req.session.user.id },
         { transaction: t }
       );
 
@@ -486,8 +507,8 @@ exports.annuler = async (req, res) => {
 
       const query = `
             INSERT INTO ventes_annuler 
-            (id, type_vente, quantite, observation, type_paiement, montant, prix_unitaire, date_vente, id_client, user, livreur, createdAt, updatedAt)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+            (id, type_vente, quantite, bonus, observation, type_paiement, montant, prix_unitaire, date_vente, id_client, user, livreur, createdAt, updatedAt)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
         `;
         
         const observation = req.body.observation?.trim() || 'Annulée sans observation';
@@ -496,6 +517,7 @@ exports.annuler = async (req, res) => {
           id,
             vente.type_vente,
             vente.quantite,
+            vente.bonus || 0,
             observation,
             vente.type_paiement,
             vente.montant,
@@ -530,9 +552,9 @@ exports.annuler = async (req, res) => {
         createdBy: req.session?.user?.login || null
       }, t);
     } else {
-      // Vente de l'ancien système : ses sachets étaient sortis du stock à la vente, on les restitue
+      // Vente de l'ancien système : ses sachets (bonus compris) étaient sortis du stock à la vente, on les restitue
       await enregistrerEntreeSachet({
-        quantite: vente.quantite,
+        quantite: Number(vente.quantite) + Number(vente.bonus || 0),
         date: aujourdhui(),
         observation: `Restitution suite à annulation de la vente #${vente.id}`,
         createdBy: req.session?.user?.login || null
@@ -557,7 +579,7 @@ exports.annuler = async (req, res) => {
 exports.annulees = async (req, res) => {
   try {
     const [rows] = await sequelize.query(`
-      SELECT va.id, va.type_vente, va.quantite, va.observation,
+      SELECT va.id, va.type_vente, va.quantite, va.bonus, va.observation,
              va.type_paiement, va.montant, va.prix_unitaire,
              va.date_vente, va.createdAt, va.user,
              c.nom AS client_nom, c.prenom AS client_prenom

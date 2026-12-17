@@ -1,0 +1,79 @@
+<%- include('../partials/header') %>
+<%# Suivi des bonus clients (F6) — controllers/bonusSuiviController.js, règles : services/bonusSuivi.js %>
+<%
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
+  const dateFR = d => String(d).slice(0, 10).split('-').reverse().join('/');
+  const lienImpression = '/bonus/detail?' + new URLSearchParams({ ...filtres, imprimer: 1 }).toString();
+%>
+<div class="container-fluid no-margin-top">
+  <% if (message) { %><div class="alert alert-<%= message.type %> mt-0" role="alert"><%= message.text %></div><% } %>
+
+  <div class="card shadow-sm mt-0">
+    <div class="card-header text-white d-flex justify-content-between align-items-center" style="background:#1e3a5f;">
+      <h4 class="mb-0"><i class="ri-gift-line me-1"></i> Détail des bonus offerts</h4>
+      <div class="d-flex gap-2">
+        <a class="btn btn-sm btn-light" href="/bonus/situation?du=<%= filtres.du %>&au=<%= filtres.au %>"><i class="bi bi-people"></i> Par utilisateur</a>
+        <a class="btn btn-sm btn-warning" href="<%= lienImpression %>" target="_blank" id="btnImprimer"><i class="bi bi-printer"></i> Imprimer / PDF</a>
+      </div>
+    </div>
+    <div class="card-body">
+      <form class="row g-2 align-items-end mb-3" method="GET" action="/bonus/detail">
+        <div class="col-auto"><label class="form-label small mb-0">Du</label><input type="date" class="form-control form-control-sm" name="du" value="<%= filtres.du %>"></div>
+        <div class="col-auto"><label class="form-label small mb-0">Au</label><input type="date" class="form-control form-control-sm" name="au" value="<%= filtres.au %>"></div>
+        <div class="col-auto">
+          <label class="form-label small mb-0">Donné par</label>
+          <select class="form-select form-select-sm" name="utilisateur">
+            <option value="">Tout le monde</option>
+            <% utilisateurs.forEach(u => { %><option value="<%= u.id %>" <%= String(filtres.utilisateur) === String(u.id) ? 'selected' : '' %>><%= u.nom %></option><% }) %>
+          </select>
+        </div>
+        <div class="col-auto">
+          <label class="form-label small mb-0">Origine</label>
+          <select class="form-select form-select-sm" name="origine">
+            <option value="">Toutes</option>
+            <% Object.entries(ORIGINES).forEach(([v, l]) => { %><option value="<%= v %>" <%= filtres.origine === v ? 'selected' : '' %>><%= l %></option><% }) %>
+          </select>
+        </div>
+        <div class="col-auto"><button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-funnel"></i> Filtrer</button></div>
+      </form>
+      <p class="small text-muted mb-2">
+        Un bonus est compté une seule fois, là où il a été décidé : à la vente, au chargement de la carte, à la création du ticket,
+        ou à la création de la feuille de tournée (commandes). Ne sont pas comptés : les ventes annulées, les tickets annulés,
+        les feuilles annulées et les commandes revenues en entier.
+      </p>
+
+      <% if (!lignes.length) { %>
+        <p class="text-muted" data-vide="1">Aucun bonus offert sur cette période.</p>
+      <% } else { %>
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered table-hover align-middle" id="tableBonus">
+            <thead class="table-light">
+              <tr><th>Date</th><th>Origine</th><th>Référence</th><th>Client</th><th class="text-end">Sachets payés</th>
+                <th class="text-end">Bonus offert</th><th>Donné par</th><th>État</th></tr>
+            </thead>
+            <tbody>
+              <% lignes.forEach(l => { %>
+                <tr data-origine="<%= l.origine %>">
+                  <td class="text-nowrap"><%= dateFR(l.date) %></td>
+                  <td><%= l.origine_libelle %></td>
+                  <td class="small"><%= l.reference %></td>
+                  <td><%= l.client %></td>
+                  <td class="text-end"><%= fmt(l.quantite) %></td>
+                  <td class="text-end fw-semibold text-success"><%= fmt(l.bonus) %></td>
+                  <td><%= l.donne_par %></td>
+                  <td class="small"><%= l.etat %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+            <tfoot class="table-light fw-semibold">
+              <tr><td colspan="4" class="text-end">Total (<%= total.nb %> bonus)</td>
+                <td class="text-end" data-total-quantite="<%= total.quantite %>"><%= fmt(total.quantite) %></td>
+                <td class="text-end text-success" data-total-bonus="<%= total.bonus %>"><%= fmt(total.bonus) %></td><td colspan="2"></td></tr>
+            </tfoot>
+          </table>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

@@ -19,7 +19,7 @@ afterAll(fermer);
 
 function venteAdmin(champs) {
   return admin.agent.post('/ventes/createOrUpdate').type('form').send({
-    id_client: client.id, type_vente: 'usine', quantite: 100, prix_unitaire: 25,
+    id_client: client.id, type_vente: 'usine', quantite: 100, bonus: 0, prix_unitaire: 25,
     type_paiement: 'total', date_vente: aujourdhui(), ...champs,
   });
 }

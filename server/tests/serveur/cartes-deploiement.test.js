@@ -40,7 +40,7 @@ const texte = async res => (await pageApres(caissier.agent, res)).text;
 
 describe('bons d’enlèvement non activés', () => {
   test('dotation et retrait refusés (message, pas de formulaire) ; chargement, lecture et relevé possibles', async () => {
-    await post('/caisse-cartes/charger', { numero: carteClient.numero, quantite: 50, prix_unitaire: 50 });
+    await post('/caisse-cartes/charger', { numero: carteClient.numero, quantite: 50, prix_unitaire: 50, bonus: 0 });
     STOCK.bonsActifs = false;
 
     let html = (await caissier.agent.get(`/caisse-cartes/lire?numero=${carteFamille.numero}`)).text;

@@ -48,7 +48,7 @@
 <div class="page">
   <header>
     <h1>BAMTI — Caisse</h1>
-    <p>Feuilles de tournée, tickets et bons d'enlèvement</p>
+    <p>Feuilles de tournée, tickets, bons d'enlèvement et bonus des clients</p>
   </header>
 
   <div class="regle">Aucun sachet ne sort sans bon : l'usine scanne chaque bon et chaque feuille.</div>
@@ -57,11 +57,11 @@
     <div class="bloc large">
       <h2><span class="num">1</span> Feuille de tournée (commandes ou réservations)</h2>
       <ol>
-        <li><strong>Commandes du jour</strong> ou <strong>Réservations du jour</strong> : cochez ce que le livreur emporte (du jour et en retard).</li>
+        <li><strong>Réservations du jour</strong> : cochez ce que le livreur emporte (du jour et en retard).</li>
         <li><strong>Imprimer la feuille de tournée</strong> : tapez le chauffeur et l'immatriculation, puis imprimez.</li>
         <li>Donnez la feuille au livreur : il note dans la colonne <strong>« Livré »</strong> ce que chaque client reçoit et le fait signer.</li>
       </ol>
-      <p style="margin:6px 0 0">Une ligne grisée « Sur la feuille n° … » est déjà partie sur une autre feuille. Bourrage ou erreur : <strong>Réimprimer</strong> (même QR) dans « Feuilles de tournée d'aujourd'hui ».</p>
+      <p style="margin:6px 0 0"><strong>Commandes</strong> : la feuille est créée par le <strong>gestionnaire ou le patron</strong> (ils décident du bonus) ; vous la <strong>réimprimez</strong> seulement. Une ligne grisée « Sur la feuille n° … » est déjà sur une feuille. Bourrage ou erreur : <strong>Réimprimer</strong> (même QR) dans « Feuilles de tournée d'aujourd'hui ».</p>
     </div>
 
     <div class="bloc">
@@ -99,12 +99,22 @@
       </ul>
     </div>
 
+    <div class="bloc large">
+      <h2><span class="num">B</span> Bonus du client (vente ou chargement de carte)</h2>
+      <ul>
+        <li>À partir de <strong>50 sachets</strong>, le champ <strong>Bonus</strong> est obligatoire : tapez les sachets offerts, ou <strong>0</strong> s'il n'y en a pas.</li>
+        <li>Toujours <strong>moins du dixième</strong> de la quantité : 100 sachets → 9 au plus. Jamais pour « Anonyme ».</li>
+        <li>Le client paie <strong>la quantité</strong> ; le bonus est gratuit. Le reçu dit « Sachets à retirer : 100 + 6 = 106 » ; une carte reçoit 106.</li>
+      </ul>
+    </div>
+
     <div class="bloc orange large">
       <h2>À ne pas faire</h2>
       <ul>
         <li>Remettre un bon de ticket sans avoir vérifié la personne et la voiture.</li>
         <li>Remettre une deuxième feuille pour les mêmes clients : réimprimez la même (même QR).</li>
         <li>Laisser un livreur partir sans feuille : l'usine ne peut rien charger sans scan.</li>
+        <li>Donner un bonus que le patron n'a pas décidé : chaque bonus porte votre nom et le patron les voit tous.</li>
       </ul>
     </div>
   </div>

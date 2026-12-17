@@ -21,6 +21,12 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.INTEGER,
       allowNull: false
     },
+    // Sachets offerts en plus de la quantité achetée (services/bonus.js) : sortent avec le bon, jamais payés
+    bonus: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0
+    },
     observation:{
       type: DataTypes.STRING,
       allowNull: true,
@@ -54,6 +60,14 @@ module.exports = (sequelize, DataTypes) => {
     livreur: {
       type: DataTypes.STRING(100),
       allowNull: true
+    },
+    // Bonus clients F6 (suivi) : d'où vient le bonus de cette vente, pour le compter une seule fois et savoir qui
+    // l'a décidé — vente (caisse), carte, ticket (décidé à la création du ticket), commande (décidé à la création
+    // de la feuille de tournée). Vide pour les autres ventes (réservations, revendeurs) et les anciennes.
+    bonus_origine: {
+      type: DataTypes.ENUM('vente', 'carte', 'ticket', 'commande'),
+      allowNull: true,
+      defaultValue: null
     }
   }, {
     tableName: 'ventes',

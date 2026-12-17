@@ -67,6 +67,11 @@ module.exports = {
   'commandes.gerer':          ['admin', 'gestionnaire'],
   // Valider la livraison d'une commande (bouton « Valider ») : pas le caissier (demande du 2026-12-09)
   'commandes.valider':        ['admin', 'gestionnaire'],
+  // Créer une feuille de tournée de COMMANDES, avec le bonus de chaque ligne (bonus clients F4, 2026-12-17) :
+  // plus le caissier (il garde l'impression et la réimpression des feuilles déjà créées)
+  'tournees.creer_commande':  ['admin', 'gestionnaire'],
+  // Suivi des bonus clients (F6, 2026-12-17) : qui a offert quoi — le patron seulement
+  'bonus.suivi':              ['admin'],
   // Annuler une feuille de tournée de réservations pas encore partie (Étape 3, fonctionnalité 4)
   'tournees.annuler':         ['admin', 'gestionnaire'],
   // Suivi des tournées (Étape 3, fonctionnalité 7) ; départ / retour sur le web en secours (tablette en panne)

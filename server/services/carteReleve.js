@@ -59,12 +59,12 @@ async function releveClient(idClient, periode) {
   const idsVentes = [...new Set(mouvements.map(m => m.id_vente).filter(Boolean))];
   const montants = {};
   if (idsVentes.length) {
-    (await Vente.findAll({ where: { id: idsVentes }, attributes: ['id', 'montant', 'prix_unitaire'] }))
-      .forEach(v => { montants[v.id] = { montant: v.montant, prix: v.prix_unitaire }; });
+    (await Vente.findAll({ where: { id: idsVentes }, attributes: ['id', 'montant', 'prix_unitaire', 'bonus'] }))
+      .forEach(v => { montants[v.id] = { montant: v.montant, prix: v.prix_unitaire, bonus: v.bonus || 0 }; });
     const manquants = idsVentes.filter(id => !montants[id]);
     if (manquants.length) {
-      const [rows] = await sequelize.query('SELECT id, montant, prix_unitaire FROM ventes_annuler WHERE id IN (:ids)', { replacements: { ids: manquants } });
-      rows.forEach(v => { montants[v.id] = { montant: Number(v.montant), prix: Number(v.prix_unitaire) }; });
+      const [rows] = await sequelize.query('SELECT id, montant, prix_unitaire, bonus FROM ventes_annuler WHERE id IN (:ids)', { replacements: { ids: manquants } });
+      rows.forEach(v => { montants[v.id] = { montant: Number(v.montant), prix: Number(v.prix_unitaire), bonus: Number(v.bonus) || 0 }; });
     }
   }
   const idsBons = [...new Set(mouvements.map(m => m.id_bon).filter(Boolean))];
@@ -90,6 +90,7 @@ async function releveClient(idClient, periode) {
       libelle,
       detail: [
         m.type === 'chargement' && montants[m.id_vente] ? `${new Intl.NumberFormat('fr-FR').format(montants[m.id_vente].montant)} F payés` : null,
+        m.type === 'chargement' && montants[m.id_vente] && montants[m.id_vente].bonus > 0 ? `dont ${montants[m.id_vente].bonus} sachets de bonus` : null,
         bon ? `bon n° ${stockEau.formaterCode(bon.code)}` : null,
         m.motif,
         cartesClient.length > 1 ? `carte ${numeroDe[m.id_carte]}` : null,

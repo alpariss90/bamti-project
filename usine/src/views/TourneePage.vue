@@ -98,13 +98,40 @@
                   >{{ l.reference }}<template v-if="l.adresse"> · {{ l.adresse }}</template></span
                 >
               </div>
-              <span class="prevu">{{ l.prevu }}</span>
+              <span class="prevu">{{ totalLigne(l) }}</span>
             </div>
-            <div v-if="retireEnPartie(l)" class="message attention" data-test="retire-en-partie">
-              <ion-icon :icon="alertCircleOutline" />
-              <span>Déjà retiré en partie à l'usine : reste {{ l.reste }}.</span>
-            </div>
-            <compteur-quantite v-model="quantites[l.id]" :min="0" :max="l.reste" />
+            <p v-if="l.bonus" class="bonus" :data-test="`bonus-${l.id}`">
+              <ion-icon :icon="giftOutline" /> {{ l.prevu }} + {{ l.bonus }} de bonus offert
+            </p>
+            <!-- Commande (bonus F5) : toute la ligne ou rien -->
+            <template v-if="l.tout_ou_rien">
+              <div v-if="ligneBloquee(l)" class="message attention" data-test="retire-en-partie">
+                <ion-icon :icon="alertCircleOutline" />
+                <span>Déjà retiré en partie à l'usine (reste {{ l.reste }}) : cette commande ne part pas.</span>
+              </div>
+              <div v-else class="choix" :data-test="`choix-${l.id}`">
+                <ion-button
+                  :fill="quantites[l.id] === totalLigne(l) ? 'solid' : 'outline'"
+                  :data-test="`tout-${l.id}`"
+                  @click="quantites[l.id] = totalLigne(l)"
+                  >Tout charger ({{ totalLigne(l) }})</ion-button
+                >
+                <ion-button
+                  :fill="quantites[l.id] === 0 ? 'solid' : 'outline'"
+                  color="medium"
+                  :data-test="`rien-${l.id}`"
+                  @click="quantites[l.id] = 0"
+                  >Ne pas charger</ion-button
+                >
+              </div>
+            </template>
+            <template v-else>
+              <div v-if="retireEnPartie(l)" class="message attention" data-test="retire-en-partie">
+                <ion-icon :icon="alertCircleOutline" />
+                <span>Déjà retiré en partie à l'usine : reste {{ l.reste }}.</span>
+              </div>
+              <compteur-quantite v-model="quantites[l.id]" :min="0" :max="l.reste" />
+            </template>
           </div>
           <div class="marge">
             <div v-if="erreur" class="message erreur" data-test="erreur-action">
@@ -129,7 +156,9 @@
           <div class="marge">
             <p class="aide">
               Tapez ce qui <strong>revient</strong> (compté à l'usine). Le livré se calcule : comparez-le avec la
-              colonne « Livré » de la feuille.
+              colonne « Livré » de la feuille.<template v-if="aDesCommandes">
+                Une commande est livrée en entier ou revient en entier.</template
+              >
             </p>
             <ion-button
               expand="block"
@@ -153,6 +182,29 @@
               <span class="prevu">{{ l.charge ?? 0 }}</span>
             </div>
             <p v-if="!l.charge" class="aide">Rien chargé pour ce client.</p>
+            <!-- Commande (bonus F5) : tout livré ou tout revenu -->
+            <div v-else-if="l.tout_ou_rien" class="saisie-retour">
+              <div class="choix" :data-test="`choix-${l.id}`">
+                <ion-button
+                  :fill="revenus[l.id] === 0 ? 'solid' : 'outline'"
+                  color="success"
+                  :data-test="`livre-tout-${l.id}`"
+                  @click="revenus[l.id] = 0"
+                  >Tout livré</ion-button
+                >
+                <ion-button
+                  :fill="revenus[l.id] === l.charge ? 'solid' : 'outline'"
+                  color="warning"
+                  :data-test="`revenu-tout-${l.id}`"
+                  @click="revenus[l.id] = l.charge"
+                  >Tout revenu ({{ l.charge }})</ion-button
+                >
+              </div>
+              <div class="livre">
+                <span class="valeur" :data-test="`livre-${l.id}`">{{ calcul.livreParLigne[l.id] ?? '—' }}</span>
+                <span class="libelle">livré</span>
+              </div>
+            </div>
             <div v-else class="saisie-retour">
               <ion-input
                 v-model="revenus[l.id]"
@@ -217,7 +269,8 @@
                   >{{ l.livre }} livré(s)<template v-if="l.ramene"> · {{ l.ramene }} revenu(s)</template></template
                 >
                 <template v-else-if="l.charge !== null">{{ l.charge }} chargé(s)</template>
-                <template v-else>{{ l.prevu }} prévu(s)</template>
+                <template v-else>{{ totalLigne(l) }} prévu(s)</template>
+                <span v-if="l.bonus" class="bonus-lecture"><br />dont {{ l.bonus }} de bonus</span>
               </span>
             </li>
           </ul>
@@ -248,6 +301,7 @@ import {
   carOutline,
   checkmarkDoneOutline,
   eyeOutline,
+  giftOutline,
   scanOutline,
 } from 'ionicons/icons';
 import { computed, reactive, ref } from 'vue';
@@ -260,7 +314,15 @@ import { nouvelUuid } from '@/services/bons';
 import { formaterCode } from '@/services/code';
 import { confirmer } from '@/services/confirmer';
 import { messageErreur } from '@/services/http';
-import { calculRetourTournee, chargeParDefaut, entierOuNul, erreurChargement, retireEnPartie } from '@/services/regles';
+import {
+  calculRetourTournee,
+  chargeParDefaut,
+  entierOuNul,
+  erreurChargement,
+  ligneBloquee,
+  retireEnPartie,
+  totalLigne,
+} from '@/services/regles';
 import { aLeDroit } from '@/services/session';
 import { formaterNombre } from '@/services/stock';
 import { depart, lireTournee, retour, type StatutTournee, type Tournee } from '@/services/tournees';
@@ -304,6 +366,7 @@ const totalCharge = computed(() =>
   (tournee.value?.lignes || []).reduce((s, l) => s + (entierOuNul(quantites[l.id]) ?? 0), 0),
 );
 const calcul = computed(() => calculRetourTournee(tournee.value?.lignes || [], revenus));
+const aDesCommandes = computed(() => (tournee.value?.lignes || []).some((l) => l.tout_ou_rien));
 
 const dateCourte = (d: string) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
 
@@ -521,6 +584,30 @@ onIonViewWillEnter(() => {
 }
 .saisie-retour ion-input {
   flex: 1;
+}
+.bonus {
+  margin: -4px 2px 10px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--ion-color-success);
+}
+.bonus ion-icon {
+  vertical-align: -2px;
+}
+.bonus-lecture {
+  font-weight: 600;
+  font-size: 0.8rem;
+  color: var(--ion-color-success);
+}
+.choix {
+  display: flex;
+  gap: 8px;
+  flex: 1;
+  flex-wrap: wrap;
+}
+.choix ion-button {
+  flex: 1;
+  margin: 0;
 }
 .livre {
   width: 74px;

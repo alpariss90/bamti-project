@@ -85,7 +85,14 @@ async function fermer() {
   await sequelize.close();
 }
 
+// Bonus clients F4 : une tournée de commandes exige le bonus de chaque ligne (0 accepté) ; ici 0 partout, sauf
+// si le test donne lui-même « bonus » ({ id_bon: nombre })
+const creerTourneeSansBonus = (options, transaction) => require('../../services/tournees').creerTournee(
+  { ...options, bonus: { ...Object.fromEntries((options.ids_bons || []).map(id => [id, 0])), ...(options.bonus || {}) } },
+  transaction);
+
 module.exports = {
   app, db, request, MOT_DE_PASSE,
   viderBase, creerUtilisateur, creerClient, connecterWeb, connecterMobile, pageApres, fermer,
+  creerTourneeSansBonus,
 };

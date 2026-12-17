@@ -112,9 +112,12 @@ async function membreDeLException(idMouvement) {
 // Une vente « carte » (payée en totalité, au nom du client) + son paiement (caisse de celui qui encaisse)
 // + une ligne « chargement » reliée à la vente : le solde augmente de N sachets, prix figé. Pas de bon, pas de
 // sortie de stock (les sachets sortent au retrait). Refusé sur la carte du client « Anonyme ».
+// Bonus clients F2 (2026-12-17, services/bonus.js) : à partir de 50 sachets, bonus obligatoire (0 accepté) ;
+// la vente garde quantité + bonus, le client paie la quantité, la carte reçoit quantité + bonus.
 const { aujourdhui } = require('./rapport/periode');
 const { ID_CLIENT_ANONYME } = require('../config/constantes');
 const caisse = require('./caisse');
+const { lireBonus } = require('./bonus');
 
 function lirePrix(prix) {
   const s = String(prix ?? '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.');
@@ -123,7 +126,7 @@ function lirePrix(prix) {
   return p;
 }
 
-async function chargerAvecVente({ id_carte, quantite, prix_unitaire, user }) {
+async function chargerAvecVente({ id_carte, quantite, bonus, prix_unitaire, user }) {
   const prix = lirePrix(prix_unitaire);
   const q = Number(quantite);
   if (!Number.isInteger(q) || q < 1) throw new ErreurOperation('La quantité doit être un nombre entier de sachets (au moins 1).');
@@ -133,18 +136,21 @@ async function chargerAvecVente({ id_carte, quantite, prix_unitaire, user }) {
     if (carte.id_client === ID_CLIENT_ANONYME) {
       throw new ErreurOperation('La carte du client « Anonyme » ne peut pas être chargée : créez d’abord la fiche du client et imprimez sa carte.');
     }
+    const lu = lireBonus({ quantite: q, bonus, id_client: carte.id_client });
+    if (lu.erreur) throw new ErreurOperation(lu.erreur);
+    const b = lu.bonus;
     const montant = Math.round(q * prix * 100) / 100;
     const date = aujourdhui();
     const cloture = await caisse.verifierJourneeNonCloturee({ user, date, montant, transaction: t });
     if (cloture) throw new ErreurOperation(cloture);
     const ancienSolde = carte.solde_sachets;
     const vente = await db.Vente.create({
-      type_vente: 'carte', quantite: q, prix_unitaire: prix, montant, type_paiement: 'total', date_vente: date,
+      type_vente: 'carte', quantite: q, bonus: b, bonus_origine: 'carte', prix_unitaire: prix, montant, type_paiement: 'total', date_vente: date,
       id_client: carte.id_client, user: user.id, observation: `Chargement de la carte ${carte.numero}`,
     }, { transaction: t });
     await db.Paiement.create({ montant, date, id_vente: vente.id, id_user: user.id }, { transaction: t });
-    const mouvement = await comptes.chargerCarte({ id_carte: carte.id, quantite: q, id_vente: vente.id, id_user: user.id }, t);
-    return { vente, mouvement, ancienSolde, nouveauSolde: ancienSolde + q };
+    const mouvement = await comptes.chargerCarte({ id_carte: carte.id, quantite: q + b, id_vente: vente.id, id_user: user.id }, t);
+    return { vente, mouvement, ancienSolde, nouveauSolde: ancienSolde + q + b };
   });
 }
 
@@ -263,10 +269,10 @@ async function annulerChargement({ id_mouvement, motif, id_user }) {
     if (vente) {
       await sequelize.query(
         `INSERT INTO ventes_annuler
-           (id, type_vente, quantite, observation, type_paiement, montant, prix_unitaire, date_vente, id_client, user, livreur, createdAt, updatedAt)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
+           (id, type_vente, quantite, bonus, observation, type_paiement, montant, prix_unitaire, date_vente, id_client, user, livreur, createdAt, updatedAt)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
         {
-          replacements: [vente.id, vente.type_vente, vente.quantite, `Chargement de carte annulé : ${raison}`, vente.type_paiement,
+          replacements: [vente.id, vente.type_vente, vente.quantite, vente.bonus || 0, `Chargement de carte annulé : ${raison}`, vente.type_paiement,
             vente.montant, vente.prix_unitaire, vente.date_vente, vente.id_client, id_user, null],
           transaction: t,
         },

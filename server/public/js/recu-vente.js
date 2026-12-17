@@ -52,6 +52,22 @@
       </div>`;
   }
 
+  // Bonus (sachets offerts, non payés) : une ligne à 0 F et le total des sachets à retirer à l'usine
+  function ligneBonus(vente) {
+    const bonus = Number(vente.bonus) || 0;
+    if (bonus <= 0) return '';
+    const total = Number(vente.quantite) + bonus;
+    return `
+            <tr class="ligne-bonus">
+              <td class="num">+ ${echapper(bonus)} bonus offert</td>
+              <td class="num">—</td>
+              <td class="num">0 FCFA</td>
+            </tr>
+            <tr class="ligne-bonus">
+              <td class="num" colspan="3">Sachets à retirer à l’usine : <strong>${echapper(vente.quantite)} + ${echapper(bonus)} = ${echapper(total)}</strong></td>
+            </tr>`;
+  }
+
   const LIBELLES_TYPE_VENTE = { livrer: 'Livrée', usine: 'Usine' };
   const LIBELLES_TYPE_PAIEMENT = { total: 'Comptant', echellonner: 'Échelonné' };
 
@@ -94,6 +110,7 @@
               <td class="num">${formaterMontant(vente.prix_unitaire)}</td>
               <td class="num">${formaterMontant(vente.montantTotal)}</td>
             </tr>
+            ${ligneBonus(vente)}
           </tbody>
         </table>
 
@@ -143,6 +160,7 @@
     .lignes th, .lignes td { border: 1px solid #9aa9bf; padding: 7px 9px; font-size: 13px; }
     .lignes th { background: #e8eef7; text-align: left; }
     .num { text-align: right; white-space: nowrap; }
+    .ligne-bonus td { background: #eef8f0; color: #1e7b34; }
     .totaux { width: 55%; margin: 10px 0 0 auto; }
     .totaux td { border: 1px solid #9aa9bf; padding: 6px 9px; font-size: 13px; }
     .totaux td:first-child { background: #f3f6fa; }

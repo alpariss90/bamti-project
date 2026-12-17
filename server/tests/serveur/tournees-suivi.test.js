@@ -1,7 +1,7 @@
 // Étape 3, fonctionnalité 7 : suivi des tournées sur le web — liste (filtres, totaux, en retard toujours visible),
 // pastille du menu, détail (qui et quand, état des commandes, commandes livrées à valider, réimprimer), départ et
 // retour en secours (usine, gestionnaire ; mêmes règles), droits (admin en consultation, caissier sans accès).
-const { viderBase, connecterWeb, creerClient, pageApres, db, fermer } = require('../helpers/base');
+const { viderBase, connecterWeb, creerClient, pageApres, db, fermer, creerTourneeSansBonus } = require('../helpers/base');
 const { aujourdhui, ajouterJours } = require('../../services/rapport/periode');
 const stockEau = require('../../services/stockEau');
 const tournees = require('../../services/tournees');
@@ -32,7 +32,7 @@ beforeEach(async () => {
   cHalima = await Commande.create({ id_client: ali.id, quantite: 60, prix_unitaire: 350 });
   const bA = await stockEau.creerBon({ origine_type: 'commande', origine_id: cAli.id, beneficiaire: 'Boutique Ali', quantite: 100, id_user: admin.user.id });
   const bH = await stockEau.creerBon({ origine_type: 'commande', origine_id: cHalima.id, beneficiaire: 'Maison Halima', quantite: 60, id_user: admin.user.id });
-  tournee = await tournees.creerTournee({ type: 'commande', ids_bons: [bA.id, bH.id], livreur: 'Issa Moussa', immatriculation: 'AB 1234 NE', id_user: admin.user.id });
+  tournee = await creerTourneeSansBonus({ type: 'commande', ids_bons: [bA.id, bH.id], livreur: 'Issa Moussa', immatriculation: 'AB 1234 NE', id_user: admin.user.id });
 });
 
 afterEach(() => { STOCK.bonsActifs = false; });
@@ -95,12 +95,15 @@ describe('détail d’une tournée', () => {
 });
 
 describe('départ et retour en secours (web)', () => {
-  test('usine : départ avec une ligne baissée, puis retour ; source « web », auteur gardé', async () => {
+  test('usine : départ avec une ligne laissée (commande : entière ou 0), puis retour ; source « web », auteur gardé', async () => {
     let html = (await usine.agent.get(`/tournees/${tournee.id}`)).text;
     expect(html).toContain(`name="quantites[l${ligne(tournee, 'Maison Halima')}]"`);
     let page = await texte(usine.agent, await usine.agent.post(`/tournees/${tournee.id}/depart`).type('form')
       .send({ [`quantites[l${ligne(tournee, 'Boutique Ali')}]`]: 100, [`quantites[l${ligne(tournee, 'Maison Halima')}]`]: 40 }));
-    expect(page).toContain('Départ enregistré (web) : 140 sachets chargés.');
+    expect(page).toContain('chargez toute la ligne (60 sachets) ou 0');
+    page = await texte(usine.agent, await usine.agent.post(`/tournees/${tournee.id}/depart`).type('form')
+      .send({ [`quantites[l${ligne(tournee, 'Boutique Ali')}]`]: 100, [`quantites[l${ligne(tournee, 'Maison Halima')}]`]: 0 }));
+    expect(page).toContain('Départ enregistré (web) : 100 sachets chargés.');
     const m = await MouvementStock.findOne({ where: { id_tournee: tournee.id } });
     expect(m).toMatchObject({ source: 'web', id_user: usine.user.id });
 
@@ -110,15 +113,18 @@ describe('départ et retour en secours (web)', () => {
       .send({ [`ramenes[l${ligne(tournee, 'Boutique Ali')}]`]: '' }));
     expect(page).toContain('indiquez ce qui revient');
     page = await texte(usine.agent, await usine.agent.post(`/tournees/${tournee.id}/retour`).type('form')
-      .send({ [`ramenes[l${ligne(tournee, 'Boutique Ali')}]`]: 10, [`ramenes[l${ligne(tournee, 'Maison Halima')}]`]: 0, commentaire: 'secours' }));
-    expect(page).toContain('Retour enregistré (web) : 130 sachets livrés, 10 remis en stock.');
+      .send({ [`ramenes[l${ligne(tournee, 'Boutique Ali')}]`]: 10, commentaire: 'secours' }));
+    expect(page).toContain('pas de retour partiel pour une commande');
+    page = await texte(usine.agent, await usine.agent.post(`/tournees/${tournee.id}/retour`).type('form')
+      .send({ [`ramenes[l${ligne(tournee, 'Boutique Ali')}]`]: 100, commentaire: 'secours' }));
+    expect(page).toContain('Retour enregistré (web) : 0 sachets livrés, 100 remis en stock.');
     expect((await Tournee.findByPk(tournee.id)).statut).toBe('rentree');
   });
 
-  test('gestionnaire : secours possible ; dépassement refusé avec le message', async () => {
+  test('gestionnaire : secours possible ; quantité autre que la ligne entière refusée avec le message', async () => {
     const page = await texte(gestionnaire.agent, await gestionnaire.agent.post(`/tournees/${tournee.id}/depart`).type('form')
       .send({ [`quantites[l${ligne(tournee, 'Boutique Ali')}]`]: 101 }));
-    expect(page).toContain('il ne reste que 100');
+    expect(page).toContain('chargez toute la ligne (100 sachets) ou 0');
     expect((await Tournee.findByPk(tournee.id)).statut).toBe('preparee');
   });
 });

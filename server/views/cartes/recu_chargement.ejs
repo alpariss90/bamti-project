@@ -46,6 +46,10 @@
       <tr><th>Client</th><td><strong><%= nomClient %></strong><%= titulaire && titulaire.telephone ? ` · ${titulaire.telephone}` : '' %></td></tr>
       <tr><th>Carte</th><td><%= carte ? numeroAffiche(carte.numero) : '-' %></td></tr>
       <tr><th>Date</th><td><%= quand(mouvement.date_operation) %></td></tr>
+      <% if (vente && vente.bonus > 0) { %>
+        <tr><th>Sachets achetés</th><td><%= fmt(vente.quantite) %></td></tr>
+        <tr><th>Bonus offert</th><td data-bonus="<%= vente.bonus %>">+ <%= fmt(vente.bonus) %> (non payé)</td></tr>
+      <% } %>
       <tr><th>Sachets chargés</th><td><strong data-quantite="<%= mouvement.quantite %>"><%= fmt(mouvement.quantite) %></strong></td></tr>
       <% if (vente) { %>
         <tr><th>Prix du sachet</th><td><%= fmt(vente.prix_unitaire) %> F</td></tr>

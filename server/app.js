@@ -155,6 +155,8 @@ app.use('/inventaires', autorise('stock.inventaires'), inventaireRouter);
 app.use('/journees-revendeur', autorise('journees_revendeur'), journeeRevendeurRouter);
 // Suivi des tournées de livraison (Étape 3, fonctionnalité 7)
 app.use('/tournees', autorise('tournees.suivi'), require('./routes/tournees'));
+// Suivi des bonus clients (F6, 2026-12-17) : admin seulement
+app.use('/bonus', autorise('bonus.suivi'), require('./routes/bonus'));
 // Lire une carte à la caisse (Étape 4, fonctionnalité 2)
 app.use('/caisse-cartes', autorise('cartes.lire'), require('./routes/carteCaisse'));
 // Services de l'usine (2026-12-12) : ouvrir, confirmer la fermeture, historique

@@ -3,7 +3,7 @@
 // réservation livrée), uuid anti-doublon, liste du jour (à charger, à rentrer, en retard), « Mes opérations »
 // regroupées par tournée, droits (gestionnaire en lecture, jeton revendeur refusé).
 const crypto = require('crypto');
-const { viderBase, creerUtilisateur, connecterMobile, request, app, MOT_DE_PASSE, db, fermer } = require('../helpers/base');
+const { viderBase, creerUtilisateur, connecterMobile, request, app, MOT_DE_PASSE, db, fermer, creerTourneeSansBonus } = require('../helpers/base');
 const { aujourdhui, ajouterJours } = require('../../services/rapport/periode');
 const stockEau = require('../../services/stockEau');
 const tournees = require('../../services/tournees');
@@ -41,7 +41,7 @@ beforeEach(async () => {
   const cHalima = await Commande.create({ id_client: ali.id, quantite: 60, prix_unitaire: 350 });
   bonAli = await stockEau.creerBon({ origine_type: 'commande', origine_id: cAli.id, beneficiaire: 'Boutique Ali', quantite: 100, id_user: usine.user.id });
   bonHalima = await stockEau.creerBon({ origine_type: 'commande', origine_id: cHalima.id, beneficiaire: 'Maison Halima', quantite: 60, id_user: usine.user.id });
-  tournee = await tournees.creerTournee({ type: 'commande', ids_bons: [bonAli.id, bonHalima.id], livreur: 'Issa Moussa', immatriculation: 'AB 1234 NE', id_user: usine.user.id });
+  tournee = await creerTourneeSansBonus({ type: 'commande', ids_bons: [bonAli.id, bonHalima.id], livreur: 'Issa Moussa', immatriculation: 'AB 1234 NE', id_user: usine.user.id });
 });
 
 afterEach(() => { STOCK.bonsActifs = false; });
@@ -78,21 +78,21 @@ describe('détail d’une tournée', () => {
 });
 
 describe('départ et retour', () => {
-  test('départ : quantités par ligne, stock en baisse, auteur ; double envoi = déjà enregistré', async () => {
+  test('départ : quantités par ligne (commande : entière ou 0), stock en baisse, auteur ; double envoi = déjà enregistré', async () => {
     const d = (await api('get', `/tournees/${tournee.code}`, usine.token)).body.data;
     const u = uuid();
     const avant = await physique();
     const r = await api('post', `/tournees/${tournee.code}/depart`, usine.token, {
-      uuid: u, quantites: { [ligne(d, 'Maison Halima').id]: 40 },
+      uuid: u, quantites: { [ligne(d, 'Maison Halima').id]: 0 },
     });
     expect(r.status).toBe(200);
-    expect(r.body).toMatchObject({ deja_enregistre: false, message: 'Départ enregistré : 140 sachets chargés.' });
+    expect(r.body).toMatchObject({ deja_enregistre: false, message: 'Départ enregistré : 100 sachets chargés.' });
     expect(r.body.data).toMatchObject({ statut: 'partie', depart: { par: 'Malan Usine' } });
-    expect(await physique()).toBe(avant - 140);
+    expect(await physique()).toBe(avant - 100);
 
     const bis = await api('post', `/tournees/${tournee.code}/depart`, usine.token, { uuid: u });
     expect(bis.body.deja_enregistre).toBe(true);
-    expect(await physique()).toBe(avant - 140);
+    expect(await physique()).toBe(avant - 100);
     const autre = await api('post', `/tournees/${tournee.code}/depart`, usine.token, { uuid: uuid() });
     expect(autre.status).toBe(400);
     expect(autre.body.message).toContain('déjà partie');
@@ -103,7 +103,9 @@ describe('départ et retour', () => {
     expect((await api('post', `/tournees/${tournee.code}/depart`, usine.token, {})).body.message).toContain('uuid');
     const trop = await api('post', `/tournees/${tournee.code}/depart`, usine.token, { uuid: uuid(), quantites: { [ligne(d, 'Boutique Ali').id]: 101 } });
     expect(trop.status).toBe(400);
-    expect(trop.body.message).toContain('il ne reste que 100');
+    expect(trop.body.message).toContain('chargez toute la ligne (100 sachets) ou 0');
+    const partiel = await api('post', `/tournees/${tournee.code}/depart`, usine.token, { uuid: uuid(), quantites: { [ligne(d, 'Boutique Ali').id]: 40 } });
+    expect(partiel.body.message).toContain('chargez toute la ligne (100 sachets) ou 0');
     const zero = await api('post', `/tournees/${tournee.code}/depart`, usine.token, {
       uuid: uuid(), quantites: { [ligne(d, 'Boutique Ali').id]: 0, [ligne(d, 'Maison Halima').id]: 0 },
     });
@@ -118,22 +120,28 @@ describe('départ et retour', () => {
     expect(oubli.status).toBe(400);
     expect(oubli.body.message).toContain('indiquez ce qui revient');
 
+    const partiel = await api('post', `/tournees/${tournee.code}/retour`, usine.token, {
+      uuid: uuid(), ramenes: { [ligne(d, 'Boutique Ali').id]: 0, [ligne(d, 'Maison Halima').id]: 15 },
+    });
+    expect(partiel.status).toBe(400);
+    expect(partiel.body.message).toContain('pas de retour partiel pour une commande');
+
     const avant = await physique();
     const u = uuid();
     const r = await api('post', `/tournees/${tournee.code}/retour`, usine.token, {
-      uuid: u, ramenes: { [ligne(d, 'Boutique Ali').id]: 0, [ligne(d, 'Maison Halima').id]: 15 }, commentaire: 'Halima absente',
+      uuid: u, ramenes: { [ligne(d, 'Boutique Ali').id]: 0, [ligne(d, 'Maison Halima').id]: 60 }, commentaire: 'Halima absente',
     });
-    expect(r.body).toMatchObject({ deja_enregistre: false, message: 'Retour enregistré : 145 sachets livrés, 15 remis en stock.' });
+    expect(r.body).toMatchObject({ deja_enregistre: false, message: 'Retour enregistré : 100 sachets livrés, 60 remis en stock.' });
     expect(r.body.data).toMatchObject({ statut: 'rentree', retour: { par: 'Malan Usine', commentaire: 'Halima absente' } });
-    expect(ligne(r.body.data, 'Maison Halima')).toMatchObject({ charge: 60, ramene: 15, livre: 45 });
-    expect(await physique()).toBe(avant + 15);
+    expect(ligne(r.body.data, 'Maison Halima')).toMatchObject({ charge: 60, ramene: 60, livre: 0 });
+    expect(await physique()).toBe(avant + 60);
     expect((await api('post', `/tournees/${tournee.code}/retour`, usine.token, { uuid: u })).body.deja_enregistre).toBe(true);
   });
 
   test('tournée de réservations : adresse dans le détail ; livrée en entier → « livrée »', async () => {
     const resa = await Reservation.create({ nom_prenom: 'Awa Issa', telephone: '90000000', adresse: 'Koubia', prix_unitaire: 350, qte: 50, date_livraison: aujourdhui(), is_livre: false, user: usine.user.id });
     const bon = await stockEau.creerBon({ origine_type: 'reservation', origine_id: resa.id, beneficiaire: 'Awa Issa', quantite: 50, id_user: usine.user.id });
-    const t = await tournees.creerTournee({ type: 'reservation', ids_bons: [bon.id], livreur: 'Moussa', id_user: usine.user.id });
+    const t = await creerTourneeSansBonus({ type: 'reservation', ids_bons: [bon.id], livreur: 'Moussa', id_user: usine.user.id });
     const d = (await api('get', `/tournees/${t.code}`, usine.token)).body.data;
     expect(d.lignes[0]).toMatchObject({ client: 'Awa Issa', adresse: 'Koubia', reference: `Réservation n° ${resa.id}` });
     await api('post', `/tournees/${t.code}/depart`, usine.token, { uuid: uuid() });
@@ -161,14 +169,14 @@ describe('« Mes opérations » : une ligne par départ et par retour de tourné
     await api('post', `/tournees/${tournee.code}/depart`, usine.token, { uuid: uuid() });
     const d = (await api('get', `/tournees/${tournee.code}`, usine.token)).body.data;
     await api('post', `/tournees/${tournee.code}/retour`, usine.token, {
-      uuid: uuid(), ramenes: { [ligne(d, 'Boutique Ali').id]: 10, [ligne(d, 'Maison Halima').id]: 5 },
+      uuid: uuid(), ramenes: { [ligne(d, 'Boutique Ali').id]: 0, [ligne(d, 'Maison Halima').id]: 60 },
     });
     const ops = (await api('get', '/mes-operations', usine.token)).body.data;
     expect(ops).toHaveLength(2);
     const depart = ops.find(o => o.type === 'depart_tournee');
     const retour = ops.find(o => o.type === 'retour_tournee');
     expect(depart).toMatchObject({ quantite: 160, motif: '2 client(s)', tournee: { code: tournee.code, code_affiche: stockEau.formaterCode(tournee.code) } });
-    expect(retour).toMatchObject({ quantite: 15 });
+    expect(retour).toMatchObject({ quantite: 60 });
   });
 });
 

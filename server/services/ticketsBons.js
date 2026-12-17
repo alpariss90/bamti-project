@@ -47,6 +47,7 @@ async function creerBonTicket(ticket, idUser, transaction) {
     id_client: ticket.id_client,
     beneficiaire: await beneficiaire(ticket, transaction),
     quantite: ticket.quantite,
+    bonus: ticket.bonus || 0, // bonus clients F3 : le bon porte quantité + bonus
     id_user: idUser,
   }, transaction);
 }

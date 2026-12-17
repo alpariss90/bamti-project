@@ -27,7 +27,7 @@ beforeEach(async () => {
 afterAll(fermer);
 
 const charger = (agent, quantite, prix_unitaire, numero = carte.numero) =>
-  agent.post('/caisse-cartes/charger').type('form').send({ numero, quantite, prix_unitaire });
+  agent.post('/caisse-cartes/charger').type('form').send({ numero, quantite, prix_unitaire, bonus: 0 });
 const fiche = (agent, numero = carte.numero) => agent.get(`/caisse-cartes/lire?numero=${numero}`);
 const texte = async (agent, res) => (await pageApres(agent, res)).text;
 

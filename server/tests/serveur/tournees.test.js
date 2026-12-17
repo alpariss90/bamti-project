@@ -3,7 +3,7 @@
 // ou à 0, dépassement refusé, double envoi), retour (ligne par ligne, stock remonté, bon resté ouvert), annulation,
 // livreur, numéro unique parmi les bons et les tournées.
 const crypto = require('crypto');
-const { viderBase, creerUtilisateur, db, fermer } = require('../helpers/base');
+const { viderBase, creerUtilisateur, db, fermer, creerTourneeSansBonus } = require('../helpers/base');
 const { aujourdhui } = require('../../services/rapport/periode');
 const stockEau = require('../../services/stockEau');
 const tournees = require('../../services/tournees');
@@ -34,7 +34,7 @@ afterEach(() => jest.restoreAllMocks());
 afterAll(fermer);
 
 const creer = (ids = [bonA.id, bonB.id], extra = {}) =>
-  tournees.creerTournee({ type: 'commande', ids_bons: ids, livreur: 'Issa Moussa', id_user: usine.id, ...extra });
+  creerTourneeSansBonus({ type: 'commande', ids_bons: ids, livreur: 'Issa Moussa', id_user: usine.id, ...extra });
 
 describe('création (impression de la feuille)', () => {
   test('préparée, prévu = reste de chaque bon, numéro à 10 chiffres ; le stock ne bouge pas', async () => {
@@ -69,12 +69,13 @@ describe('création (impression de la feuille)', () => {
     expect((await tournees.bonsDisponibles('commande')).map(b => b.id)).toEqual([bonB.id, bonC.id]);
 
     await tournees.annulerTournee({ id_tournee: t1.id, motif: 'feuille mal imprimée', id_user: usine.id });
-    const t2 = await creer([bonA.id]);
-    await tournees.depart({ id_tournee: t2.id, quantites: { [t2.lignes[0].id]: 50 }, id_user: usine.id });
-    await expect(creer([bonA.id])).rejects.toThrow('pas encore rentrée');
-    await tournees.retour({ id_tournee: t2.id, ramenes: { [t2.lignes[0].id]: 0 }, id_user: usine.id });
-    const t3 = await creer([bonA.id]); // reste 50 : repart
-    expect(t3.lignes[0].quantite_prevue).toBe(50);
+    const t2 = await creer([bonA.id, bonB.id]);
+    await tournees.depart({ id_tournee: t2.id, quantites: { [ligneDe(t2, bonB).id]: 0 }, id_user: usine.id });
+    await expect(creer([bonB.id])).rejects.toThrow('pas encore rentrée'); // laissé à l'usine, mais sur la feuille partie
+    // Commande (bonus F4) : tout revient → le bon est de nouveau entier et repart
+    await tournees.retour({ id_tournee: t2.id, ramenes: { [ligneDe(t2, bonA).id]: 100 }, id_user: usine.id });
+    const t3 = await creer([bonA.id]);
+    expect(t3.lignes[0].quantite_prevue).toBe(100);
   });
 });
 
@@ -93,27 +94,45 @@ describe('départ (chargement)', () => {
     expect((await bonA.reload()).statut).toBe('solde');
   });
 
-  test('ligne baissée ou mise à 0 ; dépassement du reste refusé ; tout à 0 refusé', async () => {
+  test('commande : ligne entière ou 0 (bonus F4) ; tout à 0 refusé', async () => {
     const t = await creer();
     const la = ligneDe(t, bonA).id;
     const lb = ligneDe(t, bonB).id;
-    await expect(tournees.depart({ id_tournee: t.id, quantites: { [la]: 101 }, id_user: usine.id })).rejects.toThrow('il ne reste que 100');
+    await expect(tournees.depart({ id_tournee: t.id, quantites: { [la]: 101 }, id_user: usine.id })).rejects.toThrow('chargez toute la ligne (100 sachets) ou 0');
+    await expect(tournees.depart({ id_tournee: t.id, quantites: { [la]: 80 }, id_user: usine.id })).rejects.toThrow('chargez toute la ligne (100 sachets) ou 0');
     await expect(tournees.depart({ id_tournee: t.id, quantites: { [la]: 0, [lb]: 0 }, id_user: usine.id })).rejects.toThrow('Rien à charger');
     await expect(tournees.depart({ id_tournee: t.id, quantites: { [la]: 2.5 }, id_user: usine.id })).rejects.toThrow('nombre entier');
     expect((await Tournee.findByPk(t.id)).statut).toBe('preparee'); // rien n'a bougé
 
-    const { tournee } = await tournees.depart({ id_tournee: t.id, quantites: { [la]: 80, [lb]: 0 }, id_user: usine.id });
-    expect(ligneDe(tournee, bonA).quantite_chargee).toBe(80);
+    const { tournee } = await tournees.depart({ id_tournee: t.id, quantites: { [la]: 100, [lb]: 0 }, id_user: usine.id });
+    expect(ligneDe(tournee, bonA).quantite_chargee).toBe(100);
     expect(ligneDe(tournee, bonB).quantite_chargee).toBe(0);
-    expect((await bonA.reload()).statut).toBe('partiel');
+    expect((await bonA.reload()).statut).toBe('solde');
     expect((await bonB.reload()).statut).toBe('ouvert');
   });
 
-  test('bon retiré à l’usine entre l’impression et le départ : on charge au plus le reste', async () => {
-    const t = await creer([bonA.id]);
+  test('réservation : ligne baissée possible ; dépassement du reste refusé', async () => {
+    const r = await bon('reservation', 100, 'Famille Sani');
+    const t = await creerTourneeSansBonus({ type: 'reservation', ids_bons: [r.id], livreur: 'Issa Moussa', id_user: usine.id });
+    const l = t.lignes[0].id;
+    await expect(tournees.depart({ id_tournee: t.id, quantites: { [l]: 101 }, id_user: usine.id })).rejects.toThrow('il ne reste que 100');
+    const { tournee } = await tournees.depart({ id_tournee: t.id, quantites: { [l]: 80 }, id_user: usine.id });
+    expect(tournee.lignes[0].quantite_chargee).toBe(80);
+    expect((await r.reload()).statut).toBe('partiel');
+  });
+
+  test('bon retiré à l’usine entre l’impression et le départ : réservation = au plus le reste ; commande = refusée (0)', async () => {
+    const r = await bon('reservation', 100, 'Famille Sani');
+    const tr = await creerTourneeSansBonus({ type: 'reservation', ids_bons: [r.id], livreur: 'Issa Moussa', id_user: usine.id });
+    await stockEau.enlever({ id_bon: r.id, quantite: 30, id_user: usine.id });
+    expect((await tournees.depart({ id_tournee: tr.id, id_user: usine.id })).tournee.lignes[0].quantite_chargee).toBe(70);
+
+    const t = await creer([bonA.id, bonB.id]);
     await stockEau.enlever({ id_bon: bonA.id, quantite: 30, id_user: usine.id });
-    const { tournee } = await tournees.depart({ id_tournee: t.id, id_user: usine.id });
-    expect(tournee.lignes[0].quantite_chargee).toBe(70);
+    await expect(tournees.depart({ id_tournee: t.id, id_user: usine.id })).rejects.toThrow('il ne reste que 70 sachet(s) sur ce bon (retiré en partie à l’usine) : mettez 0');
+    const { tournee } = await tournees.depart({ id_tournee: t.id, quantites: { [ligneDe(t, bonA).id]: 0 }, id_user: usine.id });
+    expect(ligneDe(tournee, bonA).quantite_chargee).toBe(0);
+    expect(ligneDe(tournee, bonB).quantite_chargee).toBe(60);
   });
 
   test('double envoi : même numéro = déjà enregistré, rien de plus ; autre numéro = refusé (déjà partie)', async () => {
@@ -129,25 +148,27 @@ describe('départ (chargement)', () => {
 });
 
 describe('retour', () => {
-  test('ligne par ligne : stock remonté, livré = chargé − ramené, bon pas entièrement livré resté ouvert', async () => {
+  test('ligne par ligne : stock remonté, livré = chargé − ramené, bon pas livré resté ouvert ; commande : tout ou rien', async () => {
     const t = await creer();
     await tournees.depart({ id_tournee: t.id, id_user: usine.id });
     const avant = await physique();
+    await expect(tournees.retour({ code: t.code, ramenes: { [ligneDe(t, bonA).id]: 0, [ligneDe(t, bonB).id]: 25 }, id_user: usine.id }))
+      .rejects.toThrow('pas de retour partiel pour une commande — 0 si tout est livré, 60 si tout revient');
     const { tournee } = await tournees.retour({
       code: t.code,
-      ramenes: { [ligneDe(t, bonA).id]: 0, [ligneDe(t, bonB).id]: 25 },
+      ramenes: { [ligneDe(t, bonA).id]: 0, [ligneDe(t, bonB).id]: 60 },
       id_user: usine.id,
       commentaire: 'Halima absente l’après-midi',
     });
     expect(tournee).toMatchObject({ statut: 'rentree', id_user_retour: usine.id, commentaire_retour: 'Halima absente l’après-midi' });
-    expect(await physique()).toBe(avant + 25);
-    expect(tournees.totaux(tournee)).toMatchObject({ prevu: 160, charge: 160, ramene: 25, livre: 135 });
+    expect(await physique()).toBe(avant + 60);
+    expect(tournees.totaux(tournee)).toMatchObject({ prevu: 160, charge: 160, ramene: 60, livre: 100 });
     expect((await bonA.reload()).statut).toBe('solde');
     const b = await bonB.reload();
-    expect(b.statut).toBe('partiel');
-    expect(stockEau.resteBon(b)).toBe(25);
+    expect(b.statut).toBe('ouvert');
+    expect(stockEau.resteBon(b)).toBe(60);
     const m = await MouvementStock.findOne({ where: { id_tournee: t.id, type: 'retour' } });
-    expect(m).toMatchObject({ quantite: 25, id_bon: bonB.id });
+    expect(m).toMatchObject({ quantite: 60, id_bon: bonB.id });
     expect(m.motif).toContain(`Retour de la tournée n° ${stockEau.formaterCode(t.code)}`);
   });
 
@@ -158,7 +179,7 @@ describe('retour', () => {
     await tournees.depart({ id_tournee: t.id, quantites: { [lb]: 0 }, id_user: usine.id });
     await expect(tournees.retour({ id_tournee: t.id, ramenes: {}, id_user: usine.id })).rejects.toThrow('indiquez ce qui revient');
     await expect(tournees.retour({ id_tournee: t.id, ramenes: { [la]: 101 }, id_user: usine.id })).rejects.toThrow('101 ramené(s) pour 100 chargé(s)');
-    const { tournee } = await tournees.retour({ id_tournee: t.id, ramenes: { [la]: 10 }, id_user: usine.id });
+    const { tournee } = await tournees.retour({ id_tournee: t.id, ramenes: { [la]: 100 }, id_user: usine.id });
     expect(ligneDe(tournee, bonB).quantite_ramenee).toBe(0);
   });
 
@@ -168,11 +189,11 @@ describe('retour', () => {
     await expect(tournees.retour({ id_tournee: t.id, ramenes: { [ligne]: 0 }, id_user: usine.id })).rejects.toThrow('pas encore partie');
     await tournees.depart({ id_tournee: t.id, id_user: usine.id });
     const uuid = crypto.randomUUID();
-    await tournees.retour({ id_tournee: t.id, ramenes: { [ligne]: 5 }, id_user: usine.id, uuid });
+    await tournees.retour({ id_tournee: t.id, ramenes: { [ligne]: 100 }, id_user: usine.id, uuid });
     const avant = await physique();
-    expect((await tournees.retour({ id_tournee: t.id, ramenes: { [ligne]: 5 }, id_user: usine.id, uuid })).dejaEnregistre).toBe(true);
+    expect((await tournees.retour({ id_tournee: t.id, ramenes: { [ligne]: 100 }, id_user: usine.id, uuid })).dejaEnregistre).toBe(true);
     expect(await physique()).toBe(avant);
-    await expect(tournees.retour({ id_tournee: t.id, ramenes: { [ligne]: 5 }, id_user: usine.id })).rejects.toThrow('déjà rentrée');
+    await expect(tournees.retour({ id_tournee: t.id, ramenes: { [ligne]: 100 }, id_user: usine.id })).rejects.toThrow('déjà rentrée');
   });
 });
 

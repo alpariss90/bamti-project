@@ -47,10 +47,11 @@ async function feuillesDuJour(type) {
       type,
       [Op.or]: [{ date_tournee: aujourdhui() }, { statut: { [Op.in]: ['preparee', 'partie'] } }],
     },
-    include: [{ model: TourneeLigne, as: 'lignes', attributes: ['quantite_prevue'] }],
+    include: [{ model: TourneeLigne, as: 'lignes', attributes: ['quantite_prevue', 'bonus'] }],
     order: [['createdAt', 'DESC']],
   });
-  return liste.map(t => ({ tournee: t, nb: t.lignes.length, total: t.lignes.reduce((s, l) => s + l.quantite_prevue, 0) }));
+  // Total à charger : bonus compris (bonus clients F4)
+  return liste.map(t => ({ tournee: t, nb: t.lignes.length, total: t.lignes.reduce((s, l) => s + l.quantite_prevue + (l.bonus || 0), 0) }));
 }
 
 // Détail des lignes à imprimer : client, téléphone, (adresse), quantité à livrer, prix, montant
@@ -83,6 +84,7 @@ async function lignesAImprimer(tournee) {
       telephone: c ? c.telephone : null,
       reference: c ? `Commande n° ${c.id}` : '',
       quantite: l.quantite_prevue,
+      bonus: l.bonus || 0, // bonus clients F4 : offert, chargé en plus, jamais payé
       prix,
       montant: l.quantite_prevue * prix,
     };
@@ -101,12 +103,14 @@ function creer(type) {
     }
     try {
       const idsBons = [];
+      const bonus = {}; // bonus clients F4 : « bonus_<id commande> » → { id_bon: saisi }
       for (const id of ids) {
         const bon = await bonDe(type, id);
         if (!bon) return retour(req, res, type, `La ${CONFIG[type].unite} n° ${id} n’a pas de bon d’enlèvement.`, 'danger');
         idsBons.push(bon.id);
+        if (type === 'commande') bonus[bon.id] = req.body[`bonus_${id}`];
       }
-      const t = await tournees.creerTournee({ type, ids_bons: idsBons, livreur, immatriculation, id_user: req.session.user.id });
+      const t = await tournees.creerTournee({ type, ids_bons: idsBons, livreur, immatriculation, id_user: req.session.user.id, bonus });
       return res.redirect(`${CONFIG[type].base}/${t.id}/feuille?imprimer=1`);
     } catch (err) {
       if (estErreurMetier(err)) return retour(req, res, type, err.message, 'danger');
@@ -133,6 +137,7 @@ function feuille(type) {
         qr: stockEau.qrCodeSVG(tournee.code),
         codeAffiche: stockEau.formaterCode(tournee.code),
         totalQuantite: lignes.reduce((s, l) => s + l.quantite, 0),
+        totalBonus: lignes.reduce((s, l) => s + (l.bonus || 0), 0),
         totalMontant: lignes.reduce((s, l) => s + l.montant, 0),
       });
     } catch (err) {

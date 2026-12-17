@@ -1199,6 +1199,10 @@ ALTER TABLE `journees_revendeur`
 --      s. « Envois refusés (correction G1), fonctionnalité 1 » (table envois_refuses)
 --      t. « Envois refusés (correction G1), fonctionnalité 2 » (envois_refuses.verifie_par…)
 --      u. « Services de l'usine, fonctionnalité 1 : serveur »       (table services_usine)
+--      v. « Bonus clients, fonctionnalité 1 : ventes »                 (ventes.bonus, ventes_annuler.bonus)
+--      w. « Bonus clients, fonctionnalité 3 : tickets »                (tickets.bonus, bons_enlevement.bonus)
+--      x. « Bonus clients, fonctionnalité 4 : tournées de commandes »  (tournee_lignes.bonus)
+--      y. « Bonus clients, fonctionnalité 6 : suivi des bonus »        (ventes.bonus_origine, tickets.id_user)
 --    Puis relancer « node scripts/verifierBase.js » : il doit répondre « Tout est en place ».
 --    Créer ensuite, sur le web (Utilisateurs), les comptes du profil « usine » (une personne = un compte : chaque
 --    opération porte le nom de son auteur).
@@ -1221,6 +1225,8 @@ ALTER TABLE `journees_revendeur`
 --    VÉRIFIER server/config/usine.js : servicesActifs: false tant que la nouvelle APK « BAMTI Usine » n'est pas sur
 --    TOUTES les tablettes et que les services des personnes présentes ne sont pas ouverts (voir la section
 --    « Services de l'usine : mise en service » à la fin de ce fichier).
+--    BONUS CLIENTS (2026-12-17) : SQL v, w, x, y (fichier prêt pour la production : server/maj_prod_bonus_20261217.sql),
+--    puis serveur ET nouvelle APK « BAMTI Usine » LE MÊME JOUR (voir « Bonus clients : mise en service » à la fin).
 --    LE JOUR DE LA BASCULE (après l'inventaire initial et bonsActifs: true), une seule fois, depuis server/ :
 --        node scripts/bascule.js
 --      → refuse si les bons ne sont pas activés ; donne un bon d'enlèvement à tout ce qui a été créé avant la bascule
@@ -1753,3 +1759,99 @@ CREATE TABLE IF NOT EXISTS `services_usine` (
 -- Retour arrière : servicesActifs: false + redémarrer (immédiat ; la table peut rester).
 -- Limite connue : tablette cassée ou personne partie sans terminer → service resté ouvert (pas de fermeture de
 -- secours) ; la remettre à servicesActifs: false si quelqu'un est bloqué sans solution.
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- ── Bonus clients, fonctionnalité 1 : ventes (2026-12-17) ──
+-- Sachets offerts aux gros acheteurs, décidés au bureau (décisions du patron du 2026-12-17) : à partir de 50 sachets
+-- le champ « Bonus » est obligatoire (vide refusé, 0 accepté), jamais pour le client « Anonyme », et il doit rester
+-- inférieur au dixième de la quantité (100 → 9 au plus). Le client paie la quantité ; le bon porte quantité + bonus.
+-- Règle : server/services/bonus.js. Suivront : cartes (F2), tickets (F3), tournées de commandes (F4, F5), suivi (F6).
+-- Déjà exécuté sur bamti_test. À EXÉCUTER SUR bamti_gestion, puis en production (point « v » du déploiement global).
+-- ════════════════════════════════════════════════════════════════════════════
+ALTER TABLE `ventes`
+  ADD COLUMN `bonus` int(11) NOT NULL DEFAULT 0 AFTER `quantite`;
+ALTER TABLE `ventes_annuler`
+  ADD COLUMN `bonus` int(11) NOT NULL DEFAULT 0 AFTER `quantite`;
+
+-- F2 (chargement de carte client, 2026-12-17) : AUCUN SQL de plus (la vente « carte » garde son bonus dans ventes.bonus,
+--   la carte reçoit quantité + bonus).
+-- Contrôle : SHOW COLUMNS FROM ventes LIKE 'bonus'; SHOW COLUMNS FROM ventes_annuler LIKE 'bonus';
+-- Retour arrière : ALTER TABLE `ventes` DROP COLUMN `bonus`; ALTER TABLE `ventes_annuler` DROP COLUMN `bonus`;
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- ── Bonus clients, fonctionnalité 3 : tickets (2026-12-17) ──
+-- Le ticket garde son bonus (saisi par l'admin / le gestionnaire à la création, mêmes règles que la vente) ; le bon
+-- d'enlèvement garde aussi le bonus compris dans sa quantité (quantite_due = quantité + bonus) : ventes (F1) et tickets.
+-- Le suivi des bonus (F6) partira des bons. « Effectuer vente » : payé = retiré sans dépasser la quantité achetée.
+-- Déjà exécuté sur bamti_test. À EXÉCUTER SUR bamti_gestion, puis en production (point « w » du déploiement global).
+-- ════════════════════════════════════════════════════════════════════════════
+ALTER TABLE `tickets`
+  ADD COLUMN `bonus` int(11) NOT NULL DEFAULT 0 AFTER `quantite`;
+ALTER TABLE `bons_enlevement`
+  ADD COLUMN `bonus` int(11) NOT NULL DEFAULT 0 AFTER `quantite_due`;
+
+-- Contrôle : SHOW COLUMNS FROM tickets LIKE 'bonus'; SHOW COLUMNS FROM bons_enlevement LIKE 'bonus';
+-- Retour arrière : ALTER TABLE `tickets` DROP COLUMN `bonus`; ALTER TABLE `bons_enlevement` DROP COLUMN `bonus`;
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- ── Bonus clients, fonctionnalité 4 : tournées de commandes (2026-12-17) ──
+-- Seuls l'admin et le gestionnaire créent la feuille de tournée des commandes ; ils saisissent le bonus de chaque
+-- ligne (mêmes règles, sur la quantité de la commande, une seule fois par commande). La ligne de tournée garde son
+-- bonus ; le bon de la commande aussi (quantite_due = quantité + bonus) tant que la ligne est en route.
+-- Une commande part en entier (bonus compris) ou pas du tout, et revient en entier ou pas du tout : si tout revient,
+-- le bonus est retiré du bon et pourra être redonné. À la validation, le client paie le livré sans le bonus.
+-- Réservations : rien ne change.
+-- Déjà exécuté sur bamti_test. À EXÉCUTER SUR bamti_gestion, puis en production (point « x » du déploiement global).
+-- ════════════════════════════════════════════════════════════════════════════
+ALTER TABLE `tournee_lignes`
+  ADD COLUMN `bonus` int(11) NOT NULL DEFAULT 0 AFTER `quantite_prevue`;
+
+-- Contrôle : SHOW COLUMNS FROM tournee_lignes LIKE 'bonus';
+-- Retour arrière : ALTER TABLE `tournee_lignes` DROP COLUMN `bonus`;
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- ── Bonus clients, fonctionnalité 6 : suivi des bonus (2026-12-17) ──
+-- Pages « Détail des bonus » et « Bonus par utilisateur » (admin seulement). Pour savoir QUI a décidé chaque bonus
+-- et ne le compter qu'une fois :
+--   - ventes.bonus_origine : vente (caisse), carte, ticket ou commande (vide pour les autres ventes et les anciennes) ;
+--   - tickets.id_user : qui a créé le ticket (vide pour les anciens tickets).
+-- Déjà exécuté sur bamti_test. À EXÉCUTER SUR bamti_gestion, puis en production (point « y » du déploiement global).
+-- ════════════════════════════════════════════════════════════════════════════
+ALTER TABLE `ventes`
+  ADD COLUMN `bonus_origine` enum('vente','carte','ticket','commande') DEFAULT NULL AFTER `bonus`;
+ALTER TABLE `tickets`
+  ADD COLUMN `id_user` int(11) DEFAULT NULL AFTER `id_user_remise`;
+
+-- Contrôle : SHOW COLUMNS FROM ventes LIKE 'bonus_origine'; SHOW COLUMNS FROM tickets LIKE 'id_user';
+-- Retour arrière : ALTER TABLE `ventes` DROP COLUMN `bonus_origine`; ALTER TABLE `tickets` DROP COLUMN `id_user`;
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- ── Bonus clients : fonctionnalité 7, MISE EN SERVICE (2026-12-17) ──
+-- AUCUN SQL de plus (points v, w, x, y ci-dessus). Pour la production : server/maj_prod_bonus_20261217.sql
+-- (les quatre points, avec les contrôles), à passer APRÈS maj_prod_20261212.sql.
+-- Documents : server/fiche-bonus.html (le patron : les règles, qui fait quoi, où voir le suivi) ;
+-- server/fiche-caisse.html (champ Bonus à la vente et à la carte ; feuilles de commandes créées par le gestionnaire
+-- ou le patron, la caissière réimprime) ; usine/fiche-usine.html (commande : tout ou rien) ; fiche-deploiement.html.
+--
+-- MISE EN SERVICE, DANS CET ORDRE :
+--   1. Sauvegarde, puis SQL v, w, x, y ; node scripts/verifierBase.js → « Tout est en place ».
+--   2. Nouvelle APK « BAMTI Usine » fabriquée (npm run apk dans usine/, version augmentée toute seule).
+--   3. Code du serveur déployé et redémarré, ET nouvelle APK installée sur TOUTES les tablettes LE MÊME JOUR,
+--      avant la première feuille de tournée de commandes avec un bonus.
+--      Pourquoi : l'ancienne application charge par défaut le « prévu » SANS le bonus ; le serveur exige la ligne
+--      entière (« chargez toute la ligne (106 sachets, dont 6 de bonus) ou 0 ») : la feuille ne pourrait pas partir.
+--      En attendant la tablette : départ et retour en secours sur le web (Tournées → la feuille), listes « Tout / Rien ».
+--   4. Former : caissière (champ Bonus obligatoire à partir de 50 sachets, 0 accepté ; jamais pour « Anonyme » ;
+--      moins du dixième ; le reçu montre les sachets à retirer ; elle ne crée plus les feuilles de commandes, elle
+--      les réimprime) ; gestionnaire / admin (bonus des tickets à la création, bonus par commande sur « Commandes du
+--      jour », une commande part et revient en entier) ; usine (boutons « Tout charger / Ne pas charger », « Tout
+--      livré / Tout revenu ») ; patron (Bonus clients → Détail des bonus, Par utilisateur, Imprimer / PDF).
+--   Contrôle le premier jour :
+--     - vente de 100 sachets + 6 : le reçu dit « Sachets à retirer : 100 + 6 = 106 » ; le montant est celui de 100 ;
+--     - « Anonyme » ou moins de 50 sachets : pas de champ Bonus ;
+--     - feuille de commandes avec un bonus : la feuille imprimée montre « Bonus offert » et « À charger » ; la
+--       tablette montre « 100 + 6 de bonus offert » et « Tout charger (106) » ;
+--     - au retour, « Valider » la commande : la vente est de 100 (bonus noté à part) ;
+--     - menu Bonus clients (admin) : les bonus du jour, chacun avec qui l'a donné.
+-- Retour arrière : redéployer l'ancien code (les colonnes ajoutées peuvent rester : elles ont une valeur par défaut).
+-- Réservations, commandes prises par les revendeurs et bonus des revendeurs : rien ne change.

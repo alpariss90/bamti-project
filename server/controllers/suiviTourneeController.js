@@ -42,7 +42,7 @@ exports.liste = async (req, res) => {
     };
     const liste = await Tournee.findAll({
       where,
-      include: [{ model: TourneeLigne, as: 'lignes', attributes: ['quantite_prevue', 'quantite_chargee', 'quantite_ramenee'] }],
+      include: [{ model: TourneeLigne, as: 'lignes', attributes: ['quantite_prevue', 'bonus', 'quantite_chargee', 'quantite_ramenee'] }],
       order: [['date_tournee', 'DESC'], ['id', 'DESC']],
     });
     const lignes = liste.map(t => {

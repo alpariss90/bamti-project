@@ -38,7 +38,7 @@ test.each([['0'], ['-5'], ['']])('production refusée : quantité « %s »', asy
 test('vente puis annulation : le stock baisse puis revient', async () => {
   await produire(1000);
   await admin.agent.post('/ventes/createOrUpdate').type('form').send({
-    id_client: client.id, type_vente: 'usine', quantite: 300, prix_unitaire: 25, type_paiement: 'total', date_vente: aujourdhui(),
+    id_client: client.id, type_vente: 'usine', quantite: 300, bonus: 0, prix_unitaire: 25, type_paiement: 'total', date_vente: aujourdhui(),
   });
   expect(await calculerStock()).toBe(700);
   const vente = await Vente.findOne();
@@ -69,7 +69,7 @@ describe('stock réel : physique, engagé, disponible', () => {
   const nombre = n => new Intl.NumberFormat('fr-FR').format(n).replace(/[\s  ]/g, ESPACE);
 
   const vendre = (quantite) => admin.agent.post('/ventes/createOrUpdate').type('form').send({
-    id_client: client.id, type_vente: 'usine', quantite, prix_unitaire: 25, type_paiement: 'total', date_vente: aujourdhui(),
+    id_client: client.id, type_vente: 'usine', quantite, bonus: 0, prix_unitaire: 25, type_paiement: 'total', date_vente: aujourdhui(),
   });
 
   afterEach(() => { STOCK.bonsActifs = false; });

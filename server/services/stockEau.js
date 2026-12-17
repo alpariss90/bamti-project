@@ -82,9 +82,12 @@ async function genererCode(transaction) {
 // Bons
 // =======================
 
-async function creerBon({ origine_type, origine_id, id_client, id_carte, beneficiaire, quantite, date, id_user }, transaction) {
+// bonus (bonus clients, services/bonus.js) : sachets offerts EN PLUS de la quantité → quantite_due = quantité + bonus
+async function creerBon({ origine_type, origine_id, id_client, id_carte, beneficiaire, quantite, bonus = 0, date, id_user }, transaction) {
   if (!ORIGINES.includes(origine_type)) throw new ErreurStock(`Origine de bon inconnue : ${origine_type}.`);
   if (!entierPositif(quantite)) throw new ErreurStock('La quantité du bon doit être un nombre entier positif.');
+  const b = Number(bonus) || 0;
+  if (!Number.isInteger(b) || b < 0) throw new ErreurStock('Le bonus du bon doit être un nombre entier positif ou nul.');
 
   return avecTransaction(transaction, async t => BonEnlevement.create({
     code: await genererCode(t),
@@ -93,7 +96,8 @@ async function creerBon({ origine_type, origine_id, id_client, id_carte, benefic
     id_client: id_client || null,
     id_carte: id_carte || null,
     beneficiaire: beneficiaire ? String(beneficiaire).trim().slice(0, 150) : null,
-    quantite_due: Number(quantite),
+    quantite_due: Number(quantite) + b,
+    bonus: b,
     date_bon: date || aujourdhui(),
     id_user: id_user || null
   }, { transaction: t }));
@@ -149,8 +153,27 @@ async function dernierEnlevement(bon, t) {
   return ` le ${date} à ${heure}${qui ? ` par ${qui}` : ''}`;
 }
 
-// Nouvelle quantité d'un bon pas encore entamé (ex. chargement revendeur corrigé par le gestionnaire)
-async function modifierQuantiteBon(idBon, quantite, transaction) {
+// Bonus d'une ligne de tournée de commandes (F4) ajouté (+) ou retiré (−) : quantite_due et bonus du bon bougent
+// ensemble ; le statut suit ce qui a été enlevé (un bon annulé ou clôturé ne bouge pas).
+async function ajusterBonus(idBon, delta, transaction) {
+  const d = Number(delta) || 0;
+  return avecTransaction(transaction, async t => {
+    const bon = await BonEnlevement.findByPk(idBon, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!bon) throw new ErreurStock('Bon introuvable.');
+    if (!d) return bon;
+    const bonus = (bon.bonus || 0) + d;
+    if (bonus < 0) throw new ErreurStock('Bonus du bon incohérent.');
+    bon.quantite_due += d;
+    bon.bonus = bonus;
+    bon.statut = statutSelon(bon);
+    await bon.save({ transaction: t });
+    return bon;
+  });
+}
+
+// Nouvelle quantité d'un bon pas encore entamé (ex. chargement revendeur corrigé par le gestionnaire).
+// bonus (ticket modifié) : quantite_due = quantité + bonus ; sans bonus, celui du bon ne change pas.
+async function modifierQuantiteBon(idBon, quantite, transaction, bonus) {
   if (!entierPositif(quantite)) throw new ErreurStock('La quantité du bon doit être un nombre entier positif.');
   return avecTransaction(transaction, async t => {
     const bon = await BonEnlevement.findByPk(idBon, { transaction: t, lock: t.LOCK.UPDATE });
@@ -158,7 +181,10 @@ async function modifierQuantiteBon(idBon, quantite, transaction) {
     if (bon.statut !== 'ouvert' || bon.quantite_enlevee > 0) {
       throw new ErreurStock('Ce bon a déjà été retiré : sa quantité ne peut plus être modifiée.');
     }
-    await bon.update({ quantite_due: Number(quantite) }, { transaction: t });
+    const changements = bonus === undefined
+      ? { quantite_due: Number(quantite) + (bon.bonus || 0) } // le bonus déjà prévu sur le bon est gardé
+      : { quantite_due: Number(quantite) + Number(bonus || 0), bonus: Number(bonus || 0) };
+    await bon.update(changements, { transaction: t });
     return bon;
   });
 }
@@ -461,6 +487,7 @@ module.exports = {
   trouverBon,
   annulerBon,
   modifierQuantiteBon,
+  ajusterBonus,
   cloturerBon,
   enlever,
   retourner,

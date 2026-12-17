@@ -66,14 +66,27 @@
               <tr data-ligne="<%= l.id %>">
                 <td class="fw-semibold"><%= l.client %><% if (l.adresse) { %><div class="small text-muted"><%= l.adresse %></div><% } %></td>
                 <td class="small"><%= l.reference %><div class="text-muted">Bon <%= l.bon %></div></td>
-                <td class="text-end"><%= fmt(l.prevu) %></td>
-                <% if (secoursDepart) { %>
+                <td class="text-end"><%= fmt(l.prevu) %><% if (l.bonus) { %><div class="small text-success" data-bonus="<%= l.bonus %>"><i class="bi bi-gift"></i> + <%= fmt(l.bonus) %> bonus</div><% } %></td>
+                <% if (secoursDepart && l.tout_ou_rien) { %>
+                  <%# Bonus clients F4 : une commande part en entier (bonus compris) ou pas du tout %>
+                  <td><select class="form-select form-select-sm" name="quantites[l<%= l.id %>]" required>
+                    <option value="<%= l.a_charger %>" selected>Tout : <%= fmt(l.a_charger) %></option>
+                    <option value="0">Rien (0)</option>
+                  </select></td>
+                <% } else if (secoursDepart) { %>
                   <td><input type="number" class="form-control form-control-sm" name="quantites[l<%= l.id %>]" min="0" max="<%= l.reste %>" value="<%= Math.min(l.prevu, l.reste) %>" required>
                     <% if (l.reste < l.prevu) { %><div class="small text-warning">Reste <%= l.reste %> (retiré en partie)</div><% } %></td>
                 <% } else { %>
                   <td class="text-end"><%= l.charge === null ? '-' : fmt(l.charge) %></td>
                   <% if (secoursRetour) { %>
-                    <td><% if (l.charge) { %><input type="number" class="form-control form-control-sm saisie-revenu" name="ramenes[l<%= l.id %>]" min="0" max="<%= l.charge %>" data-charge="<%= l.charge %>" required><% } else { %>—<% } %></td>
+                    <td><% if (l.charge && l.tout_ou_rien) { %>
+                      <%# Bonus clients F4 : une commande est livrée en entier ou revient en entier %>
+                      <select class="form-select form-select-sm saisie-revenu" name="ramenes[l<%= l.id %>]" data-charge="<%= l.charge %>" required>
+                        <option value="" selected>— choisir —</option>
+                        <option value="0">Tout livré (0)</option>
+                        <option value="<%= l.charge %>">Tout revenu (<%= fmt(l.charge) %>)</option>
+                      </select>
+                    <% } else if (l.charge) { %><input type="number" class="form-control form-control-sm saisie-revenu" name="ramenes[l<%= l.id %>]" min="0" max="<%= l.charge %>" data-charge="<%= l.charge %>" required><% } else { %>—<% } %></td>
                     <td class="text-end fw-semibold livre-calcule"><%= l.charge ? '—' : 0 %></td>
                   <% } else { %>
                     <td class="text-end"><%= l.ramene === null ? '-' : fmt(l.ramene) %></td>
@@ -109,7 +122,10 @@
     const v = input.value.trim();
     cellule.textContent = v === '' || Number(v) > charge || Number(v) < 0 ? '—' : charge - Number(v);
   }
-  document.querySelectorAll('.saisie-revenu').forEach(i => i.addEventListener('input', () => majLivre(i)));
+  document.querySelectorAll('.saisie-revenu').forEach(i => {
+    i.addEventListener('input', () => majLivre(i));
+    i.addEventListener('change', () => majLivre(i)); // listes « tout livré / tout revenu » des commandes
+  });
   function toutLivre() {
     document.querySelectorAll('.saisie-revenu').forEach(i => { i.value = 0; majLivre(i); });
   }

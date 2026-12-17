@@ -10,6 +10,8 @@ const { PRIX_UNITAIRE_TICKET } = require('../config/constantes');
 const STOCK = require('../config/stock');
 const stockEau = require('../services/stockEau');
 const ticketsBons = require('../services/ticketsBons');
+const { lireBonus, SEUIL_BONUS } = require('../services/bonus');
+const { ID_CLIENT_ANONYME } = require('../config/constantes');
 
 // Stock d'eau d'un ticket (Étape 3, fonctionnalité 8 ; règles dans services/ticketsBons.js) :
 //  - avant la bascule (bonsActifs: false) : comme avant (sortie de stock à « Effectuer vente ») ;
@@ -24,7 +26,7 @@ async function bonsDesTickets(ids) {
   if (!ids.length) return {};
   const bons = await db.BonEnlevement.findAll({ where: { origine_type: 'ticket', origine_id: ids } });
   return Object.fromEntries(bons.map(b => [b.origine_id, {
-    code: b.code, retire: b.quantite_enlevee, reste: stockEau.resteBon(b), statut: b.statut,
+    code: b.code, retire: b.quantite_enlevee, reste: stockEau.resteBon(b), statut: b.statut, du: b.quantite_due,
   }]));
 }
 
@@ -71,6 +73,7 @@ exports.list = async (req, res) => {
       bonsActifs: STOCK.bonsActifs,
       formaterCode: stockEau.formaterCode,
       prixUnitaireTicket: PRIX_UNITAIRE_TICKET,
+      regleBonus: { seuil: SEUIL_BONUS, anonyme: ID_CLIENT_ANONYME },
       message: req.flash('message')[0] || null,
       pageTitle: 'Gestion des Tickets'
     });
@@ -89,6 +92,9 @@ exports.createOrUpdate = async (req, res) => {
     return redirectWithMessage(req, res, 'Tous les champs sont obligatoires.', 'danger');
   }
 
+  // Bonus clients F3 (services/bonus.js) : à partir de 50 sachets, obligatoire (0 accepté) ; jamais pour « Anonyme »
+  const { bonus, erreur: erreurBonus } = lireBonus({ quantite, bonus: req.body.bonus, id_client });
+  if (erreurBonus) return redirectWithMessage(req, res, erreurBonus, 'danger');
 
 
   try {
@@ -104,9 +110,9 @@ exports.createOrUpdate = async (req, res) => {
       await sequelize.transaction(async t => {
         const bon = await ticketsBons.bonDeTicket(ticket.id, t, true);
         if (bon) ticketsBons.verifierModifiable(ticket, bon);
-        await ticket.update({ id_client, quantite, nom_chauffeur, marque_voiture, ...(bon ? {} : { statut }) }, { transaction: t });
+        await ticket.update({ id_client, quantite, bonus, nom_chauffeur, marque_voiture, ...(bon ? {} : { statut }) }, { transaction: t });
         if (bon) {
-          await stockEau.modifierQuantiteBon(bon.id, quantite, t);
+          await stockEau.modifierQuantiteBon(bon.id, quantite, t, bonus);
           await bon.update({ id_client, beneficiaire: await ticketsBons.beneficiaire(ticket, t) }, { transaction: t });
         }
       });
@@ -115,7 +121,7 @@ exports.createOrUpdate = async (req, res) => {
       //  Création (après la bascule : avec son bon d'enlèvement)
       let texteBon = '';
       await sequelize.transaction(async t => {
-        const ticket = await Ticket.create({ id_client, quantite, nom_chauffeur, marque_voiture, statut }, { transaction: t });
+        const ticket = await Ticket.create({ id_client, quantite, bonus, nom_chauffeur, marque_voiture, statut, id_user: req.session?.user?.id || null }, { transaction: t });
         if (STOCK.bonsActifs) {
           const bon = await ticketsBons.creerBonTicket(ticket, req.session?.user?.id, t);
           texteBon = ` Bon d’enlèvement n° ${stockEau.formaterCode(bon.code)} (à remettre par la caisse quand la personne arrive).`;
@@ -222,7 +228,10 @@ exports.vente = async (req, res) => {
       return redirectWithMessage(req, res, 'Rien n’a encore été retiré à l’usine pour ce ticket : la vente est impossible.', 'danger');
     }
 
-    const quantite = bon ? bon.quantite_enlevee : ticket.quantite;
+    // Bonus clients F3 : le client paie le retiré, sans dépasser la quantité achetée ; ce qui est retiré au-delà est
+    // le bonus réellement remis (gardé sur la vente). Sans bon : quantité du ticket, bonus du ticket.
+    const quantite = bon ? Math.min(bon.quantite_enlevee, ticket.quantite) : ticket.quantite;
+    const bonusRemis = bon ? Math.max(bon.quantite_enlevee - ticket.quantite, 0) : (ticket.bonus || 0);
     const prix_unitaire = PRIX_UNITAIRE_TICKET;
     const montantTotal = quantite * prix_unitaire;
     const id_client = ticket.id_client;
@@ -252,7 +261,7 @@ exports.vente = async (req, res) => {
     await ticket.update({ statut: 'VENTE EFFECTUEE' }, { transaction: t });
 
     const vente = await Vente.create(
-      { type_vente: 'usine', quantite, prix_unitaire, montant: montantTotal, id_client, type_paiement: recu.type_paiement, date_vente, user, livreur },
+      { type_vente: 'usine', quantite, bonus: bonusRemis, bonus_origine: 'ticket', prix_unitaire, montant: montantTotal, id_client, type_paiement: recu.type_paiement, date_vente, user, livreur },
       { transaction: t });
 
     // Toujours un paiement, même à 0 F (la vente reste comptée parmi les redevables)
@@ -263,7 +272,7 @@ exports.vente = async (req, res) => {
       await stockEau.cloturerBon(bon.id, t);
     } else if (!STOCK.bonsActifs) {
       await enregistrerSortieSachet({
-        quantite,
+        quantite: quantite + bonusRemis,
         date: date_vente,
         motif: `Ticket #${ticket.id} validé (vente #${vente.id})`,
         id_vente: vente.id,

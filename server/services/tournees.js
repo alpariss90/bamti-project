@@ -8,10 +8,17 @@
 //   4. Annulée : seulement tant qu'elle est préparée (aucun sachet n'est sorti).
 // Un bon n'est jamais sur deux tournées non rentrées à la fois. Départ et retour : un numéro d'opération (uuid) ;
 // un double envoi ne charge ni ne ramène deux fois. Décisions du 2026-11-27 (PROMPT_00.md, Étape 3).
+// Bonus clients F4 (décisions du 2026-12-17) — tournées de COMMANDES seulement :
+//   - à la création (admin, gestionnaire), un bonus par ligne (services/bonus.js : quantité de la commande ≥ 50, pas
+//     « Anonyme », vide refusé, < 1/10) ; il s'ajoute au bon (stockEau.ajusterBonus) ; une seule fois par commande ;
+//   - départ et retour TOUT OU RIEN par ligne : chargée en entier (commande + bonus) ou 0 ; tout livré ou tout revenu ;
+//   - bonus retiré du bon si la tournée est annulée, si la ligne n'est pas chargée, ou si tout revient.
+// Les tournées de réservations ne changent pas (pas de bonus, chargement et retour partiels possibles).
 const { Op } = require('sequelize');
 const db = require('../models');
 const stockEau = require('./stockEau');
 const { aujourdhui } = require('./rapport/periode');
+const { lireBonus } = require('./bonus');
 
 const { sequelize, Tournee, TourneeLigne, BonEnlevement, Reservation, Commande } = db;
 
@@ -95,7 +102,33 @@ async function chargerTournee({ id_tournee, code }, t, { verrou = false } = {}) 
 const trouverTournee = (code, transaction) => avecTransaction(transaction, t => chargerTournee({ code }, t));
 
 // ── Création (impression de la feuille) ───────────────────────────────────────
-async function creerTournee({ type, ids_bons, livreur, immatriculation, date_tournee, id_user }, transaction) {
+// Bonus de chaque ligne d'une tournée de commandes : { id_bon: bonus } (saisis : { id_bon: texte saisi })
+async function bonusDesLignes(bons, saisis, t) {
+  const ids = bons.map(b => b.origine_id).filter(Boolean);
+  const commandes = ids.length
+    ? await Commande.findAll({ where: { id: { [Op.in]: ids } }, attributes: ['id', 'quantite', 'id_client'], transaction: t })
+    : [];
+  const parId = Object.fromEntries(commandes.map(c => [c.id, c]));
+  const resultat = {};
+  for (const bon of bons) {
+    const saisi = (saisis || {})[bon.id];
+    // Une seule fois par commande : bonus déjà donné (livré sur une tournée précédente)
+    if ((bon.bonus || 0) > 0) {
+      if (String(saisi ?? '').trim() !== '' && Number(saisi) !== 0) {
+        throw new ErreurTournee(`Bon ${nomBon(bon)} : le bonus de cette commande a déjà été donné.`);
+      }
+      resultat[bon.id] = 0;
+      continue;
+    }
+    const c = parId[bon.origine_id];
+    const lu = lireBonus({ quantite: c ? c.quantite : 0, bonus: saisi, id_client: c ? c.id_client : null });
+    if (lu.erreur) throw new ErreurTournee(`Bon ${nomBon(bon)} : ${lu.erreur}`);
+    resultat[bon.id] = lu.bonus;
+  }
+  return resultat;
+}
+
+async function creerTournee({ type, ids_bons, livreur, immatriculation, date_tournee, id_user, bonus = {} }, transaction) {
   if (!TYPES.includes(type)) throw new ErreurTournee('Type de tournée inconnu (commande ou réservation).');
   const nomLivreur = lireLivreur(livreur);
   const ids = [...new Set((ids_bons || []).map(Number).filter(n => Number.isInteger(n) && n > 0))];
@@ -121,6 +154,7 @@ async function creerTournee({ type, ids_bons, livreur, immatriculation, date_tou
         );
       }
     }
+    const bonusParBon = type === 'commande' ? await bonusDesLignes(bons, bonus, t) : {};
     const tournee = await Tournee.create({
       code: await stockEau.genererCode(t),
       type,
@@ -132,7 +166,9 @@ async function creerTournee({ type, ids_bons, livreur, immatriculation, date_tou
     }, { transaction: t });
     const parId = Object.fromEntries(bons.map(b => [b.id, b]));
     for (const id of ids) {
-      await TourneeLigne.create({ id_tournee: tournee.id, id_bon: id, quantite_prevue: resteLivrable(parId[id]) }, { transaction: t });
+      const b = bonusParBon[id] || 0;
+      await TourneeLigne.create({ id_tournee: tournee.id, id_bon: id, quantite_prevue: resteLivrable(parId[id]), bonus: b }, { transaction: t });
+      if (b > 0) await stockEau.ajusterBonus(id, b, t);
     }
     return chargerTournee({ id_tournee: tournee.id }, t);
   });
@@ -171,6 +207,10 @@ async function annulerTournee({ id_tournee, motif, id_user }, transaction) {
     }
     verifierStatut(tournee, 'preparee');
     await tournee.update({ statut: 'annulee', motif_annulation: m, id_user_annulation: id_user || null }, { transaction: t });
+    // Bonus F4 : les bonus prévus quittent les bons (rien n'est sorti)
+    for (const ligne of tournee.lignes) {
+      if (ligne.bonus > 0) await stockEau.ajusterBonus(ligne.id_bon, -ligne.bonus, t);
+    }
     return tournee;
   });
 }
@@ -187,14 +227,21 @@ async function depart({ id_tournee, code, quantites = {}, id_user, source = 'web
     verifierStatut(tournee, 'preparee');
 
     const charges = [];
+    const toutOuRien = tournee.type === 'commande'; // bonus F4 : une ligne de commande part en entier ou pas du tout
     for (const ligne of tournee.lignes) {
       const bon = await BonEnlevement.findByPk(ligne.id_bon, { transaction: t, lock: t.LOCK.UPDATE });
       const reste = resteLivrable(bon);
       const saisi = quantites[ligne.id];
-      const q = saisi === undefined ? Math.min(ligne.quantite_prevue, reste) : saisi;
+      const total = ligne.quantite_prevue + (ligne.bonus || 0);
+      const q = saisi === undefined ? (toutOuRien ? total : Math.min(ligne.quantite_prevue, reste)) : saisi;
       if (!entierPositifOuNul(q)) throw new ErreurTournee(`Bon ${nomBon(bon)} : tapez un nombre entier de sachets (0 si rien).`);
+      if (toutOuRien && Number(q) !== 0 && Number(q) !== total) {
+        throw new ErreurTournee(`Bon ${nomBon(bon)} : chargez toute la ligne (${fmt(total)} sachets${ligne.bonus ? `, dont ${fmt(ligne.bonus)} de bonus` : ''}) ou 0.`);
+      }
       if (Number(q) > reste) {
-        throw new ErreurTournee(`Bon ${nomBon(bon)} : il ne reste que ${fmt(reste)} sachet(s) à livrer.`);
+        throw new ErreurTournee(toutOuRien
+          ? `Bon ${nomBon(bon)} : il ne reste que ${fmt(reste)} sachet(s) sur ce bon (retiré en partie à l’usine) : mettez 0 pour cette commande.`
+          : `Bon ${nomBon(bon)} : il ne reste que ${fmt(reste)} sachet(s) à livrer.`);
       }
       charges.push({ ligne, bon, q: Number(q) });
     }
@@ -206,6 +253,8 @@ async function depart({ id_tournee, code, quantites = {}, id_user, source = 'web
         await stockEau.enlever({ id_bon: bon.id, quantite: q, id_user, source, id_tournee: tournee.id, date_operation: quand }, t);
       }
       await ligne.update({ quantite_chargee: q }, { transaction: t });
+      // Ligne de commande non chargée : son bonus quitte le bon (il pourra être proposé à une autre tournée)
+      if (toutOuRien && q === 0 && ligne.bonus > 0) await stockEau.ajusterBonus(bon.id, -ligne.bonus, t);
     }
     await tournee.update({
       statut: 'partie', id_user_depart: id_user || null, date_depart: quand, uuid_depart: uuid || null,
@@ -226,6 +275,7 @@ async function retour({ id_tournee, code, ramenes = {}, id_user, source = 'web',
     verifierStatut(tournee, 'partie');
 
     const retours = [];
+    const toutOuRien = tournee.type === 'commande'; // bonus F4 : tout livré ou tout revenu
     for (const ligne of tournee.lignes) {
       const charge = ligne.quantite_chargee || 0;
       const saisi = ramenes[ligne.id];
@@ -239,6 +289,9 @@ async function retour({ id_tournee, code, ramenes = {}, id_user, source = 'web',
       if (Number(saisi) > charge) {
         throw new ErreurTournee(`Bon ${nomBon(ligne.bon)} : ${fmt(Number(saisi))} ramené(s) pour ${fmt(charge)} chargé(s).`);
       }
+      if (toutOuRien && Number(saisi) !== 0 && Number(saisi) !== charge) {
+        throw new ErreurTournee(`Bon ${nomBon(ligne.bon)} : pas de retour partiel pour une commande — 0 si tout est livré, ${fmt(charge)} si tout revient.`);
+      }
       retours.push({ ligne, r: Number(saisi) });
     }
 
@@ -249,6 +302,8 @@ async function retour({ id_tournee, code, ramenes = {}, id_user, source = 'web',
           id_bon: ligne.id_bon, quantite: r, id_user, source, id_tournee: tournee.id, date_operation: quand,
           motif: `Retour de la tournée n° ${stockEau.formaterCode(tournee.code)}`,
         }, t);
+        // Tout est revenu : le bonus n'a pas été donné, il quitte le bon (re-proposable à la prochaine tournée)
+        if (toutOuRien && ligne.bonus > 0) await stockEau.ajusterBonus(ligne.id_bon, -ligne.bonus, t);
       }
       await ligne.update({ quantite_ramenee: r }, { transaction: t });
     }
@@ -274,11 +329,12 @@ async function retour({ id_tournee, code, ramenes = {}, id_user, source = 'web',
   });
 }
 
-// Totaux d'une tournée chargée avec ses lignes : prévu, chargé, ramené, livré (= chargé − ramené)
+// Totaux d'une tournée chargée avec ses lignes : prévu (bonus compris), bonus, chargé, ramené, livré (= chargé − ramené)
 function totaux(tournee) {
-  const s = { lignes: tournee.lignes.length, prevu: 0, charge: 0, ramene: 0, livre: 0 };
+  const s = { lignes: tournee.lignes.length, prevu: 0, bonus: 0, charge: 0, ramene: 0, livre: 0 };
   for (const l of tournee.lignes) {
-    s.prevu += l.quantite_prevue;
+    s.prevu += l.quantite_prevue + (l.bonus || 0);
+    s.bonus += l.bonus || 0;
     s.charge += l.quantite_chargee || 0;
     s.ramene += l.quantite_ramenee || 0;
   }

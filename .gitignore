@@ -23,6 +23,8 @@ www/                # Dossier de build par défaut pour Ionic
 .env
 .env.local
 .env.*.local
+# Connexion à la base : différente en local et en production (timezone), propre à chaque machine
+server/config/db.js
 
 # Ignorer les dossiers et fichiers d’éditeur
 .vscode/

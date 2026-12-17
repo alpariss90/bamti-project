@@ -227,6 +227,8 @@ exports.jour = async (req, res) => {
       revendeurs,
       feuilles,
       formaterCode: stockEau.formaterCode,
+      // Bonus clients F4 : saisi par ligne à la création de la feuille (seuil, plafond, jamais pour « Anonyme »)
+      regleBonus: require('../services/bonus'),
       message: req.flash('message')[0] || null,
       pageTitle: 'Commandes du jour'
     });
@@ -283,7 +285,9 @@ exports.valider = async (req, res) => {
       return redirectWithMessage(req, res, 'Le nom du livreur est obligatoire pour valider la commande.', 'danger');
     }
 
-    const quantite = livraison ? livraison.livre : commande.quantite;
+    // Bonus clients F4 : les sachets offerts sont sortis avec la tournée mais ne sont pas payés
+    const bonus = livraison ? livraison.bonus : 0;
+    const quantite = livraison ? livraison.livre - bonus : commande.quantite;
     const prix_unitaire = commande.prix_unitaire;
     const montantTotal = quantite * prix_unitaire;
     const id_client = commande.id_client;
@@ -311,7 +315,7 @@ exports.valider = async (req, res) => {
     await commande.update({ statut: 'livrée', livreur, observation_livraison }, { transaction: t });
 
     const vente = await Vente.create(
-      { type_vente: 'livrer', quantite, prix_unitaire, montant: montantTotal, id_client, type_paiement: recu.type_paiement, date_vente, user, observation, livreur },
+      { type_vente: 'livrer', quantite, bonus, bonus_origine: 'commande', prix_unitaire, montant: montantTotal, id_client, type_paiement: recu.type_paiement, date_vente, user, observation, livreur },
       { transaction: t });
 
     // Toujours un paiement, même à 0 F (la vente reste comptée parmi les redevables)
@@ -332,9 +336,9 @@ exports.valider = async (req, res) => {
 
     await t.commit();
 
-    const detail = bon && quantite < commande.quantite
+    const detail = (bon && quantite < commande.quantite
       ? ` ${quantite} sachet(s) livré(s) sur ${commande.quantite} : le reste est abandonné.`
-      : '';
+      : '') + (bonus ? ` Bonus offert : ${bonus} sachet(s).` : '');
     return redirectWithMessagevente(req, res, `Commande #${id} validé et vente enregistré avec succès.${detail}`, 'success');
 
   } catch (err) {

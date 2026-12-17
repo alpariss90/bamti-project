@@ -47,6 +47,11 @@ module.exports = [
     // Étape 4 F2 : lire une carte client ou famille
     { lien: 'Lire une carte', href: '/caisse-cartes/lire', perm: 'cartes.lire' },
   ] },
+  // Suivi des bonus clients (F6, 2026-12-17) : admin seulement
+  { groupe: 'Bonus clients', icone: 'ri-gift-line', liens: [
+    { lien: 'Détail des bonus', href: '/bonus/detail', perm: 'bonus.suivi' },
+    { lien: 'Par utilisateur', href: '/bonus/situation', perm: 'bonus.suivi' },
+  ] },
   { lien: 'Facture proforma', icone: 'ri-file-text-line', href: '/facture/proforma', perm: 'facture', profils: ADMIN },
 
   { section: 'Revendeurs' },

@@ -1,0 +1,60 @@
+<%- include('../partials/header') %>
+<%# Suivi des bonus clients (F6) : situation par utilisateur — controllers/bonusSuiviController.js %>
+<%
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
+  const pct = n => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(n) + ' %';
+%>
+<div class="container-fluid no-margin-top">
+  <% if (message) { %><div class="alert alert-<%= message.type %> mt-0" role="alert"><%= message.text %></div><% } %>
+
+  <div class="card shadow-sm mt-0">
+    <div class="card-header text-white d-flex justify-content-between align-items-center" style="background:#1e3a5f;">
+      <h4 class="mb-0"><i class="ri-gift-line me-1"></i> Bonus offerts par utilisateur</h4>
+      <div class="d-flex gap-2">
+        <a class="btn btn-sm btn-light" href="/bonus/detail?du=<%= filtres.du %>&au=<%= filtres.au %>"><i class="bi bi-list-ul"></i> Détail</a>
+        <a class="btn btn-sm btn-warning" href="/bonus/situation?du=<%= filtres.du %>&au=<%= filtres.au %>&imprimer=1" target="_blank" id="btnImprimer"><i class="bi bi-printer"></i> Imprimer / PDF</a>
+      </div>
+    </div>
+    <div class="card-body">
+      <form class="row g-2 align-items-end mb-3" method="GET" action="/bonus/situation">
+        <div class="col-auto"><label class="form-label small mb-0">Du</label><input type="date" class="form-control form-control-sm" name="du" value="<%= filtres.du %>"></div>
+        <div class="col-auto"><label class="form-label small mb-0">Au</label><input type="date" class="form-control form-control-sm" name="au" value="<%= filtres.au %>"></div>
+        <div class="col-auto"><button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-funnel"></i> Afficher</button></div>
+      </form>
+      <p class="small text-muted mb-2">« Part offerte » = bonus offert ÷ sachets payés sur ces mêmes opérations (le plafond est de moins de 10 %).</p>
+
+      <% if (!lignes.length) { %>
+        <p class="text-muted" data-vide="1">Aucun bonus offert sur cette période.</p>
+      <% } else { %>
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered table-hover align-middle" id="tableSituation">
+            <thead class="table-light">
+              <tr><th>Donné par</th><th class="text-end">Nombre de bonus</th><th class="text-end">Sachets payés</th>
+                <th class="text-end">Bonus offert</th><th class="text-end">Part offerte</th>
+                <% Object.values(ORIGINES).forEach(o => { %><th class="text-end small">dont <%= o %></th><% }) %><th></th></tr>
+            </thead>
+            <tbody>
+              <% lignes.forEach(u => { %>
+                <tr data-utilisateur="<%= u.id_user || 0 %>">
+                  <td class="fw-semibold"><%= u.nom %></td>
+                  <td class="text-end"><%= u.nb %></td>
+                  <td class="text-end"><%= fmt(u.quantite) %></td>
+                  <td class="text-end fw-semibold text-success"><%= fmt(u.bonus) %></td>
+                  <td class="text-end"><%= pct(u.part) %></td>
+                  <% Object.keys(ORIGINES).forEach(o => { %><td class="text-end small"><%= u.parOrigine[o] ? fmt(u.parOrigine[o]) : '-' %></td><% }) %>
+                  <td><% if (u.id_user) { %><a class="btn btn-sm btn-outline-primary py-0" href="/bonus/detail?du=<%= filtres.du %>&au=<%= filtres.au %>&utilisateur=<%= u.id_user %>">Détail</a><% } %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+            <tfoot class="table-light fw-semibold">
+              <tr><td>Total</td><td class="text-end"><%= total.nb %></td><td class="text-end"><%= fmt(total.quantite) %></td>
+                <td class="text-end text-success" data-total-bonus="<%= total.bonus %>"><%= fmt(total.bonus) %></td><td class="text-end"><%= pct(total.part) %></td>
+                <td colspan="<%= Object.keys(ORIGINES).length + 1 %>"></td></tr>
+            </tfoot>
+          </table>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

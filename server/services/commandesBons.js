@@ -66,6 +66,7 @@ function resumeLivraison(bon, lignes) {
   return {
     code: bon.code,
     livre: bon.quantite_enlevee,
+    bonus: bon.bonus || 0, // bonus clients F4 : sachets offerts portés par le bon (déjà donné = plus de bonus)
     reste: stockEau.resteBon(bon),
     statutBon: bon.statut,
     tourneeActive: active ? { code: active.tournee.code, statut: active.tournee.statut } : null,
@@ -98,14 +99,15 @@ async function verifierModifiable(bon, transaction) {
   if (tourneeActive) throw new ErreurCommande(messageFeuille(tourneeActive));
 }
 
-// Validation : livré (> 0), aucune tournée en cours ; renvoie { livre, livreur }
+// Validation : livré (> 0), aucune tournée en cours ; renvoie { livre, bonus, livreur }
+// (bonus clients F4 : « livre » compte aussi les sachets offerts portés par le bon ; le client paie livre − bonus)
 async function verifierValidable(bon, transaction) {
   const l = await livraison(bon, transaction);
   if (l.tourneeActive) throw new ErreurCommande(messageFeuille(l.tourneeActive));
   if (l.livre <= 0) {
     throw new ErreurCommande('Rien n’a encore été livré pour cette commande : mettez-la sur une feuille de tournée, ou annulez-la.');
   }
-  return { livre: l.livre, livreur: l.livreurs.join(' / ').slice(0, 100) || null };
+  return { livre: l.livre, bonus: Math.min(l.bonus || 0, l.livre), livreur: l.livreurs.join(' / ').slice(0, 100) || null };
 }
 
 // Le jour de la bascule : un bon pour chaque commande « en attente » qui n'en a pas (une seule fois ; relancer ne

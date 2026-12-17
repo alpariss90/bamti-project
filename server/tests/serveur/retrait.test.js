@@ -178,7 +178,7 @@ describe('enchaînement complet avec une vente', () => {
     STOCK.bonsActifs = true;
     const admin = await connecterWeb('admin');
     await admin.agent.post('/ventes/createOrUpdate').type('form').send({
-      id_client: client.id, type_vente: 'usine', quantite: 50, prix_unitaire: 25, type_paiement: 'total', date_vente: aujourdhui(),
+      id_client: client.id, type_vente: 'usine', quantite: 50, bonus: 0, prix_unitaire: 25, type_paiement: 'total', date_vente: aujourdhui(),
     });
     const vente = await Vente.findOne();
     const bon = await BonEnlevement.findOne({ where: { origine_type: 'vente', origine_id: vente.id } });

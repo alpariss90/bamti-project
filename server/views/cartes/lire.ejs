@@ -71,6 +71,12 @@
                     <label class="form-label mb-0 small">Prix du sachet (F)</label>
                     <input type="number" name="prix_unitaire" id="chargerPrix" class="form-control form-control-lg" min="1" step="any" required style="width: 140px;" value="<%= dernierPrix ?? '' %>">
                   </div>
+                  <!-- Bonus clients F2 : à partir de 50 sachets, vide et obligatoire (0 s'il n'y en a pas) ; chargé en plus, non payé -->
+                  <div class="col-auto d-none" id="chargerBonusGroupe">
+                    <label class="form-label mb-0 small" for="chargerBonus">Bonus (sachets offerts)</label>
+                    <input type="number" name="bonus" id="chargerBonus" class="form-control form-control-lg" min="0" step="1" style="width: 140px;">
+                    <div class="form-text small" id="chargerBonusAide"></div>
+                  </div>
                   <div class="col-auto">
                     <div class="small text-muted">Montant à payer</div>
                     <div class="fs-4 fw-bold" id="chargerMontant">—</div>
@@ -265,6 +271,7 @@
     </div>
   </div>
 </div>
+<script src="/js/bonus.js"></script>
 <script>
   // Le lecteur est réglé en clavier anglais : sur ce PC, les chiffres arrivent en « &é"'(-è_çà ».
   // On les remplace par les vrais chiffres pendant la saisie (le serveur fait aussi la conversion).
@@ -284,8 +291,15 @@
     q.addEventListener('input', maj);
     p.addEventListener('input', maj);
     maj();
+    const bonus = document.getElementById('chargerBonus');
+    brancherBonus({
+      quantite: q, groupe: document.getElementById('chargerBonusGroupe'), champ: bonus,
+      aide: document.getElementById('chargerBonusAide'), seuil: <%= Number(seuilBonus) || 50 %>,
+    });
     formCharger.addEventListener('submit', ev => {
-      if (!confirm(`Encaisser ${montant().toLocaleString('fr-FR')} F et charger ${q.value} sachet(s) sur la carte ?`)) ev.preventDefault();
+      const b = Number(bonus.value) || 0;
+      const charges = b > 0 ? `${Number(q.value) + b} sachet(s) (${q.value} + ${b} de bonus)` : `${q.value} sachet(s)`;
+      if (!confirm(`Encaisser ${montant().toLocaleString('fr-FR')} F et charger ${charges} sur la carte ?`)) ev.preventDefault();
     });
   }
   // Exception au-delà du plus grand plafond du membre : on demande confirmation (pas de limite)

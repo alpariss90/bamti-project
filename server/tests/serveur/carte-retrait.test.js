@@ -22,7 +22,7 @@ beforeEach(async () => {
   const client = await creerClient({ nom: 'Boutique', prenom: 'Ali', telephone: '96112233' });
   carte = (await cartes.cartesAImprimer({ type: 'client', ids: [client.id], idUser: admin.user.id }))[0].carte;
   await StockSachetEntree.create({ quantite: 5000, date_production: aujourdhui(), observation: 'production test' });
-  await caissier.agent.post('/caisse-cartes/charger').type('form').send({ numero: carte.numero, quantite: 100, prix_unitaire: 50 });
+  await caissier.agent.post('/caisse-cartes/charger').type('form').send({ numero: carte.numero, quantite: 100, prix_unitaire: 50, bonus: 0 });
 });
 
 // Dotation et retrait créent des bons : ils exigent les bons d'enlèvement activés (Étape 4 F10)

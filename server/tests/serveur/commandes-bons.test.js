@@ -2,7 +2,7 @@
 // bon à la création ; modification / annulation tant que rien n'est parti ; validation = vente du LIVRÉ (tournées),
 // livreur repris des tournées, reste abandonné (bon clôturé), stock non touché ; avant la bascule : comme avant ;
 // script des commandes en attente le jour de la bascule.
-const { viderBase, connecterWeb, creerClient, pageApres, db, fermer } = require('../helpers/base');
+const { viderBase, connecterWeb, creerClient, pageApres, db, fermer, creerTourneeSansBonus } = require('../helpers/base');
 const { aujourdhui } = require('../../services/rapport/periode');
 const stockEau = require('../../services/stockEau');
 const tournees = require('../../services/tournees');
@@ -37,7 +37,7 @@ const valider = (c, extra = {}) => poster(`/commandes/valider/${c.id}`, { date_p
 
 // Tournée complète : départ (tout), retour avec « ramene » sachets
 async function livrer(bon, ramene, livreur = 'Issa Moussa') {
-  const t = await tournees.creerTournee({ type: 'commande', ids_bons: [bon.id], livreur, id_user: admin.user.id });
+  const t = await creerTourneeSansBonus({ type: 'commande', ids_bons: [bon.id], livreur, id_user: admin.user.id });
   await tournees.depart({ id_tournee: t.id, id_user: admin.user.id });
   await tournees.retour({ id_tournee: t.id, ramenes: { [t.lignes[0].id]: ramene }, id_user: admin.user.id });
   return t;
@@ -75,7 +75,7 @@ describe('après la bascule', () => {
     await poster('/commandes/createOrUpdate', { id: c.id, id_client: autre.id, quantite: 120, prix_unitaire: 350, date_commande: aujourdhui() });
     expect(await bonDe(c)).toMatchObject({ quantite_due: 120, id_client: autre.id, beneficiaire: 'Maison Halima' });
 
-    const t = await tournees.creerTournee({ type: 'commande', ids_bons: [(await bonDe(c)).id], livreur: 'Issa', id_user: admin.user.id });
+    const t = await creerTourneeSansBonus({ type: 'commande', ids_bons: [(await bonDe(c)).id], livreur: 'Issa', id_user: admin.user.id });
     const page = await poster('/commandes/createOrUpdate', { id: c.id, id_client: autre.id, quantite: 50, prix_unitaire: 350, date_commande: aujourdhui() });
     expect(page).toContain(`sur la feuille de tournée n° ${stockEau.formaterCode(t.code)}`);
     expect((await c.reload()).quantite).toBe(120);
@@ -104,25 +104,26 @@ describe('après la bascule', () => {
     await creerCommande(100);
     const c = await derniere();
     expect(await (valider(c))).toContain('Rien n’a encore été livré');
-    const t = await tournees.creerTournee({ type: 'commande', ids_bons: [(await bonDe(c)).id], livreur: 'Issa', id_user: admin.user.id });
+    const t = await creerTourneeSansBonus({ type: 'commande', ids_bons: [(await bonDe(c)).id], livreur: 'Issa', id_user: admin.user.id });
     await tournees.depart({ id_tournee: t.id, id_user: admin.user.id });
     expect(await (valider(c))).toContain('partie, pas encore rentrée');
     expect((await c.reload()).statut).toBe('en attente');
     expect(await Vente.count()).toBe(0);
   });
 
-  test('validation : vente du LIVRÉ, livreur de la tournée, reste abandonné (bon clôturé), stock non touché', async () => {
+  test('validation : vente du LIVRÉ, reste abandonné (bon clôturé), stock non touché', async () => {
+    // Une commande ne se livre plus en partie en tournée (bonus F4) : ici 80 retirés à l'usine
     await creerCommande(100);
     const c = await derniere();
     const bon = await bonDe(c);
-    await livrer(bon, 20, 'Issa Moussa'); // 80 livrés
+    await stockEau.enlever({ id_bon: bon.id, quantite: 80, id_user: admin.user.id });
     const physiqueAvant = (await stockEau.calculerStocks()).physique;
     expect(physiqueAvant).toBe(4920);
 
-    const page = await (valider(c, { montant_recu: 10000, livreur: 'ignoré' }));
+    const page = await (valider(c, { montant_recu: 10000, livreur: 'Ali lui-même' }));
     expect(page).toContain('80 sachet(s) livré(s) sur 100 : le reste est abandonné');
-    expect(await c.reload()).toMatchObject({ statut: 'livrée', livreur: 'Issa Moussa' });
-    expect(await Vente.findOne()).toMatchObject({ quantite: 80, montant: 80 * 350, livreur: 'Issa Moussa', type_vente: 'livrer' });
+    expect(await c.reload()).toMatchObject({ statut: 'livrée', livreur: 'Ali lui-même' });
+    expect(await Vente.findOne()).toMatchObject({ quantite: 80, bonus: 0, montant: 80 * 350, livreur: 'Ali lui-même', type_vente: 'livrer' });
     expect((await bon.reload()).statut).toBe('cloture');
     expect(await StockSachetSortie.count()).toBe(0);
     expect(await stockEau.calculerStocks()).toMatchObject({ physique: physiqueAvant, engage: 0 });
@@ -131,13 +132,14 @@ describe('après la bascule', () => {
     expect(await Vente.count()).toBe(1);
   });
 
-  test('livrée en deux tournées : livreurs des deux ; retrait à l’usine sans tournée : « Retrait à l’usine »', async () => {
+  test('tout revenu puis livrée par une 2e tournée : livreur de la 2e ; retrait à l’usine sans tournée : « Retrait à l’usine »', async () => {
     await creerCommande(100);
     const c = await derniere();
-    await livrer(await bonDe(c), 60, 'Issa'); // 40 livrés
-    await livrer(await bonDe(c), 0, 'Moussa'); // 60 livrés
+    await livrer(await bonDe(c), 100, 'Issa'); // tout revient
+    await livrer(await bonDe(c), 0, 'Moussa'); // tout livré
     await valider(c);
-    expect(await Vente.findOne()).toMatchObject({ quantite: 100, livreur: 'Issa / Moussa' });
+    expect(await c.reload()).toMatchObject({ livreur: 'Moussa' });
+    expect(await Vente.findOne()).toMatchObject({ quantite: 100, bonus: 0, livreur: 'Moussa' });
 
     await creerCommande(30);
     const c2 = await derniere();
@@ -153,7 +155,7 @@ describe('après la bascule', () => {
     let html = (await admin.agent.get('/commandes/index')).text;
     expect(html).toContain(`data-bon="${bon.code}"`);
     expect(html).toContain('Rien n’a encore été livré');
-    const t = await tournees.creerTournee({ type: 'commande', ids_bons: [bon.id], livreur: 'Issa', id_user: admin.user.id });
+    const t = await creerTourneeSansBonus({ type: 'commande', ids_bons: [bon.id], livreur: 'Issa', id_user: admin.user.id });
     html = (await admin.agent.get('/commandes/index')).text;
     expect(html).toContain(`Sur la feuille n° ${stockEau.formaterCode(t.code)} (pas encore partie)`);
   });

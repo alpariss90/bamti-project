@@ -67,6 +67,10 @@ async function detailTournee(tournee) {
         reference: i.reference || '',
         bon: stockEau.formaterCode(l.bon.code),
         prevu: l.quantite_prevue,
+        // Bonus clients F4 : sachets offerts chargés en plus ; une commande part en entier (a_charger) ou pas du tout
+        bonus: l.bonus || 0,
+        a_charger: l.quantite_prevue + (l.bonus || 0),
+        tout_ou_rien: tournee.type === 'commande',
         // Ce qu'on peut encore charger sur ce bon (il a pu être retiré à l'usine entre-temps)
         reste: ['ouvert', 'partiel'].includes(l.bon.statut) ? stockEau.resteBon(l.bon) : 0,
         charge,
@@ -146,13 +150,13 @@ exports.liste = async (_req, res) => {
   try {
     const actives = await Tournee.findAll({
       where: { statut: { [Op.in]: ['preparee', 'partie'] } },
-      include: [{ model: TourneeLigne, as: 'lignes', attributes: ['quantite_prevue', 'quantite_chargee'] }],
+      include: [{ model: TourneeLigne, as: 'lignes', attributes: ['quantite_prevue', 'bonus', 'quantite_chargee'] }],
       order: [['date_tournee', 'ASC'], ['id', 'ASC']],
     });
     const resume = t => ({
       code: t.code, code_affiche: stockEau.formaterCode(t.code), type: t.type, date: t.date_tournee,
       livreur: t.livreur, immatriculation: t.immatriculation, clients: t.lignes.length,
-      sachets: t.lignes.reduce((s, l) => s + (t.statut === 'partie' ? l.quantite_chargee || 0 : l.quantite_prevue), 0),
+      sachets: t.lignes.reduce((s, l) => s + (t.statut === 'partie' ? l.quantite_chargee || 0 : l.quantite_prevue + (l.bonus || 0)), 0),
       en_retard: t.statut === 'partie' && String(t.date_tournee) < aujourdhui(),
     });
     return res.json({

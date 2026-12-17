@@ -13,7 +13,8 @@ router.post('/valider/:id', autorise('commandes.valider'), commandeController.va
 router.post('/liberer/:id', autorise('commandes.gerer'), commandeController.liberer);
 
 // Feuilles de tournée (Étape 3, fonctionnalité 3) : imprimer = créer la tournée ; réimprimer ; annuler (gestion)
-router.post('/tournee', tourneeController.creer('commande'));
+// Création réservée à l'admin et au gestionnaire (bonus clients F4) ; le caissier réimprime seulement
+router.post('/tournee', autorise('tournees.creer_commande'), tourneeController.creer('commande'));
 router.get('/tournee/:id/feuille', tourneeController.feuille('commande'));
 router.post('/tournee/:id/annuler', autorise('commandes.gerer'), tourneeController.annuler('commande'));
 

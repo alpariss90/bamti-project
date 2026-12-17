@@ -36,14 +36,18 @@ async function commande(client, quantite, date = aujourdhui()) {
     .send({ id_client: client.id, quantite, prix_unitaire: 350, date_commande: date }));
   return Commande.findOne({ order: [['id', 'DESC']] });
 }
+// Bonus clients F4 : 0 par défaut pour chaque commande (le champ est obligatoire à partir de 50 sachets)
 const imprimer = (agent, ids, extra = {}) =>
-  agent.post('/commandes/tournee').type('form').send({ ids, livreur: 'Issa Moussa', immatriculation: 'AB 1234 NE', ...extra });
+  agent.post('/commandes/tournee').type('form').send({
+    ids, livreur: 'Issa Moussa', immatriculation: 'AB 1234 NE',
+    ...Object.fromEntries([].concat(ids).map(id => [`bonus_${id}`, 0])), ...extra,
+  });
 
 describe('imprimer la feuille de tournée', () => {
   test('commande du jour + commande en retard sur une même feuille : tournée créée, feuille avec QR et lignes', async () => {
     const duJour = await commande(ali, 100);
     const enRetard = await commande(halima, 40, ajouterJours(aujourdhui(), -2));
-    const res = await imprimer(caissier.agent, [duJour.id, enRetard.id]);
+    const res = await imprimer(admin.agent, [duJour.id, enRetard.id]);
     expect(res.status).toBe(302);
     const t = await Tournee.findOne();
     expect(res.headers.location).toBe(`/commandes/tournee/${t.id}/feuille?imprimer=1`);

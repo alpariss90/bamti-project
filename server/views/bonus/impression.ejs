@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title><%= page === 'detail' ? 'Détail des bonus' : 'Bonus par utilisateur' %> - BAMTI</title>
+  <%# Suivi des bonus clients (F6) : version imprimable (A4) du détail ou de la situation par utilisateur %>
+  <style>
+    @page { size: A4 <%= page === 'detail' ? 'landscape' : 'portrait' %>; margin: 10mm; }
+    body { font-family: 'Segoe UI', Arial, sans-serif; color: #222; font-size: 12px; margin: 16px; }
+    .entete { text-align: center; border-bottom: 2px solid #1e3a5f; padding-bottom: 8px; margin-bottom: 12px; }
+    .entete h2 { margin: 0; color: #1e3a5f; }
+    .entete p { margin: 2px 0; }
+    h3 { text-align: center; margin: 8px 0 4px; }
+    .periode { text-align: center; margin-bottom: 12px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #bbb; padding: 4px 6px; text-align: left; }
+    th { background: #eef1f5; }
+    .n { text-align: right; }
+    tfoot td { font-weight: 700; background: #f5f5f5; }
+    tr { break-inside: avoid; page-break-inside: avoid; }
+    .note { font-size: 10px; color: #555; margin-top: 8px; }
+    .signature { margin-top: 24px; display: flex; justify-content: flex-end; }
+    @media print { .pas-impression { display: none; } }
+  </style>
+</head>
+<body>
+<%
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
+  const dateFR = d => String(d).slice(0, 10).split('-').reverse().join('/');
+  const pct = n => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(n) + ' %';
+%>
+  <div class="entete">
+    <h2>Entreprise BAMTI</h2>
+    <p>NIF: 64750/P | SONUCI KOUBIA | Tél : 99582158 / 90231123</p>
+  </div>
+  <h3><%= page === 'detail' ? 'Détail des bonus offerts aux clients' : 'Bonus offerts par utilisateur' %></h3>
+  <div class="periode">
+    Du <strong><%= dateFR(filtres.du) %></strong> au <strong><%= dateFR(filtres.au) %></strong>
+    <% if (page === 'detail' && nomUtilisateur) { %> · Donné par : <strong><%= nomUtilisateur %></strong><% } %>
+    <% if (page === 'detail' && filtres.origine) { %> · Origine : <strong><%= ORIGINES[filtres.origine] %></strong><% } %>
+  </div>
+
+  <% if (!lignes.length) { %>
+    <p>Aucun bonus offert sur cette période.</p>
+  <% } else if (page === 'detail') { %>
+    <table>
+      <thead><tr><th>Date</th><th>Origine</th><th>Référence</th><th>Client</th><th class="n">Sachets payés</th><th class="n">Bonus offert</th><th>Donné par</th><th>État</th></tr></thead>
+      <tbody>
+        <% lignes.forEach(l => { %>
+          <tr><td><%= dateFR(l.date) %></td><td><%= l.origine_libelle %></td><td><%= l.reference %></td><td><%= l.client %></td>
+            <td class="n"><%= fmt(l.quantite) %></td><td class="n"><strong><%= fmt(l.bonus) %></strong></td><td><%= l.donne_par %></td><td><%= l.etat %></td></tr>
+        <% }) %>
+      </tbody>
+      <tfoot><tr><td colspan="4" class="n">Total (<%= total.nb %> bonus)</td><td class="n"><%= fmt(total.quantite) %></td><td class="n"><%= fmt(total.bonus) %></td><td colspan="2"></td></tr></tfoot>
+    </table>
+  <% } else { %>
+    <table>
+      <thead><tr><th>Donné par</th><th class="n">Nombre de bonus</th><th class="n">Sachets payés</th><th class="n">Bonus offert</th><th class="n">Part offerte</th>
+        <% Object.values(ORIGINES).forEach(o => { %><th class="n">dont <%= o %></th><% }) %></tr></thead>
+      <tbody>
+        <% lignes.forEach(u => { %>
+          <tr><td><strong><%= u.nom %></strong></td><td class="n"><%= u.nb %></td><td class="n"><%= fmt(u.quantite) %></td>
+            <td class="n"><strong><%= fmt(u.bonus) %></strong></td><td class="n"><%= pct(u.part) %></td>
+            <% Object.keys(ORIGINES).forEach(o => { %><td class="n"><%= u.parOrigine[o] ? fmt(u.parOrigine[o]) : '-' %></td><% }) %></tr>
+        <% }) %>
+      </tbody>
+      <tfoot><tr><td>Total</td><td class="n"><%= total.nb %></td><td class="n"><%= fmt(total.quantite) %></td><td class="n"><%= fmt(total.bonus) %></td><td class="n"><%= pct(total.part) %></td>
+        <td colspan="<%= Object.keys(ORIGINES).length %>"></td></tr></tfoot>
+    </table>
+  <% } %>
+
+  <p class="note">Un bonus est compté une seule fois, là où il a été décidé. Ne sont pas comptés : ventes annulées, tickets annulés, feuilles de tournée annulées, commandes revenues en entier.
+    Imprimé le <%= new Date().toLocaleDateString('fr-FR') %>.</p>
+  <div class="signature">Vu par le directeur : ______________________</div>
+  <p class="pas-impression"><button onclick="window.print()">Imprimer</button></p>
+  <script>window.addEventListener('load', () => window.print());</script>
+</body>
+</html>

@@ -126,6 +126,7 @@
                   <% if (l) { %>
                     <div class="small text-muted text-nowrap" data-bon="<%= l.code %>">Bon <%= formaterCode(l.code) %></div>
                     <div class="small text-nowrap">Livré : <strong><%= l.livre %></strong><% if (commande.statut === 'en attente') { %> · reste <%= l.reste %><% } %></div>
+                    <% if (l.bonus) { %><div class="small text-success text-nowrap"><i class="bi bi-gift"></i> dont <%= l.bonus %> bonus offert</div><% } %>
                   <% } %>
                 </td>
                 <td>
@@ -170,8 +171,8 @@
                       data-id="<%= commande.id %>"
                       data-client="<%= commande.Client ? commande.Client.nom + ' ' + (commande.Client.prenom || '') : '' %>"
                       data-quantite="<%= commande.quantite %>"
-                      data-total="<%= (l ? l.livre : commande.quantite) * commande.prix_unitaire %>"
-                      <% if (l) { %>data-bon="1" data-livre="<%= l.livre %>" data-livreur="<%= l.livreurs.join(' / ') %>"<% } %>
+                      data-total="<%= (l ? l.livre - Math.min(l.bonus || 0, l.livre) : commande.quantite) * commande.prix_unitaire %>"
+                      <% if (l) { %>data-bon="1" data-livre="<%= l.livre %>" data-bonus="<%= Math.min(l.bonus || 0, l.livre) %>" data-livreur="<%= l.livreurs.join(' / ') %>"<% } %>
                       onclick="ouvrirValidation(this)">
                       <i class="bi bi-check2-circle"></i> Valider
                     </button>
@@ -413,10 +414,13 @@
     document.getElementById('groupeLivreur').hidden = avecBon;
     livreurInput.required = !avecBon;
     if (avecBon) {
-      const livre = Number(btn.dataset.livre) || 0;
+      // Bonus clients F4 : le bonus livré est offert, le client paie le reste
+      const bonus = Number(btn.dataset.bonus) || 0;
+      const livre = (Number(btn.dataset.livre) || 0) - bonus;
       const info = document.createElement('div');
       info.className = 'mt-2 small';
       info.textContent = `Livré : ${livre} sachet(s)`
+        + (bonus ? ` + ${bonus} bonus offert (non payé)` : '')
         + (livre < Number(quantite) ? ` — le reste (${Number(quantite) - livre}) sera abandonné` : '')
         + ` · Livreur : ${btn.dataset.livreur || 'retrait à l’usine'}`;
       resume.append(info);

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiche Bonus des clients BAMTI</title>
+<!-- Fiche d'une page à imprimer (A4) pour le patron — Bonus clients, fonctionnalité 7 (2026-12-17).
+     Ouvrir dans un navigateur, puis Imprimer (Ctrl+P), format A4. -->
+<style>
+  :root {
+    --bleu: #0a7fc9; --indigo: #2e3192; --texte: #14213d; --doux: #4b5a70; --bord: #d9e2ee;
+    --orange: #a35f00; --orange-fond: #fff4dc; --vert: #13905d; --vert-fond: #e8f6ef;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #eef2f7; color: var(--texte); font: 13px/1.4 "Segoe UI", Arial, sans-serif; }
+  .page { width: 210mm; min-height: 297mm; margin: 12px auto; padding: 12mm 13mm; background: #fff; }
+  header { background: linear-gradient(90deg, var(--indigo), var(--bleu)); color: #fff; border-radius: 12px; padding: 12px 18px; }
+  header h1 { margin: 0; font-size: 24px; }
+  header p { margin: 2px 0 0; font-size: 13px; opacity: .9; }
+  .regle { margin: 12px 0; padding: 10px 14px; border: 3px solid var(--vert); border-radius: 12px; text-align: center;
+           font-size: 18px; font-weight: 800; color: var(--vert); }
+  .grille { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .bloc { border: 1.5px solid var(--bord); border-radius: 12px; padding: 10px 13px; break-inside: avoid; }
+  .bloc h2 { margin: 0 0 6px; font-size: 15px; color: var(--indigo); display: flex; align-items: center; gap: 8px; }
+  .num { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--bleu); color: #fff;
+         display: grid; place-items: center; font-size: 13px; }
+  ol, ul { margin: 0; padding-left: 18px; }
+  li { margin: 2px 0; }
+  .large { grid-column: 1 / -1; }
+  .vert { background: var(--vert-fond); border-color: #b9e3cd; }
+  .orange { background: var(--orange-fond); border-color: #f0d49a; }
+  .orange h2 { color: var(--orange); }
+  table { border-collapse: collapse; margin-top: 6px; width: 100%; }
+  th, td { border: 1px solid var(--bord); padding: 3px 6px; text-align: center; }
+  th { background: #f2f5fa; font-weight: 600; }
+  .petit { color: var(--doux); font-size: 12px; }
+  footer { margin-top: 10px; text-align: center; color: var(--doux); font-size: 12px; }
+  @media print {
+    body { background: #fff; }
+    .page { margin: 0; width: auto; min-height: auto; padding: 0; }
+    header, .num, .vert, .orange, th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+  @page { size: A4; margin: 10mm; }
+  @media screen and (max-width: 800px) {
+    .page { width: auto; min-height: 0; margin: 0; padding: 16px; }
+    .grille { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>BAMTI — Bonus des clients</h1>
+    <p>Les sachets offerts aux gros acheteurs : la règle, qui décide, où tout voir</p>
+  </header>
+
+  <div class="regle">Le bonus se décide au bureau, jamais à l'usine. Chaque bonus porte le nom de qui l'a donné.</div>
+
+  <div class="grille">
+    <div class="bloc">
+      <h2><span class="num">1</span> La règle</h2>
+      <ul>
+        <li>À partir de <strong>50 sachets</strong> achetés, la question est <strong>obligatoire</strong> : on tape le bonus, ou <strong>0</strong>.</li>
+        <li>Le bonus reste <strong>en dessous du dixième</strong> de la quantité.</li>
+        <li>Jamais de bonus pour le client <strong>« Anonyme »</strong>.</li>
+        <li>Le client paie <strong>seulement ce qu'il achète</strong> ; le bonus est gratuit et sort de l'usine en plus.</li>
+      </ul>
+      <table>
+        <tr><th>Achète</th><td>50</td><td>100</td><td>150</td><td>200</td><td>500</td></tr>
+        <tr><th>Bonus au plus</th><td>4</td><td>9</td><td>14</td><td>19</td><td>49</td></tr>
+      </table>
+    </div>
+
+    <div class="bloc">
+      <h2><span class="num">2</span> Qui décide le bonus</h2>
+      <ul>
+        <li><strong>Vente à la caisse</strong> et <strong>carte client</strong> : la caissière, le gestionnaire ou vous.
+          <span class="petit">Carte : 100 achetés + 4 offerts → la carte reçoit 104.</span></li>
+        <li><strong>Ticket</strong> : le gestionnaire ou vous, en créant le ticket.</li>
+        <li><strong>Commande livrée</strong> : le gestionnaire ou vous, en imprimant la feuille de tournée.
+          La caissière la réimprime seulement.</li>
+        <li><strong>L'usine</strong> ne décide rien : elle charge ce qui est écrit.</li>
+      </ul>
+    </div>
+
+    <div class="bloc">
+      <h2><span class="num">3</span> Les commandes livrées</h2>
+      <ul>
+        <li>Un seul bonus par commande.</li>
+        <li>La commande part <strong>en entier</strong> (bonus compris) ou ne part pas.</li>
+        <li>Le soir : <strong>tout livré</strong> ou <strong>tout revenu</strong>, jamais à moitié.</li>
+        <li>Tout revenu : le bonus n'est pas compté ; il pourra être redonné à la prochaine livraison.</li>
+      </ul>
+    </div>
+
+    <div class="bloc">
+      <h2><span class="num">4</span> Ce qui ne change pas</h2>
+      <ul>
+        <li>Les <strong>réservations</strong> : pas de bonus.</li>
+        <li>Les commandes livrées par un <strong>revendeur</strong> : pas de bonus.</li>
+        <li>Le bonus des <strong>revendeurs</strong> : comme avant.</li>
+      </ul>
+    </div>
+
+    <div class="bloc vert large">
+      <h2><span class="num">5</span> Où voir les bonus (votre compte administrateur)</h2>
+      <ul>
+        <li>Menu <strong>Bonus clients → Détail des bonus</strong> : chaque bonus avec la date, le client, ce qu'il a payé, le bonus et <strong>qui l'a donné</strong>.
+          Choisissez la période, une personne, ou l'origine (vente, carte, ticket, commande).</li>
+        <li>Menu <strong>Bonus clients → Par utilisateur</strong> : pour chaque personne, combien de bonus, combien de sachets offerts et la
+          <strong>part offerte</strong> (sachets offerts sur 100 sachets payés).</li>
+        <li><strong>Imprimer / PDF</strong> sur les deux pages : une feuille avec « Vu par le directeur ».</li>
+        <li>Ne sont pas comptés : les ventes et tickets annulés, les livraisons annulées et les commandes revenues.</li>
+      </ul>
+    </div>
+
+    <div class="bloc orange large">
+      <h2>À regarder chaque semaine</h2>
+      <ul>
+        <li>Une personne dont la <strong>part offerte</strong> est bien plus haute que celle des autres.</li>
+        <li>Des bonus répétés pour le <strong>même client</strong>, ou toujours au maximum.</li>
+        <li>Un bonus « pas encore retiré » depuis longtemps : le client ne l'a pas réclamé.</li>
+      </ul>
+    </div>
+  </div>
+
+  <footer>Une question sur un bonus ? Ouvrez « Détail des bonus », choisissez la personne : chaque ligne dit quand, à qui et combien.</footer>
+</div>
+</body>
+</html>

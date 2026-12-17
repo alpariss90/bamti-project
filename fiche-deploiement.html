@@ -90,8 +90,8 @@
       <li><input type="checkbox" id="a4"><label for="a4"><strong>APK de production</strong> fabriquées : <code>npm run apk</code> dans <code>usine/</code> puis dans <code>revendeur/</code> (supprimer <code>.env.local</code> avant ; serveur en https) ; committer <code>android/app/build.gradle</code>.</label></li>
       <li><input type="checkbox" id="a5"><label for="a5"><strong>Serveur de production</strong> : <code>.env</code> avec <code>JWT_SECRET</code> (clé secrète) et <code>RAPPORT_TIMEZONE=Africa/Niamey</code> ; heure du serveur réglée automatiquement.</label></li>
       <li><input type="checkbox" id="a6"><label for="a6"><strong>À confirmer avec le patron</strong> : prix de la « valeur estimée » des Statistiques famille (<code>config/constantes.js</code>, 350 F).</label></li>
-      <li><input type="checkbox" id="a7"><label for="a7"><strong>Formation faite</strong> : revendeurs · usine (« BAMTI Usine ») · caissière (tournées, tickets, cartes) · livreurs (feuille de tournée) · gestionnaire / admin (validation, suivi, À vérifier, plafonds, exceptions) · patron (tableau de bord, compte « visualisation »).</label></li>
-      <li><input type="checkbox" id="a8"><label for="a8"><strong>Fiches imprimées</strong> : <code>usine/fiche-usine.html</code> (usine) · <code>server/fiche-caisse.html</code> et <code>server/fiche-cartes.html</code> (caisse) · <code>server/fiche-tableau-bord.html</code> (patron).</label></li>
+      <li><input type="checkbox" id="a7"><label for="a7"><strong>Formation faite</strong> : revendeurs · usine (« BAMTI Usine ») · caissière (tournées, tickets, cartes, champ Bonus) · livreurs (feuille de tournée) · gestionnaire / admin (validation, suivi, À vérifier, plafonds, exceptions, bonus des tickets et des feuilles de commandes) · patron (tableau de bord, compte « visualisation » ; suivi des bonus avec son compte admin).</label></li>
+      <li><input type="checkbox" id="a8"><label for="a8"><strong>Fiches imprimées</strong> : <code>usine/fiche-usine.html</code> (usine) · <code>server/fiche-caisse.html</code> et <code>server/fiche-cartes.html</code> (caisse) · <code>server/fiche-tableau-bord.html</code> et <code>server/fiche-bonus.html</code> (patron).</label></li>
       <li><input type="checkbox" id="a9"><label for="a9"><strong>Matériel essayé</strong> : lecteur de cartes AQ-2210 sur le PC de la caisse · impression A5 (bons, reçus) · tablettes de l'usine en <strong>date et heure automatiques</strong>.</label></li>
     </ul>
   </section>
@@ -111,7 +111,7 @@
     <ul class="cases">
       <li><input type="checkbox" id="c1"><label for="c1"><strong>1. Sauvegarde</strong> de la base de production (<code>mysqldump</code>) et copie du fichier <strong>hors du serveur</strong>.</label></li>
       <li><input type="checkbox" id="c2"><label for="c2"><strong>2. Contrôle</strong> depuis <code>server/</code> : <code>node scripts/verifierBase.js</code> → noter ce qui manque ; comparer l'heure affichée avec une montre.</label></li>
-      <li><input type="checkbox" id="c3"><label for="c3"><strong>3. SQL</strong> : exécuter les sections manquantes de <code>commandes.txt</code>, dans l'ordre de la liste (points a à u ; une section déjà passée se saute).
+      <li><input type="checkbox" id="c3"><label for="c3"><strong>3. SQL</strong> : exécuter les sections manquantes de <code>commandes.txt</code>, dans l'ordre de la liste (points a à y ; une section déjà passée se saute). Production : <code>maj_prod_20261212.sql</code> (d à u) puis <code>maj_prod_bonus_20261217.sql</code> (v à y).
         <span class="sous">Ne pas exécuter en production : la création de bamti_test, la vue situation_detail_vente, les requêtes de contrôle.</span></label></li>
       <li><input type="checkbox" id="c4"><label for="c4"><strong>4. Recontrôle</strong> : <code>node scripts/verifierBase.js</code> doit répondre <strong>« Tout est en place »</strong>. <span class="attention">Sinon : on s'arrête là.</span></label></li>
       <li><input type="checkbox" id="c5"><label for="c5"><strong>5. Code serveur</strong> déployé, puis <code>npm install</code> (nouvelle dépendance bwip-js).</label></li>
@@ -130,6 +130,8 @@
       <li><input type="checkbox" id="c14"><label for="c14"><strong>14. Anciennes ventes en attente</strong> : Revendeurs → Suivi des revendeurs → « Anciennes données — En attente de validation » → l'admin valide chaque ligne.</label></li>
       <li><input type="checkbox" id="c15"><label for="c15"><strong>15. Services de l'usine</strong> (le jour choisi) : nouvelle « BAMTI Usine » sur <strong>toutes</strong> les tablettes → sur le web (Stocks → Sachets → Services de l'usine) <strong>ouvrir le service</strong> de chaque personne présente → <code>config/usine.js</code> : <code>servicesActifs: true</code> → redémarrer.
         <span class="sous">Retour arrière immédiat : <code>servicesActifs: false</code> + redémarrer. Détail : fin de <code>commandes.txt</code>, « Services de l'usine : mise en service ».</span></label></li>
+      <li><input type="checkbox" id="c16"><label for="c16"><strong>16. Bonus clients</strong> : SQL v à y passés (point 3) → serveur redémarré <strong>et</strong> nouvelle « BAMTI Usine » sur <strong>toutes</strong> les tablettes <strong>le même jour</strong>.
+        <span class="sous">L'ancienne application ne sait pas charger une commande avec son bonus : la feuille ne partirait pas (en attendant : départ en secours sur le web). Détail : fin de <code>commandes.txt</code>, « Bonus clients : mise en service ».</span></label></li>
     </ul>
   </section>
 
@@ -160,6 +162,7 @@
           <li><input type="checkbox" id="d11"><label for="d11"><strong>Carte client</strong> : charger (reçu) → retirer (bon : ancien solde → reste) → relevé.</label></li>
           <li><input type="checkbox" id="d13"><label for="d13"><strong>Commande livrée par un revendeur</strong> : « Commandes à livrer » → « Je prends en charge » → grisée sur le web → « Livrée » → « Livrée » + paiement sur le web.</label></li>
           <li><input type="checkbox" id="d14"><label for="d14"><strong>Envois refusés</strong> : la page Revendeurs → « Envois refusés » s'ouvre ; tous les téléphones ont la nouvelle application.</label></li>
+          <li><input type="checkbox" id="d18"><label for="d18"><strong>Bonus</strong> : vente 100 + 6 → reçu « 100 + 6 = 106 », montant de 100 ; feuille de commandes avec bonus → tablette « Tout charger (106) » → « Valider » : vente de 100 ; menu Bonus clients (admin) : chaque bonus avec qui l'a donné.</label></li>
           <li><input type="checkbox" id="d12"><label for="d12">Le soir : pastille <strong>Tournées à 0</strong> ; argent des cartes dans la clôture du caissier.</label></li>
         </ul>
       </section>

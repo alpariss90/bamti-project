@@ -9,6 +9,7 @@ const stockEau = require('../services/stockEau');
 const operations = require('../services/carteOperations');
 const { peut } = require('../middleware/autorise');
 const { ID_CLIENT_ANONYME } = require('../config/constantes');
+const { SEUIL_BONUS } = require('../services/bonus');
 
 const { Carte, Client, MembreFamille, CarteMouvement, User, BonEnlevement } = db;
 
@@ -54,7 +55,7 @@ exports.lire = async (req, res) => {
   const vars = {
     pageTitle: 'Lire une carte', message: req.flash('message')[0] || null, raison: null, numeroLu, saisie,
     bonsFamille: [], peutDoter: false, peutAnnuler: false, peutException: false, exceptions: [], plafondMax: 0,
-    anonyme: false, peutCharger: false, dernierPrix: null, peutRetirer: false, bonsClient: [],
+    anonyme: false, peutCharger: false, dernierPrix: null, peutRetirer: false, bonsClient: [], seuilBonus: SEUIL_BONUS,
     peutAnnulerChargement: false, annulees: new Set(),
     formaterCode: stockEau.formaterCode,
     bonsActifs: require('../config/stock').bonsActifs, messageBonsInactifs: operations.MESSAGE_BONS_INACTIFS, carte: null, erreur: null, titulaire: null, operations: [], dispo: null, LIBELLE };
@@ -231,7 +232,7 @@ exports.charger = async (req, res) => {
       return res.redirect(retour);
     }
     const { mouvement } = await operations.chargerAvecVente({
-      id_carte: carte.id, quantite: req.body.quantite, prix_unitaire: req.body.prix_unitaire, user: req.session.user,
+      id_carte: carte.id, quantite: req.body.quantite, bonus: req.body.bonus, prix_unitaire: req.body.prix_unitaire, user: req.session.user,
     });
     return res.redirect(`/caisse-cartes/recu/${mouvement.id}?imprimer=1`);
   } catch (err) {

@@ -16,6 +16,11 @@ export interface LigneTournee {
   reference: string;
   bon: string;
   prevu: number;
+  // Bonus clients F5 : sachets offerts chargés en plus ; une commande part en entier (a_charger) ou pas du tout.
+  // Absents avec un ancien serveur.
+  bonus?: number;
+  a_charger?: number;
+  tout_ou_rien?: boolean;
   reste: number; // ce qu'on peut encore charger (le client a pu passer à l'usine)
   charge: number | null;
   ramene: number | null;
@@ -34,7 +39,7 @@ export interface Tournee {
   depart: { date: string; par: string | null } | null;
   retour: { date: string; par: string | null; commentaire: string | null } | null;
   lignes: LigneTournee[];
-  totaux: { lignes: number; prevu: number; charge: number; ramene: number; livre: number };
+  totaux: { lignes: number; prevu: number; charge: number; ramene: number; livre: number; bonus?: number };
 }
 
 export interface ResumeTournee {

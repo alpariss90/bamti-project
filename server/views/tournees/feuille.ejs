@@ -68,6 +68,7 @@
       <thead>
         <tr>
           <th>#</th><th>Client</th><th>Téléphone</th><% if (estReservation) { %><th>Adresse</th><% } %><th class="n">À livrer</th>
+          <% if (!estReservation) { %><th class="n">Bonus offert</th><th class="n">À charger</th><% } %>
           <% if (estReservation) { %><th>Paiement</th><% } else { %><th class="n">PU (F)</th><th class="n">Montant (F)</th><% } %>
           <th class="vide">Livré</th><th class="signature">Signature du client</th>
         </tr>
@@ -80,6 +81,9 @@
             <td><%= l.telephone || '-' %></td>
             <% if (estReservation) { %><td><%= l.adresse || '-' %></td><% } %>
             <td class="n"><%= fmt(l.quantite) %></td>
+            <% if (!estReservation) { %>
+            <td class="n"><%= l.bonus ? fmt(l.bonus) : '-' %></td>
+            <td class="n"><strong><%= fmt(l.quantite + (l.bonus || 0)) %></strong></td><% } %>
             <% if (estReservation) { %><td><strong>Payé</strong></td><% } else { %>
             <td class="n"><%= fmt(l.prix) %></td>
             <td class="n"><%= fmt(l.montant) %></td><% } %>
@@ -92,6 +96,9 @@
         <tr>
           <td colspan="<%= estReservation ? 4 : 3 %>" class="n">Total (<%= lignes.length %> client<%= lignes.length > 1 ? 's' : '' %>)</td>
           <td class="n"><%= fmt(totalQuantite) %></td>
+          <% if (!estReservation) { %>
+          <td class="n"><%= totalBonus ? fmt(totalBonus) : '-' %></td>
+          <td class="n"><strong><%= fmt(totalQuantite + totalBonus) %></strong></td><% } %>
           <% if (estReservation) { %><td>Déjà payé</td><% } else { %>
           <td></td>
           <td class="n"><%= fmt(totalMontant) %></td><% } %>
@@ -103,6 +110,8 @@
     <p class="consigne">
       Départ : l'usine scanne le QR et charge les sachets. Pendant la tournée : notez dans « Livré » ce que chaque client a reçu.
       Retour : l'usine rescanne le QR et saisit ce qui revient, ligne par ligne.
+      <% if (!estReservation) { %>Commandes : chaque client reçoit tout (« À charger », bonus compris) ou rien — pas de livraison partielle.
+      Le bonus est offert : le client paie seulement « À livrer ».<% } %>
     </p>
     <div class="signatures">
       <div>Chargement (usine) :</div>
