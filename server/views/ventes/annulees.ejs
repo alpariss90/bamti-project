@@ -50,7 +50,7 @@
                   <td><%= i + 1 %></td>
                   <td class="fw-semibold"><%= v.client_nom ? v.client_nom + ' ' + (v.client_prenom || '') : '-' %></td>
                   <td><span class="badge bg-secondary"><%= v.type_vente || '-' %></span></td>
-                  <td><%= v.quantite %></td>
+                  <td><%= v.quantite %><% if (Number(v.bonus) > 0) { %> <span class="badge bg-success" title="Sachets offerts en plus">+ <%= v.bonus %> bonus</span><% } %></td>
                   <td><%= fmt(v.prix_unitaire) %></td>
                   <td class="fw-semibold"><%= fmt(v.montant) %></td>
                   <td>

@@ -371,6 +371,38 @@
             gap: 10px;
             align-items: center;
         }
+        /* Refonte F1 : cartes qui ouvrent le détail (modale) */
+        /* Points d'attention en haut de page (F6) */
+        .point-attention { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 6px; margin-bottom: 6px; cursor: pointer; border-left: 5px solid; background: #fff; }
+        .point-attention:hover, .point-attention:focus { box-shadow: 0 2px 8px rgba(30, 58, 138, .15); outline: none; }
+        .point-attention.rouge { border-color: var(--bamti-red); background: #FEF2F2; }
+        .point-attention.orange { border-color: var(--bamti-orange); background: #FFFBEB; }
+        .point-attention .pastille { font-weight: 600; font-size: .75rem; padding: 2px 8px; border-radius: 10px; color: #fff; white-space: nowrap; }
+        .point-attention.rouge .pastille { background: var(--bamti-red); }
+        .point-attention.orange .pastille { background: var(--bamti-orange); }
+        .seulement-impression { display: none; }
+
+        /* Impression / PDF (F6) : la page entière, sans les boutons ; les cartes ne sont pas coupées */
+        @media print {
+            @page { size: A4; margin: 10mm; }
+            body { background: #fff; font-size: 11px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .pas-impression, #formPeriode, .action-buttons, #togglePasswordFormBtn, #passwordFormContainer, #modaleDetail { display: none !important; }
+            .seulement-impression { display: block; }
+            .main-content { padding: 0; }
+            .header, .stats-card, .chart-container, .dashboard-section { box-shadow: none !important; }
+            .stats-card, .chart-container, .point-attention, table tr { break-inside: avoid; page-break-inside: avoid; }
+            .stats-card.cliquable:hover { transform: none; }
+            .section-title { break-after: avoid; page-break-after: avoid; }
+            .col-xl-3 { flex: 0 0 25%; max-width: 25%; }
+            .col-lg-8 { flex: 0 0 66.66%; max-width: 66.66%; }
+            .col-lg-4 { flex: 0 0 33.33%; max-width: 33.33%; }
+            canvas { max-width: 100% !important; height: auto !important; }
+        }
+
+        .stats-card.cliquable { cursor: pointer; transition: box-shadow .15s, transform .15s; }
+        .stats-card.cliquable:hover, .stats-card.cliquable:focus { box-shadow: 0 4px 12px rgba(30, 58, 138, .18); transform: translateY(-2px); outline: none; }
+        #modaleDetail .total-ligne { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #eee; }
+        #modaleDetail .total-ligne strong { white-space: nowrap; }
     </style>
 </head>
 <body>
@@ -384,16 +416,30 @@
             </div>
             
             <div class="d-flex align-items-center gap-3">
-                <div class="date-filter">
-                    <input type="text" class="form-control form-control-sm" id="dateRange" value="01/01/2023 - 31/12/2023">
-                </div>
+                <%# Période : s'applique à toute la page (mois en cours par défaut) %>
+                <form class="d-flex align-items-center gap-2" id="formPeriode" onsubmit="return handleDashboardForm(event)">
+                    <select class="form-select form-select-sm" id="monthSel" aria-label="Mois">
+                        <% nomsMois.forEach((nom, i) => { %>
+                            <option value="<%= i + 1 %>" <%= mnt == i + 1 ? 'selected' : '' %>><%= nom %></option>
+                        <% }) %>
+                    </select>
+                    <select class="form-select form-select-sm" id="yearSel" aria-label="Année">
+                        <% annees.forEach(a => { %>
+                            <option value="<%= a %>" <%= yr == a ? 'selected' : '' %>><%= a %></option>
+                        <% }) %>
+                    </select>
+                    <button class="btn btn-primary btn-sm" type="submit">Afficher</button>
+                </form>
+                <button type="button" class="btn btn-outline-secondary btn-sm pas-impression" onclick="window.print()" title="Imprimer la page, ou choisir « Enregistrer au format PDF » comme imprimante">
+                    <i class="fas fa-print"></i> Imprimer / PDF
+                </button>
                 
                 <div class="user-info">
                     <div class="d-flex align-items-center gap-2">
-                        <div class="user-avatar">AD</div>
+                        <div class="user-avatar"><%= ((user && (user.nom || user.login)) || '?').trim().slice(0, 2).toUpperCase() %></div>
                         <div class="d-none d-md-block">
-                            <div class="fw-bold" style="font-size: 0.9rem;">Admin BAMTI</div>
-                            <div class="text-muted" style="font-size: 0.8rem;">Directeur</div>
+                            <div class="fw-bold" style="font-size: 0.9rem;"><%= user ? (user.nom || user.login) : '' %></div>
+                            <div class="text-muted" style="font-size: 0.8rem;">Direction</div>
                         </div>
                     </div>
                     <div class="action-buttons">
@@ -413,235 +459,402 @@
             </div>
         </div>
 
-        <!-- Statistiques Rapides -->
-        <div class="dashboard-section">
-            <h2 class="section-title">Aperçu Général</h2>
+        <%
+          const fmt = n => Math.round(Number(n) || 0).toLocaleString('fr-FR');
+          const d = depuisLeDebut;
+          const c = surLaPeriode.cartes;
+          const cartesDebut = [
+            { titre: "Chiffre d'affaires", valeur: fmt(d.ca) + ' F', icone: 'fa-money-bill-wave', classe: 'sales' },
+            { titre: 'Encaissé', valeur: fmt(d.encaisse) + ' F', icone: 'fa-cash-register', classe: 'caisse' },
+            { titre: 'Dépenses validées', valeur: fmt(d.depenses) + ' F', icone: 'fa-file-invoice-dollar', classe: 'expenses' },
+            { titre: 'Salaires', valeur: fmt(d.salaires) + ' F', icone: 'fa-users', classe: 'salaries' },
+            { titre: 'Crédit clients (à ce jour)', valeur: fmt(d.credit) + ' F', note: fmt(d.clientsEnDette) + ' client(s) doivent', icone: 'fa-credit-card', classe: 'credit', detail: 'credit' },
+            { titre: 'Clients', valeur: fmt(d.clients), note: fmt(d.sachetsVendus) + ' sachets vendus', icone: 'fa-user-friends', classe: 'clients' },
+          ];
+          const cartesPeriode = [
+            { cle: 'ca', titre: "Chiffre d'affaires", unite: ' F', icone: 'fa-money-bill-wave', classe: 'sales', hausseBonne: true },
+            { cle: 'encaisse', titre: 'Encaissé', unite: ' F', icone: 'fa-cash-register', classe: 'caisse', hausseBonne: true },
+            { cle: 'depenses', titre: 'Dépenses validées', unite: ' F', icone: 'fa-file-invoice-dollar', classe: 'expenses', hausseBonne: false },
+            { cle: 'salaires', titre: 'Salaires', unite: ' F', icone: 'fa-users', classe: 'salaries', hausseBonne: false },
+            { cle: 'sachetsProduits', detail: 'produits', titre: 'Sachets produits', unite: '', icone: 'fa-industry', classe: 'clients', hausseBonne: true },
+            { cle: 'sachetsVendus', detail: 'vendus', titre: 'Sachets vendus', unite: '', icone: 'fa-tint', classe: 'sales', hausseBonne: true },
+          ];
+        %>
+
+        <p class="seulement-impression text-muted mb-2">Période : <strong><%= surLaPeriode.libelle %></strong> — imprimé le <%= imprimeLe %> par <%= user ? (user.nom || user.login) : '' %>.</p>
+
+        <!-- Points d'attention en haut de page (F6) : ce qui demande une action, à ce jour ; un clic ouvre le détail -->
+        <div class="dashboard-section" id="pointsHaut">
+            <h2 class="section-title">Points d'attention</h2>
+            <% if (!pointsHaut.length) { %>
+                <p class="text-success mb-0"><i class="fas fa-check-circle"></i> Rien à signaler.</p>
+            <% } else { %>
+                <% pointsHaut.forEach(pt => { %>
+                <div class="point-attention <%= pt.niveau %>" data-detail="<%= pt.detail %>" role="button" tabindex="0" title="Voir le détail">
+                    <span class="pastille"><%= pt.niveau === 'rouge' ? 'À traiter' : 'À surveiller' %></span>
+                    <span><%= pt.texte %></span>
+                </div>
+                <% }) %>
+            <% } %>
+        </div>
+
+        <!-- Depuis le début (refonte F1) : ne bouge pas avec la période -->
+        <div class="dashboard-section" id="depuisLeDebut">
+            <h2 class="section-title">Depuis le début</h2>
+            <p class="text-muted small mb-2">Totaux depuis la création de l'application.<% if (meilleurMois) { %> Meilleur mois de vente : <strong><%= meilleurMois.libelle %></strong> (<%= fmt(meilleurMois.total) %> F).<% } %></p>
             <div class="row compact-row">
-                <!-- Chiffre d'Affaires -->
+                <% cartesDebut.forEach(k => { %>
                 <div class="col-xl-2 col-lg-4 col-md-6">
-                    <div class="stats-card sales">
-                        <div class="stats-icon sales">
-                            <i class="fas fa-money-bill-wave"></i>
-                        </div>
-                        <div class="stats-value" id="total-sales"> <%= (situationGeneral.totalVente || 0).toLocaleString('fr-FR') %></div>
-                        <div class="stats-label">Chiffre d'Affaires Total</div>
-                        <div class="stats-change positive">
-                        </div>
+                    <div class="stats-card <%= k.detail ? 'cliquable' : '' %>" <% if (k.detail) { %>data-detail="<%= k.detail %>" role="button" tabindex="0" title="Voir le détail"<% } %>>
+                        <div class="stats-icon <%= k.classe %>"><i class="fas <%= k.icone %>"></i></div>
+                        <div class="stats-value"><%= k.valeur %></div>
+                        <div class="stats-label"><%= k.titre %></div>
+                        <% if (k.note) { %><div class="stats-change text-muted"><%= k.note %></div><% } %>
                     </div>
                 </div>
-                
-                <!-- Dépenses -->
+                <% }) %>
+            </div>
+        </div>
+
+        <!-- Sur la période (refonte F1) : le mois choisi, comparé au mois précédent ; un clic ouvre le détail -->
+        <div class="dashboard-section" id="surLaPeriode">
+            <h2 class="section-title">Sur la période : <%= surLaPeriode.libelle %></h2>
+            <p class="text-muted small mb-2">Comparaison avec <%= surLaPeriode.libellePrecedent %>. Cliquez sur une carte pour voir le détail.</p>
+            <div class="row compact-row">
+                <% cartesPeriode.forEach(k => { const v = c[k.cle]; %>
                 <div class="col-xl-2 col-lg-4 col-md-6">
-                    <div class="stats-card expenses">
-                        <div class="stats-icon expenses">
-                            <i class="fas fa-file-invoice-dollar"></i>
-                        </div>
-                        <div class="stats-value" id="total-expenses"><%= (situationGeneral.totalDepense || 0).toLocaleString('fr-FR') %></div>
-                        <div class="stats-label">Dépenses Totales</div>
-                        <div class="stats-change negative">
-                        </div>
+                    <div class="stats-card cliquable" data-detail="<%= k.detail || k.cle %>" data-carte="<%= k.cle %>" role="button" tabindex="0" title="Voir le détail">
+                        <div class="stats-icon <%= k.classe %>"><i class="fas <%= k.icone %>"></i></div>
+                        <div class="stats-value"><%= fmt(v.valeur) %><%= k.unite %></div>
+                        <div class="stats-label"><%= k.titre %></div>
+                        <% if (v.variation === null) { %>
+                            <div class="stats-change text-muted">Rien en <%= surLaPeriode.libellePrecedent %></div>
+                        <% } else { const bon = v.variation === 0 ? null : ((v.variation > 0) === k.hausseBonne); %>
+                            <div class="stats-change <%= bon === null ? 'text-muted' : (bon ? 'positive' : 'negative') %>">
+                                <%= v.variation > 0 ? '▲' : (v.variation < 0 ? '▼' : '=') %> <%= Math.abs(v.variation).toLocaleString('fr-FR') %> %
+                                <span class="text-muted fw-normal">(<%= fmt(v.precedent) %><%= k.unite %>)</span>
+                            </div>
+                        <% } %>
                     </div>
                 </div>
-                
-                <!-- Salaires -->
-                <div class="col-xl-2 col-lg-4 col-md-6">
-                    <div class="stats-card salaries">
-                        <div class="stats-icon salaries">
-                            <i class="fas fa-users"></i>
-                        </div>
-                        <div class="stats-value" id="total-salaries"><%= (situationGeneral.totalSalaire || 0).toLocaleString('fr-FR') %></div>
-                        <div class="stats-label">Salaires du Personnel</div>
-                        <div class="stats-change negative">
-                        </div>
-                    </div>
+                <% }) %>
+            </div>
+            <%# Résultat (F2) : encaissé − dépenses validées − salaires ; une indication, pas une comptabilité %>
+            <% const res = c.resultat; const resBon = res.valeur >= 0; %>
+            <div class="stats-card cliquable mt-1 d-flex flex-wrap align-items-center gap-3" data-detail="resultat" data-carte="resultat" role="button" tabindex="0" title="Voir le calcul">
+                <div class="stats-icon <%= resBon ? 'sales' : 'expenses' %> mb-0"><i class="fas fa-balance-scale"></i></div>
+                <div>
+                    <div class="stats-value <%= resBon ? 'text-success' : 'text-danger' %>"><%= fmt(res.valeur) %> F</div>
+                    <div class="stats-label mb-0">Résultat du mois = encaissé − dépenses validées − salaires <span class="text-muted">(indication, pas une comptabilité)</span></div>
                 </div>
-                
-                <!-- Caisse -->
-                <div class="col-xl-2 col-lg-4 col-md-6">
-                    <div class="stats-card caisse">
-                        <div class="stats-icon caisse">
-                            <i class="fas fa-cash-register"></i>
-                        </div>
-                        <div class="stats-value" id="caisse-montant"><%= (situationGeneral.montantCaisse || 0).toLocaleString('fr-FR') %></div>
-                        <div class="stats-label">Montant en Caisse</div>
-                        <div class="stats-change positive">
-                        </div>
-                    </div>
-                </div>
-                
-                <!-- Crédit -->
-                <div class="col-xl-2 col-lg-4 col-md-6">
-                    <div class="stats-card credit">
-                        <div class="stats-icon credit">
-                            <i class="fas fa-credit-card"></i>
-                        </div>
-                        <div class="stats-value" id="credit-montant"><%= (situationGeneral.montantCredit || 0).toLocaleString('fr-FR') %></div>
-                        <div class="stats-label">Montant Crédit Clients</div>
-                        <div class="stats-change negative">
-                        </div>
-                    </div>
-                </div>
-                
-                <!-- Clients Actifs -->
-                <div class="col-xl-2 col-lg-4 col-md-6">
-                    <div class="stats-card">
-                        <div class="stats-icon clients">
-                            <i class="fas fa-users"></i>
-                        </div>
-                        <div class="stats-value" id="active-clients"><%= (totalClients || 0).toLocaleString('fr-FR') %></div>
-                        <div class="stats-label">Clients</div>
-                        <div class="stats-change positive">
-                        </div>
-                    </div>
+                <div class="stats-change ms-auto <%= res.variation === null ? 'text-muted' : (res.variation > 0 ? 'positive' : (res.variation < 0 ? 'negative' : 'text-muted')) %>">
+                    <% if (res.variation === null) { %>Rien en <%= surLaPeriode.libellePrecedent %><% } else { %>
+                    <%= res.variation > 0 ? '▲' : (res.variation < 0 ? '▼' : '=') %> <%= Math.abs(res.variation).toLocaleString('fr-FR') %> %
+                    <span class="text-muted fw-normal">(<%= fmt(res.precedent) %> F en <%= surLaPeriode.libellePrecedent %>)</span><% } %>
                 </div>
             </div>
         </div>
 
-        <!-- Graphiques Principaux -->
+        <%
+          const g = graphiques;
+          const ns = attention.nonSoldees;
+          const nsTotal = ns.reduce((t, x) => t + x.reste, 0);
+          const tendances = { hausse: ['fa-arrow-up', 'text-success', 'En hausse'], baisse: ['fa-arrow-down', 'text-danger', 'En baisse'], stable: ['fa-minus', 'text-secondary', 'Stable'], nouveau: ['fa-star', 'text-primary', 'Rien le mois précédent'] };
+        %>
+
+        <!-- Points d'attention (F2) : ventes non soldées à ce jour, ventes annulées sur la période -->
+        <div class="dashboard-section" id="pointsAttention">
+            <h2 class="section-title">Ventes non soldées et ventes annulées</h2>
+            <div class="row compact-row">
+                <% ns.forEach(t => { %>
+                <div class="col-xl-3 col-md-6">
+                    <div class="stats-card cliquable" data-detail="nonSoldees" data-tranche="<%= t.cle %>" role="button" tabindex="0" title="Voir le détail">
+                        <div class="stats-icon <%= t.cle === 'anciennes' ? 'expenses' : (t.cle === 'moyennes' ? 'salaries' : 'credit') %>"><i class="fas fa-hourglass-half"></i></div>
+                        <div class="stats-value"><%= fmt(t.reste) %> F</div>
+                        <div class="stats-label">Ventes non soldées : <%= t.libelle.toLowerCase() %></div>
+                        <div class="stats-change text-muted"><%= fmt(t.nb) %> vente(s), à ce jour</div>
+                    </div>
+                </div>
+                <% }) %>
+                <div class="col-xl-3 col-md-6">
+                    <div class="stats-card cliquable" data-detail="annulees" role="button" tabindex="0" title="Voir le détail">
+                        <div class="stats-icon expenses"><i class="fas fa-ban"></i></div>
+                        <div class="stats-value"><%= fmt(attention.annulees.nb) %></div>
+                        <div class="stats-label">Ventes annulées en <%= surLaPeriode.libelle %></div>
+                        <div class="stats-change text-muted"><%= fmt(attention.annulees.montant) %> F annulés</div>
+                    </div>
+                </div>
+            </div>
+            <p class="text-muted small mb-0">Total non soldé à ce jour : <strong><%= fmt(nsTotal) %> F</strong> (le même que « Crédit clients »).</p>
+        </div>
+
+        <!-- Stock d'eau et bons (F3) : à ce jour, et les mouvements de la période ; seulement si le nouveau suivi est en service -->
+        <div class="dashboard-section" id="stockEau">
+            <h2 class="section-title">Stock d'eau et bons</h2>
+            <% if (!stock.actif) { %>
+                <p class="text-muted small mb-0">Le nouveau suivi du stock d'eau (bons d'enlèvement) n'est pas encore en service.</p>
+            <% } else { const s3 = stock.aCeJour; const inv = stock.inventaire; const bonsRouges = stock.bons.tranches.find(t => t.cle === 'rouge'); const m3 = stock.mouvements; %>
+            <p class="text-muted small mb-2">À ce jour. Cliquez sur une carte pour voir le détail.</p>
+            <div class="row compact-row">
+                <div class="col-xl-3 col-md-6">
+                    <div class="stats-card cliquable" data-detail="stock" role="button" tabindex="0" title="Voir le détail">
+                        <div class="stats-icon caisse"><i class="fas fa-warehouse"></i></div>
+                        <div class="stats-value"><%= fmt(s3.physique) %></div>
+                        <div class="stats-label">Sachets à l'usine (stock physique)</div>
+                        <div class="stats-change text-muted">dont <%= fmt(s3.engage) %> déjà vendus, pas encore retirés</div>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-md-6">
+                    <div class="stats-card cliquable" data-detail="stock" data-carte="disponible" role="button" tabindex="0" title="Voir le détail">
+                        <div class="stats-icon <%= s3.disponible < 0 ? 'expenses' : 'sales' %>"><i class="fas fa-tint"></i></div>
+                        <div class="stats-value <%= s3.disponible < 0 ? 'text-danger' : '' %>"><%= fmt(s3.disponible) %></div>
+                        <div class="stats-label">Sachets disponibles à la vente</div>
+                        <div class="stats-change <%= s3.disponible < 0 ? 'negative' : 'text-muted' %>"><%= s3.disponible < 0 ? 'Négatif : plus de vendu que de stock' : 'stock physique − déjà vendu' %></div>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-md-6">
+                    <div class="stats-card cliquable" data-detail="bons" role="button" tabindex="0" title="Voir le détail">
+                        <div class="stats-icon <%= bonsRouges.nb ? 'expenses' : 'credit' %>"><i class="fas fa-ticket-alt"></i></div>
+                        <div class="stats-value"><%= fmt(stock.bons.nb) %> bons</div>
+                        <div class="stats-label">Bons non soldés (<%= fmt(stock.bons.reste) %> sachets)</div>
+                        <div class="stats-change <%= bonsRouges.nb ? 'negative' : 'text-muted' %>"><%= fmt(bonsRouges.nb) %> bon(s) de <%= bonsRouges.libelle.toLowerCase() %></div>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-md-6">
+                    <div class="stats-card cliquable" data-detail="inventaires" role="button" tabindex="0" title="Voir le détail">
+                        <div class="stats-icon <%= !inv || inv.enRetard ? 'expenses' : 'clients' %>"><i class="fas fa-clipboard-check"></i></div>
+                        <% if (inv) { %>
+                        <div class="stats-value"><%= inv.ecart > 0 ? '+' : '' %><%= fmt(inv.ecart) %></div>
+                        <div class="stats-label">Écart du dernier inventaire (<%= inv.date %>)</div>
+                        <div class="stats-change <%= inv.enRetard ? 'negative' : 'text-muted' %>"><%= inv.joursDepuis === 0 ? "aujourd'hui" : 'il y a ' + fmt(inv.joursDepuis) + ' jour(s)' %><%= inv.enRetard ? ' : inventaire en retard' : '' %></div>
+                        <% } else { %>
+                        <div class="stats-value">—</div>
+                        <div class="stats-label">Aucun inventaire enregistré</div>
+                        <% } %>
+                    </div>
+                </div>
+            </div>
+            <div class="stats-card cliquable mt-1 d-flex flex-wrap gap-4 align-items-center" data-detail="mouvements" role="button" tabindex="0" title="Voir le détail">
+                <div class="stats-label mb-0 fw-semibold">Mouvements en <%= surLaPeriode.libelle %> :</div>
+                <div><strong><%= fmt(m3.retraits) %></strong> <span class="text-muted">retirés à l'usine</span></div>
+                <div><strong><%= fmt(m3.retours) %></strong> <span class="text-muted">retours</span></div>
+                <div><strong class="<%= m3.pertes > 0 ? 'text-danger' : '' %>"><%= fmt(m3.pertes) %></strong> <span class="text-muted">pertes et casse</span></div>
+                <div><strong><%= m3.ajustements > 0 ? '+' : '' %><%= fmt(m3.ajustements) %></strong> <span class="text-muted">ajustements d'inventaire</span></div>
+            </div>
+            <% } %>
+        </div>
+
+        <!-- Revendeurs et caisse (F4) : à ce jour, puis la période -->
+        <% const rv = revendeursCaisse.revendeurs; const cs = revendeursCaisse.caisse;
+           const nbATraiter = rv.aTraiter.ventesAValider.nb + rv.aTraiter.envoisRefuses + rv.aTraiter.aVerifier.total; %>
+        <div class="dashboard-section" id="revendeursCaisse">
+            <h2 class="section-title">Revendeurs et caisse</h2>
+            <p class="text-muted small mb-2">À ce jour. Cliquez sur une carte pour voir le détail.</p>
+            <div class="row compact-row">
+                <div class="col-xl-3 col-md-6">
+                    <div class="stats-card cliquable" data-detail="revendeursJour" role="button" tabindex="0" title="Voir le détail">
+                        <div class="stats-icon sales"><i class="fas fa-truck"></i></div>
+                        <div class="stats-value"><%= fmt(rv.aujourdhui.charges) %></div>
+                        <div class="stats-label">Sachets chargés par les revendeurs aujourd'hui</div>
+                        <div class="stats-change <%= rv.aujourdhui.retoursAFaire ? 'negative' : 'text-muted' %>"><%= fmt(rv.aujourdhui.journeesOuvertes) %> journée(s) ouverte(s), <%= fmt(rv.aujourdhui.retoursAFaire) %> retour(s) du soir à faire</div>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-md-6">
+                    <div class="stats-card cliquable" data-detail="revendeursATraiter" role="button" tabindex="0" title="Voir le détail">
+                        <div class="stats-icon <%= nbATraiter ? 'expenses' : 'clients' %>"><i class="fas fa-tasks"></i></div>
+                        <div class="stats-value <%= nbATraiter ? 'text-danger' : '' %>"><%= fmt(nbATraiter) %></div>
+                        <div class="stats-label">Revendeurs : décisions en attente</div>
+                        <div class="stats-change text-muted"><%= fmt(rv.aTraiter.ventesAValider.nb) %> vente(s) à valider, <%= fmt(rv.aTraiter.envoisRefuses) %> envoi(s) refusé(s), <%= fmt(rv.aTraiter.aVerifier.total) %> à vérifier</div>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-md-6">
+                    <div class="stats-card cliquable" data-detail="caisse" role="button" tabindex="0" title="Voir le détail">
+                        <div class="stats-icon <%= cs.aCloturer.nb ? 'salaries' : 'caisse' %>"><i class="fas fa-cash-register"></i></div>
+                        <div class="stats-value"><%= fmt(cs.aCloturer.montant) %> F</div>
+                        <div class="stats-label">Encaissé, caisse pas encore clôturée</div>
+                        <div class="stats-change <%= cs.aCloturer.nb ? 'negative' : 'text-muted' %>"><%= fmt(cs.aCloturer.nb) %> journée(s) à clôturer</div>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-md-6">
+                    <div class="stats-card cliquable" data-detail="caisse" data-carte="remises" role="button" tabindex="0" title="Voir le détail">
+                        <div class="stats-icon credit"><i class="fas fa-hand-holding-usd"></i></div>
+                        <div class="stats-value"><%= fmt(cs.remisesEnAttente.montant) %> F</div>
+                        <div class="stats-label">Remises d'argent en attente d'acceptation</div>
+                        <div class="stats-change text-muted"><%= fmt(cs.remisesEnAttente.nb) %> remise(s)</div>
+                    </div>
+                </div>
+            </div>
+            <div class="stats-card cliquable mt-1 d-flex flex-wrap gap-4 align-items-center" data-detail="revendeursPeriode" role="button" tabindex="0" title="Voir le détail">
+                <div class="stats-label mb-0 fw-semibold">Revendeurs en <%= surLaPeriode.libelle %> :</div>
+                <div><strong><%= fmt(rv.periode.journees) %></strong> <span class="text-muted">journées terminées</span></div>
+                <div><strong><%= fmt(rv.periode.charge) %></strong> <span class="text-muted">chargés</span></div>
+                <div><strong><%= fmt(rv.periode.vendu) %></strong> <span class="text-muted">vendus</span></div>
+                <div><strong><%= fmt(rv.periode.ramene) %></strong> <span class="text-muted">ramenés</span></div>
+                <div><strong class="<%= rv.periode.dette > 0 ? 'text-danger' : '' %>"><%= fmt(rv.periode.dette) %></strong> <span class="text-muted">sachets de dette</span></div>
+                <div><strong><%= fmt(rv.periode.ca) %> F</strong> <span class="text-muted">de ventes validées</span></div>
+            </div>
+            <div class="stats-card cliquable mt-1 d-flex flex-wrap gap-4 align-items-center" data-detail="ecarts" role="button" tabindex="0" title="Voir le détail">
+                <div class="stats-label mb-0 fw-semibold">Caisse en <%= surLaPeriode.libelle %> :</div>
+                <div><strong><%= fmt(cs.ecarts.nb) %></strong> <span class="text-muted">remise(s) reçue(s) avec un écart</span></div>
+                <div><strong class="<%= cs.ecarts.manque > 0 ? 'text-danger' : '' %>"><%= fmt(cs.ecarts.manque) %> F</strong> <span class="text-muted">de manque (attendu − remis)</span></div>
+            </div>
+        </div>
+
+        <!-- Commandes, réservations, tournées et cartes (F5) : à ce jour, puis la période -->
+        <% const ct = commandesTourneesCartes; const co = ct.commandes; const re = ct.reservations;
+           const tr = ct.tournees; const ka = ct.cartes; const fa = ct.famille; %>
+        <div class="dashboard-section" id="commandesTourneesCartes">
+            <h2 class="section-title">Commandes, réservations, tournées et cartes</h2>
+            <p class="text-muted small mb-2">À ce jour. Cliquez sur une carte pour voir le détail.</p>
+            <div class="row compact-row">
+                <div class="col-xl-3 col-md-6">
+                    <div class="stats-card cliquable" data-detail="commandes" role="button" tabindex="0" title="Voir le détail">
+                        <div class="stats-icon <%= co.aujourdhui.enRetard.nb ? 'expenses' : 'sales' %>"><i class="fas fa-clipboard-list"></i></div>
+                        <div class="stats-value"><%= fmt(co.aujourdhui.enAttente.nb) %></div>
+                        <div class="stats-label">Commandes en attente (<%= fmt(co.aujourdhui.enAttente.sachets) %> sachets)</div>
+                        <div class="stats-change <%= co.aujourdhui.enRetard.nb ? 'negative' : 'text-muted' %>"><%= fmt(co.aujourdhui.enRetard.nb) %> en retard, <%= fmt(co.aujourdhui.prisesParRevendeur) %> prise(s) par un revendeur</div>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-md-6">
+                    <div class="stats-card cliquable" data-detail="reservations" role="button" tabindex="0" title="Voir le détail">
+                        <div class="stats-icon <%= re.aujourdhui.enRetard.nb ? 'expenses' : 'clients' %>"><i class="fas fa-calendar-check"></i></div>
+                        <div class="stats-value"><%= fmt(re.aujourdhui.aLivrer.nb) %></div>
+                        <div class="stats-label">Réservations à livrer (<%= fmt(re.aujourdhui.aLivrer.sachets) %> sachets)</div>
+                        <div class="stats-change <%= re.aujourdhui.enRetard.nb ? 'negative' : 'text-muted' %>"><%= fmt(re.aujourdhui.enRetard.nb) %> avec la date de livraison passée</div>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-md-6">
+                    <div class="stats-card cliquable" data-detail="tournees" role="button" tabindex="0" title="Voir le détail">
+                        <div class="stats-icon <%= tr.aujourdhui.partiesAvantAujourdhui ? 'expenses' : 'caisse' %>"><i class="fas fa-route"></i></div>
+                        <div class="stats-value"><%= fmt(tr.aujourdhui.parties) %></div>
+                        <div class="stats-label">Tournées parties, pas encore rentrées</div>
+                        <div class="stats-change <%= tr.aujourdhui.partiesAvantAujourdhui ? 'negative' : 'text-muted' %>"><%= fmt(tr.aujourdhui.partiesAvantAujourdhui) %> partie(s) avant aujourd'hui, <%= fmt(tr.aujourdhui.preparees) %> préparée(s)</div>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-md-6">
+                    <div class="stats-card cliquable" data-detail="cartes" role="button" tabindex="0" title="Voir le détail">
+                        <div class="stats-icon credit"><i class="fas fa-id-card"></i></div>
+                        <div class="stats-value"><%= fmt(ka.aujourdhui.sachetsDus) %></div>
+                        <div class="stats-label">Sachets payés d'avance, dus aux clients (cartes)</div>
+                        <div class="stats-change text-muted"><%= fmt(ka.aujourdhui.clientsAvecSolde) %> client(s) avec un solde, <%= fmt(ka.aujourdhui.cartesActives) %> carte(s) active(s)</div>
+                    </div>
+                </div>
+            </div>
+            <div class="stats-card cliquable mt-1 d-flex flex-wrap gap-4 align-items-center" data-detail="commandesPeriode" role="button" tabindex="0" title="Voir le détail">
+                <div class="stats-label mb-0 fw-semibold">Commandes en <%= surLaPeriode.libelle %> :</div>
+                <div><strong><%= fmt(co.periode.total.nb) %></strong> <span class="text-muted">passées (<%= fmt(co.periode.total.sachets) %> sachets)</span></div>
+                <div><strong><%= fmt(co.periode.livrees.nb) %></strong> <span class="text-muted">livrées</span></div>
+                <div><strong><%= fmt(co.periode.enAttente.nb) %></strong> <span class="text-muted">en attente</span></div>
+                <div><strong><%= fmt(co.periode.annulees.nb) %></strong> <span class="text-muted">annulées</span></div>
+                <div><strong><%= fmt(re.periode.nb) %></strong> <span class="text-muted">réservation(s) prise(s), dont <%= fmt(re.periode.livrees) %> livrée(s)</span></div>
+            </div>
+            <div class="stats-card cliquable mt-1 d-flex flex-wrap gap-4 align-items-center" data-detail="tourneesPeriode" role="button" tabindex="0" title="Voir le détail">
+                <div class="stats-label mb-0 fw-semibold">Tournées en <%= surLaPeriode.libelle %> :</div>
+                <div><strong><%= fmt(tr.periode.rentrees) %></strong> <span class="text-muted">rentrée(s)</span></div>
+                <div><strong><%= fmt(tr.periode.charge) %></strong> <span class="text-muted">chargés</span></div>
+                <div><strong><%= fmt(tr.periode.ramene) %></strong> <span class="text-muted">ramenés</span></div>
+                <div><strong><%= fmt(tr.periode.livre) %></strong> <span class="text-muted">livrés</span></div>
+            </div>
+            <div class="stats-card cliquable mt-1 d-flex flex-wrap gap-4 align-items-center" data-detail="cartesPeriode" role="button" tabindex="0" title="Voir le détail">
+                <div class="stats-label mb-0 fw-semibold">Cartes clients en <%= surLaPeriode.libelle %> :</div>
+                <div><strong><%= fmt(ka.periode.charges) %></strong> <span class="text-muted">sachets chargés (achetés d'avance)</span></div>
+                <div><strong><%= fmt(ka.periode.retires) %></strong> <span class="text-muted">sachets retirés</span></div>
+            </div>
+            <div class="stats-card cliquable mt-1 d-flex flex-wrap gap-4 align-items-center" data-detail="famille" role="button" tabindex="0" title="Voir le détail">
+                <div class="stats-label mb-0 fw-semibold">Famille en <%= surLaPeriode.libelle %> :</div>
+                <div><strong><%= fmt(fa.donnes) %></strong> <span class="text-muted">sachets donnés</span></div>
+                <div><strong><%= fmt(fa.remis) %></strong> <span class="text-muted">remis par l'usine</span></div>
+                <div><strong class="<%= fa.resteARemettre > 0 ? 'text-warning' : '' %>"><%= fmt(fa.resteARemettre) %></strong> <span class="text-muted">reste à remettre</span></div>
+                <div><strong><%= fmt(fa.exceptions) %></strong> <span class="text-muted">en exceptions</span></div>
+                <div><strong><%= fmt(fa.valeur) %> F</strong> <span class="text-muted">valeur estimée</span></div>
+            </div>
+        </div>
+
+        <!-- Graphiques (F2) : l'année de la période, puis le mois jour par jour -->
         <div class="dashboard-section">
-            <h2 class="section-title">Évolution des Ventes et Dépenses</h2>
-            
+            <h2 class="section-title">Évolution sur l'année <%= g.annee %></h2>
             <div class="row">
                 <div class="col-lg-8">
                     <div class="chart-container">
-                        <div class="chart-title">Ventes vs Dépenses (Mensuel)</div>
+                        <div class="chart-title">Ventes, encaissé et dépenses validées, mois par mois</div>
                         <canvas id="salesExpensesChart"></canvas>
                     </div>
                 </div>
                 <div class="col-lg-4">
                     <div class="chart-container">
-                        <div class="chart-title">Répartition de chiffre d'affaire par type</div>
+                        <div class="chart-title">Chiffre d'affaires par type de vente — <%= surLaPeriode.libelle %></div>
+                        <% if (!g.caParType.valeurs.length) { %><p class="text-muted small">Aucune vente sur la période.</p><% } %>
                         <canvas id="expensesPieChart"></canvas>
                     </div>
                 </div>
             </div>
         </div>
-<form method="get" action="#" id="f1" name="f1"  onsubmit="return handleDashboardForm(event)"></form>
 
-        <!-- Graphique Journalier -->
         <div class="dashboard-section">
-            <h2 class="section-title">Ventes vs Dépenses (Journalier)</h2>
-            
-            <div class="filter-controls">
-                <div class="filter-row">
-                    <div class="filter-group">
-                        <label for="yearSelect" class="form-label">Année</label>
-                        <select class="form-select"  form="f1" name="annee" id="yearSel">
-                            <option value="2026" <% if (yr==2026){ %> selected  <%  } %> >2026</option>
-                            <option value="2025" <% if (yr==2025){ %> selected  <%  } %> >2025</option>
-
-                        </select>
-                    </div>
-                    <div class="filter-group">
-                        <label for="monthSel" class="form-label">Mois</label>
-                        <select class="form-select"  form="f1" name="mois" id="monthSel">
-                            <option value="1" <% if (mnt==1){ %> selected  <%  } %> >Janvier</option>
-                            <option value="2" <%  if (mnt==2){ %> selected  <% } %> >Février</option>
-                            <option value="3" <%  if (mnt==3){ %> selected  <% } %> >Mars</option>
-                            <option value="4" <%  if (mnt==4){ %> selected  <% } %> >Avril</option>
-                            <option value="5" <%  if (mnt==5){ %> selected  <% } %> >Mai</option>
-                            <option value="6" <%  if (mnt==6){ %> selected  <% } %> >Juin</option>
-                            <option value="7" <%  if (mnt==7){ %> selected  <% } %> >Juillet</option>
-                            <option value="8" <%  if (mnt==8){ %> selected  <% } %> >Août</option>
-                            <option value="9" <%  if (mnt==9){ %> selected  <% } %> >Septembre</option>
-                            <option value="10" <%  if (mnt==10){ %> selected  <% } %> >Octobre</option>
-                            <option value="11" <%  if (mnt==11){ %> selected  <% } %> >Novembre</option>
-                            <option value="12" <% if (mnt==12){ %> selected  <% } %> >Décembre</option>
-                        </select>
-                    </div>
-                    <div class="filter-group">
-                        <input class="btn btn-primary"  form="f1" type="submit" value="Actualiser">
-                           
-                        
-                    </div>
-                </div>
-            </div>
-            
+            <h2 class="section-title">Jour par jour : <%= surLaPeriode.libelle %></h2>
             <div class="row">
                 <div class="col-12">
                     <div class="chart-container full-width-chart">
-                        <div class="chart-title">Ventes vs Dépenses Journalières 30 derniers jours</div>
+                        <div class="chart-title">Ventes et dépenses validées de chaque jour</div>
                         <canvas id="dailySalesExpensesChart"></canvas>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- Tableaux de Données -->
+        <!-- Tableaux (F2) : clients et dépenses de la période -->
         <div class="dashboard-section">
-            <h2 class="section-title">Données Détail</h2>
-            
+            <h2 class="section-title">Clients et dépenses : <%= surLaPeriode.libelle %></h2>
             <div class="row compact-row">
-                <div class="col-lg-6">
+                <div class="col-lg-7">
                     <div class="comparison-card">
-                        <h6 class="mb-3">Top 10 Clients (Auto mensuels)</h6>
+                        <h6 class="mb-3">Les 10 premiers clients</h6>
                         <div class="table-responsive">
-                            <table class="table table-hover table-sm">
+                            <table class="table table-hover table-sm mb-0" id="topClients">
                                 <thead>
                                     <tr>
                                         <th>Client</th>
-                                        <th>Total mois courant</th>
-                                        <th>Total mois precedent</th>
-                                        <th>Dernière Commande</th>
-                                      <!--  <th>Tendance</th> -->
+                                        <th class="text-end"><%= surLaPeriode.libelle %></th>
+                                        <th class="text-end"><%= surLaPeriode.libellePrecedent %></th>
+                                        <th class="text-center">Tendance</th>
+                                        <th class="text-end">Dernière vente</th>
                                     </tr>
                                 </thead>
-                                <tbody id="topClientsTable">
-                                    
-
-                                    <% if (topVentes && topVentes.length > 0) { %>
-                    <% topVentes.forEach(client => { %>
-                        <tr>
-                            <td><strong style="font-size: 0.9rem;"> <%= client.nom %> <%= client.prenom %></strong></td>
-                            <td style="font-size: 0.85rem;"><%= client.total_mois_courant.toLocaleString('fr-FR') %> FCFA</td>
-                            <td style="font-size: 0.85rem;"><%= client.total_mois_precedent.toLocaleString('fr-FR') %></td>
-                            <td style="font-size: 0.85rem;"><%= client.derniere_vente ? new Date(client.derniere_vente).toLocaleDateString('fr-FR') : '-' %></td>
-                             <!-- <td style="font-size: 0.85rem;">
-                                <% if (client.tedance === 'up') { %>
-                                    <i class="fas fa-arrow-up text-success"></i>
-                                <% } else if (client.tendance === 'down') { %>
-                                    <i class="fas fa-arrow-down text-danger"></i>
-                                <% } else { %>
-                                    <i class="fas fa-minus text-secondary"></i>
-                                <% } %>
-                            </td> -->
-                        </tr>
-                    <% }) %>
-                <% } else { %>
-                    <tr>
-                        <td colspan="5" class="text-center">Aucun client trouvé</td>
-                    </tr>
-                <% } %>
-
-
+                                <tbody>
+                                    <% if (topClients.length) { topClients.forEach(cl => { const t = tendances[cl.tendance]; %>
+                                    <tr>
+                                        <td><strong style="font-size: 0.9rem;"><%= cl.client %></strong></td>
+                                        <td class="text-end" style="font-size: 0.85rem;"><%= fmt(cl.courant) %> F</td>
+                                        <td class="text-end" style="font-size: 0.85rem;"><%= fmt(cl.precedent) %> F</td>
+                                        <td class="text-center"><i class="fas <%= t[0] %> <%= t[1] %>" title="<%= t[2] %>"></i></td>
+                                        <td class="text-end" style="font-size: 0.85rem;"><%= cl.derniere %></td>
+                                    </tr>
+                                    <% }) } else { %>
+                                    <tr><td colspan="5" class="text-center text-muted">Aucune vente sur la période.</td></tr>
+                                    <% } %>
                                 </tbody>
                             </table>
                         </div>
                     </div>
                 </div>
-                <div class="col-lg-6">
+                <div class="col-lg-5">
                     <div class="comparison-card">
-                        <h6 class="mb-3">Dépenses par Catégorie (annuelle)</h6>
+                        <h6 class="mb-3">Dépenses validées par catégorie</h6>
                         <div class="table-responsive">
-                            <table class="table table-hover table-sm">
+                            <table class="table table-hover table-sm mb-0" id="depensesCategorie">
                                 <thead>
-                                    <tr>
-                                        <th>Catégorie</th>
-                                        <th>Montant</th>
-                                        <th>% du Total </th>
-                                    
-                                    </tr>
+                                    <tr><th>Catégorie</th><th class="text-end">Montant</th><th class="text-end">Part</th></tr>
                                 </thead>
-                                <tbody id="expensesTable">
-                                    <% if (depensesParCategorie && depensesParCategorie.length > 0) { %>
-                    <% depensesParCategorie.forEach(dep => { %>
-                                   <tr>
-                                        <td><%= dep.type_depense%> </td>
-                                        <td><%= dep.total_depenses.toLocaleString('fr-FR') %> FCFA</td>
-                                        <td><%= dep.pourcentage %> %</td>
-                                   </tr>
-                                     <% }) %>
-                <% }  %>
+                                <tbody>
+                                    <% if (depensesParCategorie.length) { depensesParCategorie.forEach(dep => { %>
+                                    <tr>
+                                        <td><%= dep.categorie %></td>
+                                        <td class="text-end"><%= fmt(dep.total) %> F</td>
+                                        <td class="text-end"><%= dep.part.toLocaleString('fr-FR') %> %</td>
+                                    </tr>
+                                    <% }) } else { %>
+                                    <tr><td colspan="3" class="text-center text-muted">Aucune dépense validée sur la période.</td></tr>
+                                    <% } %>
                                 </tbody>
                             </table>
                         </div>
@@ -650,60 +863,13 @@
             </div>
         </div>
 
-        <!-- Graphique Ventes par Catégorie de Client -->
         <div class="dashboard-section">
-            <h2 class="section-title"></h2>
-            
             <div class="row">
                 <div class="col-12">
                     <div class="chart-container full-width-chart">
-                        <div class="chart-title">Depenses par Type catégorie (Globale)</div>
+                        <div class="chart-title">Dépenses validées par catégorie — année <%= g.annee %></div>
+                        <% if (!g.depensesAnnee.valeurs.length) { %><p class="text-muted small">Aucune dépense validée sur l'année.</p><% } %>
                         <canvas id="salesByClientChart"></canvas>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Alertes et Notifications -->
-        <div class="dashboard-section">
-            <h2 class="section-title">Alertes et Points d'Attention</h2>
-            
-            <div class="row compact-row">
-                <div class="col-md-3">
-                    <div class="alert alert-warning d-flex align-items-center p-3">
-                        <i class="fas fa-clock fa-lg me-3"></i>
-                        <div>
-                            <h6 class="alert-heading mb-1" style="font-size: 0.9rem;">Retards Paiement (Clients)</h6>
-                            <p class="mb-0" style="font-size: 0.85rem;"><%=paiementRetardClient.nbre%> clients</p>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="col-md-3">
-                    <div class="alert alert-info d-flex align-items-center p-3">
-                        <i class="fas fa-clock fa-lg me-3"></i>
-                        <div>
-                            <h6 class="alert-heading mb-1" style="font-size: 0.9rem;">Retards Paiement (Vente)</h6>
-                            <p class="mb-0" style="font-size: 0.85rem;"><%=paiementRetard.nbre%> ventes</p>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-md-3">
-                    <div class="alert alert-danger d-flex align-items-center p-3">
-                        <i class="fas fa-exclamation-triangle fa-lg me-3"></i>
-                        <div>
-                            <h6 class="alert-heading mb-1" style="font-size: 0.9rem;">Les ventes annulées</h6>
-                            <p class="mb-0" style="font-size: 0.85rem;"><%=ventesAnnulees.nbre%> vente(s)</p>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-md-3">
-                    <div class="alert alert-success d-flex align-items-center p-3">
-                        <i class="fas fa-trophy fa-lg me-3"></i>
-                        <div>
-                            <h6 class="alert-heading mb-1" style="font-size: 0.9rem;">Record Mensuel</h6>
-                            <p class="mb-0" style="font-size: 0.85rem;">Meilleur mois de vente:  <%= bestMois.annee %> --  <%= bestMois.mois %> -- <%= bestMois.total.toLocaleString('fr-FR')  %>  </p>
-                        </div>
                     </div>
                 </div>
             </div>
@@ -770,21 +936,9 @@
     <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/daterangepicker/daterangepicker.min.js"></script>
 
     <script>
-        const ventesMensuelles = <%- JSON.stringify(ventesMensuelles || Array(12).fill(0)) %>;
-        const depensesMensuelles = <%- JSON.stringify(depensesMensuelles || Array(12).fill(0)) %>;
+        // Données des graphiques (services/tableauBord.js, refonte F2)
+        const graphiques = <%- JSON.stringify(graphiques).replace(/</g, '\\u003c') %>;
 
-        const jours30 = <%- JSON.stringify(joursLabels || Array(12).fill('')) %>;
-        const depenses30 = <%- JSON.stringify(depensesJournalieres || Array(12).fill(0)) %>;
-        const ventes30 = <%- JSON.stringify(ventesJournalieres || Array(12).fill(0)) %>;
-
-
-         const montantTypeVente = <%- JSON.stringify(montantTypeVente || Array(10).fill(0)) %>;
-        const typeVenteLabels = <%- JSON.stringify(typeVenteLabels || Array(10).fill('')) %>;
-
-        const typeDepenseLabels = <%- JSON.stringify(typeDepenseLabels || Array(25).fill(0)) %>;
-        const montantTypeDepense = <%- JSON.stringify(montantTypeDepense || Array(25).fill('')) %>;
-
-      
         function handleDashboardForm(event) {
     event.preventDefault();
     
@@ -799,59 +953,31 @@
 
 
         
-        // Données simulées pour le tableau de bord
         const dashboardData = {
             monthlyData: {
-                labels: ["Jan", "Fév", "Mar", "Avr", "Mai", "Jun", "Jul", "Aoû", "Sep", "Oct", "Nov", "Déc"],
-                sales: ventesMensuelles,
-                expenses: depensesMensuelles,
-                salaries: [220000, 225000, 230000, 235000, 240000, 245000, 250000, 255000, 260000, 265000, 270000, 275000],
-                caisse: [1500000, 1550000, 1600000, 1650000, 1700000, 1750000, 1800000, 1850000, 1900000, 1950000, 2000000, 2150000],
-                credit: [1200000, 1250000, 1300000, 1350000, 1400000, 1450000, 1500000, 1550000, 1600000, 1650000, 1750000, 1850750]
+                labels: graphiques.parMois.labels,
+                sales: graphiques.parMois.ventes,
+                cashed: graphiques.parMois.encaisse,
+                expenses: graphiques.parMois.depenses
             },
             dailyData: {
-                // Données pour décembre 2023 (31 jours)
-                labels: jours30,
-                sales: ventes30,
-                expenses: depenses30
+                labels: graphiques.parJour.labels,
+                sales: graphiques.parJour.ventes,
+                expenses: graphiques.parJour.depenses
             },
             expensesByCategory: {
-                labels: typeVenteLabels,
-                data: montantTypeVente,
-               colors: ['#3B82F6', '#10B981']
+                // Chiffre d'affaires par type de vente (nom historique du graphique)
+                labels: graphiques.caParType.labels,
+                data: graphiques.caParType.valeurs,
+                colors: ['#3B82F6', '#10B981', '#F59E0B']
             },
-            topClients: [
-                { name: "Super Marché ABC", total: 520000, lastOrder: "2023-12-15", trend: "up" },
-                { name: "Hôtel Plaza", total: 480000, lastOrder: "2023-12-10", trend: "up" },
-                { name: "Restaurant Le Bon Goût", total: 420000, lastOrder: "2023-12-05", trend: "stable" },
-                { name: "École Primaire", total: 380000, lastOrder: "2023-11-28", trend: "up" },
-                { name: "Cafétéria U", total: 350000, lastOrder: "2023-11-20", trend: "down" }
-            ],
-            expensesDetail: [
-                { category: "Sachets", amount: 450000, percentage: 36, change: 5.2 },
-                { category: "Personnel", amount: 350000, percentage: 28, change: 8.1 },
-                { category: "Transport", amount: 120000, percentage: 9.6, change: -2.3 },
-                { category: "Loyer", amount: 180000, percentage: 14.4, change: 0 },
-                { category: "Énergie", amount: 90000, percentage: 7.2, change: 12.5 },
-                { category: "Maintenance", amount: 60000, percentage: 4.8, change: 3.7 }
-            ],
             salesByClientType: {
-                labels: typeDepenseLabels,
-                data: montantTypeDepense,
-                colors: ['#FF6B6B', '#4ECDC4',   '#FFD166', '#06D6A0',  '#118AB2', '#EF476F', '#FF9A76', '#7B68EE', '#32CD32', '#FF1493', '#00CED1','#FF8C00', // Orange foncé
-    '#9370DB',
-    '#3CB371', 
-    '#FF4500', 
-    '#20B2AA', 
-    '#DA70D6', 
-    '#4682B4',
-    '#9ACD32',
-    '#FF69B4', 
-    '#5F9EA0',
-    '#DAA520',
-    '#CD5C5C', 
-    '#6495ED', 
-    '#8FBC8F']  
+                // Dépenses validées de l'année par catégorie (nom historique du graphique)
+                labels: graphiques.depensesAnnee.labels,
+                data: graphiques.depensesAnnee.valeurs,
+                colors: ['#FF6B6B', '#4ECDC4', '#FFD166', '#06D6A0', '#118AB2', '#EF476F', '#FF9A76', '#7B68EE', '#32CD32', '#FF1493',
+                         '#00CED1', '#FF8C00', '#9370DB', '#3CB371', '#FF4500', '#20B2AA', '#DA70D6', '#4682B4', '#9ACD32', '#FF69B4',
+                         '#5F9EA0', '#DAA520', '#CD5C5C', '#6495ED', '#8FBC8F']
             }
         };
 
@@ -893,7 +1019,16 @@
                             tension: 0.3
                         },
                         {
-                            label: 'Dépenses',
+                            label: 'Encaissé',
+                            data: dashboardData.monthlyData.cashed,
+                            borderColor: '#3B82F6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.05)',
+                            borderWidth: 2,
+                            fill: false,
+                            tension: 0.3
+                        },
+                        {
+                            label: 'Dépenses validées',
                             data: dashboardData.monthlyData.expenses,
                             borderColor: '#EF4444',
                             backgroundColor: 'rgba(239, 68, 68, 0.1)',
@@ -1048,14 +1183,14 @@
                     labels: dashboardData.dailyData.labels,
                     datasets: [
                         {
-                            label: 'Ventes Journalières',
+                            label: 'Ventes',
                             data: dashboardData.dailyData.sales,
                             backgroundColor: 'rgba(16, 185, 129, 0.7)',
                             borderColor: '#10B981',
                             borderWidth: 1
                         },
                         {
-                            label: 'Dépenses Journalières',
+                            label: 'Dépenses validées',
                             data: dashboardData.dailyData.expenses,
                             backgroundColor: 'rgba(239, 68, 68, 0.7)',
                             borderColor: '#EF4444',
@@ -1165,7 +1300,7 @@
                 data: {
                     labels: dashboardData.salesByClientType.labels,
                     datasets: [{
-                        label: 'Ventes par Type de Client',
+                        label: 'Dépenses validées',
                         data: dashboardData.salesByClientType.data,
                         backgroundColor: dashboardData.salesByClientType.colors,
                         borderColor: '#1E3A8A',
@@ -1301,47 +1436,6 @@
             });
         }*/
 
-        function updateDailyChart() {
-            const year = document.getElementById('yearSelect').value;
-            const month = document.getElementById('monthSelect').value;
-            
-            // Ici, normalement, vous feriez un appel API pour récupérer les données
-            // Pour l'exemple, nous générons des données aléatoires
-            const daysInMonth = getDaysInMonth(parseInt(year), parseInt(month));
-            
-            // Générer de nouvelles données aléatoires
-            const newLabels = Array.from({length: daysInMonth}, (_, i) => (i + 1).toString());
-            const newSales = Array.from({length: daysInMonth}, () => Math.floor(Math.random() * 50000) + 15000);
-            const newExpenses = Array.from({length: daysInMonth}, () => Math.floor(Math.random() * 15000) + 5000);
-            
-            // Mettre à jour le graphique
-            dailySalesExpensesChart.data.labels = newLabels;
-            dailySalesExpensesChart.data.datasets[0].data = newSales;
-            dailySalesExpensesChart.data.datasets[1].data = newExpenses;
-            dailySalesExpensesChart.update();
-            
-            // Mettre à jour le titre
-            updateDailyChartTitle();
-            
-            console.log(`Graphique mis à jour pour ${month}/${year}`);
-        }
-
-        function updateDailyChartTitle() {
-            const year = document.getElementById('yearSelect').value;
-            const month = document.getElementById('monthSelect').value;
-            const monthNames = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", 
-                               "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
-            const monthName = monthNames[parseInt(month) - 1];
-            
-            document.querySelector('#dailySalesExpensesChart').previousElementSibling.textContent = 
-                `Ventes vs Dépenses Journalières - ${monthName} ${year}`;
-        }
-
-        function getDaysInMonth(year, month) {
-            // Retourne le nombre de jours dans un mois donné
-            return new Date(year, month, 0).getDate();
-        }
-
         // Fonctions utilitaires
         function formatCurrency(amount) {
             if (amount >= 1000000) {
@@ -1357,33 +1451,6 @@
             const date = new Date(dateString);
             return date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
         }
-
-        // Simuler la mise à jour des données en temps réel
-        setInterval(() => {
-            // Mettre à jour aléatoirement certaines valeurs pour simuler des données en temps réel
-           // updateRandomValue('total-sales', 5000);
-            //updateRandomValue('total-expenses', 2000);
-            //updateRandomValue('total-salaries', 1000);
-            //updateRandomValue('caisse-montant', 3000);
-            //updateRandomValue('credit-montant', 2500);
-            
-            // Mettre à jour le nombre de clients actifs
-           // const clientsElement = document.getElementById('active-clients');
-            //const currentClients = parseInt(clientsElement.textContent);
-            //const clientChange = Math.random() > 0.7 ? 1 : (Math.random() > 0.9 ? -1 : 0);
-           // const newClients = Math.max(0, currentClients + clientChange);
-            //clientsElement.textContent = newClients;
-        }, 15000);
-
-        function updateRandomValue(elementId, maxChange) {
-            const element = document.getElementById(elementId);
-            const currentValue = parseInt(element.textContent.replace(/[^0-9]/g, ''));
-            const randomChange = Math.floor(Math.random() * maxChange * 2) - maxChange;
-            const newValue = Math.max(0, currentValue + randomChange);
-            element.textContent = formatCurrency(newValue);
-        }
-
-
 
         document.addEventListener('DOMContentLoaded', function() {
               const toggleBtn = document.getElementById('togglePasswordFormBtn');
@@ -1431,5 +1498,98 @@
     </script>
 
 
+
+    <!-- Détail d'une carte (refonte F1) : des totaux et une liste courte, en lecture seule -->
+    <div class="modal fade" id="modaleDetail" tabindex="-1" aria-labelledby="modaleDetailTitre" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title mb-0" id="modaleDetailTitre">Détail</h5>
+                        <div class="text-muted small" id="modaleDetailSousTitre"></div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+                <div class="modal-body" id="modaleDetailCorps"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Refonte F1 : un clic sur une carte charge son détail (/dashboard/detail/:bloc/:mois/:annee) dans la modale.
+        // Le contenu est écrit avec textContent (jamais du HTML venant de la base).
+        (function () {
+            const MOIS = <%- JSON.stringify(String(mnt)) %>;
+            const ANNEE = <%- JSON.stringify(String(yr)) %>;
+            const modaleEl = document.getElementById('modaleDetail');
+            const corps = document.getElementById('modaleDetailCorps');
+            const titre = document.getElementById('modaleDetailTitre');
+            const sousTitre = document.getElementById('modaleDetailSousTitre');
+            const fmt = n => (typeof n === 'number' ? Math.round(n).toLocaleString('fr-FR') : String(n));
+            const el = (tag, classe, texte) => {
+                const e = document.createElement(tag);
+                if (classe) e.className = classe;
+                if (texte !== undefined) e.textContent = texte;
+                return e;
+            };
+
+            function afficher(d) {
+                titre.textContent = d.titre;
+                sousTitre.textContent = d.sousTitre || '';
+                corps.replaceChildren();
+                (d.totaux || []).forEach(t => {
+                    const ligne = el('div', 'total-ligne');
+                    ligne.append(el('span', '', t.libelle), el('strong', '', fmt(t.valeur) + (t.unite ? ' ' + t.unite : '')));
+                    corps.append(ligne);
+                });
+                if (!(d.totaux || []).length && !(d.liste && d.liste.lignes.length)) {
+                    corps.append(el('p', 'text-muted mb-0', 'Rien sur cette période.'));
+                }
+                if (d.note) corps.append(el('p', 'text-muted small mt-2 mb-0', d.note));
+                if (d.liste) {
+                    corps.append(el('h6', 'mt-3', d.liste.titre));
+                    if (!d.liste.lignes.length) {
+                        corps.append(el('p', 'text-muted mb-0', 'Rien sur cette période.'));
+                        return;
+                    }
+                    const table = el('table', 'table table-sm table-striped mb-0');
+                    const tr = el('tr');
+                    d.liste.colonnes.forEach((c, i) => tr.append(el('th', i ? 'text-end' : '', c)));
+                    const thead = el('thead', 'table-light');
+                    thead.append(tr);
+                    const tbody = el('tbody');
+                    d.liste.lignes.forEach(l => {
+                        const r = el('tr');
+                        l.forEach((v, i) => r.append(el('td', i ? 'text-end' : '', fmt(v))));
+                        tbody.append(r);
+                    });
+                    table.append(thead, tbody);
+                    corps.append(table);
+                }
+            }
+
+            async function ouvrir(bloc) {
+                titre.textContent = 'Chargement…';
+                sousTitre.textContent = '';
+                corps.replaceChildren(el('p', 'text-muted mb-0', 'Chargement du détail…'));
+                bootstrap.Modal.getOrCreateInstance(modaleEl).show();
+                try {
+                    const rep = await fetch(`/dashboard/detail/${encodeURIComponent(bloc)}/${MOIS}/${ANNEE}`, { headers: { Accept: 'application/json' } });
+                    const d = await rep.json();
+                    if (!rep.ok || !d.success) throw new Error(d.message || 'Détail indisponible.');
+                    afficher(d);
+                } catch (e) {
+                    titre.textContent = 'Détail indisponible';
+                    corps.replaceChildren(el('div', 'alert alert-danger mb-0', e.message || 'Erreur lors du chargement du détail.'));
+                }
+            }
+
+            document.querySelectorAll('[data-detail]').forEach(carte => {
+                carte.addEventListener('click', () => ouvrir(carte.dataset.detail));
+                carte.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ouvrir(carte.dataset.detail); } });
+            });
+        })();
+    </script>
 </body>
 </html>

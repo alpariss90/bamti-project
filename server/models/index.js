@@ -43,6 +43,17 @@ const CaisseRemiseLigneModel = require('./caisse_remise_ligne')(sequelize, DataT
 const BonEnlevementModel = require('./bon_enlevement')(sequelize, DataTypes);
 const MouvementStockModel = require('./mouvement_stock')(sequelize, DataTypes);
 const InventaireModel = require('./inventaire')(sequelize, DataTypes);
+const MembreFamilleModel = require('./membre_famille')(sequelize, DataTypes);
+const CarteModel = require('./carte')(sequelize, DataTypes);
+const JourneeRevendeurModel = require('./journee_revendeur')(sequelize, DataTypes);
+const ChargementRevendeurModel = require('./chargement_revendeur')(sequelize, DataTypes);
+const RetourRevendeurModel = require('./retour_revendeur')(sequelize, DataTypes);
+const TourneeModel = require('./tournee')(sequelize, DataTypes);
+const TourneeLigneModel = require('./tournee_ligne')(sequelize, DataTypes);
+const CommandePriseModel = require('./commande_prise')(sequelize, DataTypes);
+const EnvoiRefuseModel = require('./envoi_refuse')(sequelize, DataTypes);
+const ServiceUsineModel = require('./service_usine')(sequelize, DataTypes);
+const CarteMouvementModel = require('./carte_mouvement')(sequelize, DataTypes);
 //relations entre les tables
 ClientModel.hasMany(VenteModel, { foreignKey: 'id_client', onDelete: 'CASCADE' });
 VenteModel.belongsTo(ClientModel, { foreignKey: 'id_client' });
@@ -118,6 +129,42 @@ BonEnlevementModel.belongsTo(ClientModel, { foreignKey: 'id_client', as: 'client
 MouvementStockModel.belongsTo(UserModel, { foreignKey: 'id_user', as: 'auteur', constraints: false });
 InventaireModel.belongsTo(UserModel, { foreignKey: 'id_user', as: 'auteur', constraints: false });
 
+// Cartes à code-barres (services/cartes.js)
+CarteModel.belongsTo(ClientModel, { foreignKey: 'id_client', as: 'client', constraints: false });
+CarteModel.belongsTo(MembreFamilleModel, { foreignKey: 'id_membre', as: 'membre', constraints: false });
+
+// Journée du revendeur (services/journeeRevendeur.js)
+JourneeRevendeurModel.belongsTo(UserModel, { foreignKey: 'id_user', as: 'revendeur', constraints: false });
+JourneeRevendeurModel.hasMany(ChargementRevendeurModel, { foreignKey: 'id_journee', as: 'chargements', constraints: false });
+ChargementRevendeurModel.belongsTo(JourneeRevendeurModel, { foreignKey: 'id_journee', as: 'journee', constraints: false });
+ChargementRevendeurModel.belongsTo(BonEnlevementModel, { foreignKey: 'id_bon', as: 'bon', constraints: false });
+JourneeRevendeurModel.hasOne(RetourRevendeurModel, { foreignKey: 'id_journee', as: 'retour', constraints: false });
+RetourRevendeurModel.belongsTo(JourneeRevendeurModel, { foreignKey: 'id_journee', as: 'journee', constraints: false });
+
+// Tournées de livraison (services/tournees.js) : feuille -> lignes -> bons
+TourneeModel.hasMany(TourneeLigneModel, { foreignKey: 'id_tournee', as: 'lignes', constraints: false });
+TourneeLigneModel.belongsTo(TourneeModel, { foreignKey: 'id_tournee', as: 'tournee', constraints: false });
+TourneeLigneModel.belongsTo(BonEnlevementModel, { foreignKey: 'id_bon', as: 'bon', constraints: false });
+// Commandes livrées par les revendeurs (F1) : revendeur qui a pris la commande, historique des prises en charge
+CommandeModel.belongsTo(UserModel, { foreignKey: 'id_revendeur_prise', as: 'revendeurPrise', constraints: false });
+CommandeModel.hasMany(CommandePriseModel, { foreignKey: 'id_commande', as: 'prises', constraints: false });
+CommandePriseModel.belongsTo(CommandeModel, { foreignKey: 'id_commande', as: 'commande', constraints: false });
+CommandePriseModel.belongsTo(UserModel, { foreignKey: 'id_revendeur', as: 'revendeur', constraints: false });
+CommandePriseModel.belongsTo(UserModel, { foreignKey: 'id_user', as: 'auteur', constraints: false });
+// Envois refusés (correction G1)
+EnvoiRefuseModel.belongsTo(UserModel, { foreignKey: 'id_revendeur', as: 'revendeur', constraints: false });
+EnvoiRefuseModel.belongsTo(UserModel, { foreignKey: 'decide_par', as: 'decideur', constraints: false });
+// Services de l'usine (2026-12-12) : la personne, qui a ouvert, qui a confirmé la fermeture
+ServiceUsineModel.belongsTo(UserModel, { foreignKey: 'id_user', as: 'personne', constraints: false });
+ServiceUsineModel.belongsTo(UserModel, { foreignKey: 'id_user_ouverture', as: 'ouvreur', constraints: false });
+ServiceUsineModel.belongsTo(UserModel, { foreignKey: 'id_user_fermeture', as: 'fermeur', constraints: false });
+MouvementStockModel.belongsTo(TourneeModel, { foreignKey: 'id_tournee', as: 'tournee', constraints: false });
+
+// Relevé des cartes (services/carteComptes.js)
+CarteModel.hasMany(CarteMouvementModel, { foreignKey: 'id_carte', as: 'mouvements', constraints: false });
+CarteMouvementModel.belongsTo(CarteModel, { foreignKey: 'id_carte', as: 'carte', constraints: false });
+CarteMouvementModel.belongsTo(UserModel, { foreignKey: 'id_user', as: 'auteur', constraints: false });
+
 
 // Synchronisation automatique
 /*sequelize.sync({ alter: true }) 
@@ -168,4 +215,15 @@ module.exports = {
   BonEnlevement: BonEnlevementModel,
   MouvementStock: MouvementStockModel,
   Inventaire: InventaireModel,
+  MembreFamille: MembreFamilleModel,
+  Carte: CarteModel,
+  JourneeRevendeur: JourneeRevendeurModel,
+  ChargementRevendeur: ChargementRevendeurModel,
+  RetourRevendeur: RetourRevendeurModel,
+  Tournee: TourneeModel,
+  TourneeLigne: TourneeLigneModel,
+  CommandePrise: CommandePriseModel,
+  EnvoiRefuse: EnvoiRefuseModel,
+  ServiceUsine: ServiceUsineModel,
+  CarteMouvement: CarteMouvementModel,
 };

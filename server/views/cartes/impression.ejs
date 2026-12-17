@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title><%= pageTitle %> — BAMTI</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800&family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Roboto+Mono:wght@500&display=swap" rel="stylesheet">
+  <style>
+    /* Cartes PVC au format carte bancaire : une page = une face (2 pages par carte).
+       Couleurs et textes : config/carte.js. Maquettes : public/images/Carte … Recto/Verso.png */
+    @page { size: 85.6mm 54mm; margin: 0; }
+
+    :root {
+      --couleur: <%= modele.couleur %>;
+      --couleur-foncee: <%= modele.couleurFoncee %>;
+      --accent: <%= modele.accent %>;
+      --fond-clair: <%= modele.fondClair %>;
+      --texte: #1f2430;
+      --gris: #5f6673;
+    }
+
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { margin: 0; background: #e9ecef; font-family: 'Inter', Arial, sans-serif; color: var(--texte); }
+
+    /* ── Barre d'outils (écran seulement) ── */
+    .barre-outils {
+      position: sticky; top: 0; z-index: 10; background: #fff; border-bottom: 1px solid #d0d5dc;
+      padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center;
+    }
+    .barre-outils h1 { font-size: 17px; margin: 0; font-family: 'Poppins', Arial, sans-serif; }
+    .barre-outils .btn {
+      border: 0; border-radius: 6px; padding: 9px 16px; font-size: 14px; font-weight: 600; cursor: pointer;
+      background: var(--couleur); color: #fff; text-decoration: none;
+    }
+    .barre-outils .btn.secondaire { background: #e9ecef; color: #333; }
+    .barre-outils .conseil { font-size: 12.5px; color: var(--gris); flex-basis: 100%; line-height: 1.5; }
+
+    .feuille { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px 12px 60px; }
+    .legende { font-size: 13px; color: var(--gris); margin-top: 22px; }
+    .legende strong { color: var(--texte); }
+    .legende .nouvelle { background: #d1f2df; color: #146c3c; border-radius: 10px; padding: 1px 8px; font-size: 11px; margin-left: 6px; }
+
+    /* ── Une face ── */
+    .face {
+      position: relative; width: 85.6mm; height: 54mm; overflow: hidden; background: #fff;
+      border-radius: 3.2mm; box-shadow: 0 2px 10px rgba(0,0,0,.18);
+    }
+    @media screen { .face { zoom: 1.9; } }
+
+    /* Face code-barres */
+    .fond-couleur { position: absolute; inset: 0 0 auto 0; height: 39.5mm; background: var(--couleur); overflow: hidden; }
+    .rond { position: absolute; border-radius: 50%; background: rgba(255,255,255,.08); }
+    .rond.r1 { width: 34mm; height: 34mm; right: -9mm; top: -15mm; }
+    .rond.r2 { width: 22mm; height: 22mm; right: 9mm; top: -12mm; background: rgba(255,255,255,.06); }
+    .vague { position: absolute; left: -10mm; right: -10mm; bottom: -9mm; height: 14mm; border-radius: 50%; background: var(--couleur-foncee); opacity: .55; }
+    .entete { position: absolute; left: 3.7mm; right: 3.7mm; top: 3.2mm; display: flex; align-items: center; justify-content: space-between; }
+    .marque { display: flex; align-items: center; gap: 2.2mm; color: #fff; }
+    .logo-rond { width: 7.6mm; height: 7.6mm; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    .logo-rond img { width: 7mm; height: auto; }
+    .marque-nom { font-family: 'Poppins', Arial, sans-serif; font-weight: 800; font-size: 12.5pt; line-height: 1; letter-spacing: .2mm; }
+    .marque-sous { font-weight: 600; font-size: 5.6pt; opacity: .9; margin-top: .6mm; }
+    .badge {
+      background: #fff; color: var(--couleur); border-radius: 3mm; padding: 1.2mm 3.2mm;
+      font-family: 'Poppins', Arial, sans-serif; font-weight: 700; font-size: 5.3pt; letter-spacing: .45mm;
+      display: flex; align-items: center; gap: 1mm;
+    }
+    .badge svg { width: 2.6mm; height: 2.6mm; }
+    .zone-code {
+      position: absolute; left: 3.7mm; right: 3.7mm; top: 12.2mm; height: 22.8mm; background: #fff;
+      border-radius: 1.9mm; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .code-barres { width: 53mm; height: 13.4mm; }
+    .code-barres svg { width: 100%; height: 100%; display: block; }
+    .numero { font-family: 'Roboto Mono', 'Courier New', monospace; font-weight: 500; font-size: 7.6pt; letter-spacing: .55mm; margin-top: 1.4mm; color: #111; }
+    .filet { position: absolute; left: 0; right: 0; top: 39.5mm; height: .7mm; background: var(--accent); }
+    .zone-nom { position: absolute; left: 4.2mm; right: 4.2mm; top: 42.2mm; }
+    .libelle-nom { font-family: 'Poppins', Arial, sans-serif; font-weight: 700; font-size: 5pt; letter-spacing: .35mm; color: var(--couleur); }
+    .nom {
+      font-family: 'Poppins', Arial, sans-serif; font-weight: 700; font-size: 9pt; color: var(--texte); margin-top: .7mm;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase;
+      border-bottom: .25mm dashed #9aa1ad; padding-bottom: .8mm;
+    }
+
+    /* Face informations */
+    .panneau { position: absolute; left: 0; top: 0; width: 30.8mm; height: 47.2mm; background: var(--fond-clair);
+      display: flex; flex-direction: column; align-items: center; padding-top: 4.6mm; }
+    .panneau img { width: 23.5mm; height: auto; }
+    .slogan-logo { font-family: 'Inter', Arial, sans-serif; font-weight: 700; font-size: 6pt; line-height: 1.3; color: var(--couleur);
+      text-align: center; padding: 0 2mm; margin-top: 2.6mm; }
+    .infos { position: absolute; left: 34.5mm; right: 3mm; top: 3.6mm; }
+    .titre { font-family: 'Poppins', Arial, sans-serif; font-weight: 800; font-size: 10.6pt; color: var(--couleur); line-height: 1.15; }
+    .slogan { font-style: italic; font-size: 5.9pt; color: var(--gris); line-height: 1.35; margin-top: 1mm; }
+    .trait { width: 7.6mm; height: .55mm; background: var(--accent); border-radius: .3mm; margin: 2mm 0 2.3mm; }
+    .ligne { display: flex; align-items: center; gap: 1.8mm; font-size: 6.3pt; font-weight: 500; color: var(--texte); margin-bottom: 2.1mm; }
+    .ligne svg { width: 2.6mm; height: 2.6mm; flex: none; color: var(--couleur); }
+    .note { font-size: 5.3pt; color: var(--gris); line-height: 1.45; margin-top: 2.4mm; }
+    .bandeau { position: absolute; left: 0; right: 0; bottom: 0; height: 6.8mm; background: var(--couleur); color: #fff;
+      display: flex; align-items: center; justify-content: space-between; padding: 0 3.7mm; }
+    .bandeau span:first-child { font-weight: 700; font-size: 6pt; }
+    .mention { font-family: 'Poppins', Arial, sans-serif; font-weight: 700; font-size: 5.3pt; letter-spacing: .45mm; color: var(--accent); }
+
+    @media print {
+      body { background: none; }
+      .barre-outils, .legende { display: none; }
+      .feuille { display: block; padding: 0; }
+      .face { border-radius: 0; box-shadow: none; break-after: page; page-break-after: always; }
+      .face:last-of-type { break-after: auto; page-break-after: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="barre-outils">
+    <h1><%= cartes.length %> carte<%= cartes.length > 1 ? 's' : '' %> <%= type === 'famille' ? 'famille' : 'client' %> — <%= cartes.length * 2 %> pages</h1>
+    <button type="button" class="btn" onclick="window.print()">Imprimer / Enregistrer en PDF</button>
+    <a class="btn secondaire" href="<%= type === 'famille' ? '/membres/index' : '/personnes/index' %>">Retour à la liste</a>
+    <div class="conseil">
+      Dans la fenêtre d'impression : choisir l'imprimante à cartes (ou « Enregistrer au format PDF »),
+      format <strong>85,6 × 54 mm</strong>, marges <strong>aucune</strong>, échelle <strong>100 %</strong>,
+      et cocher <strong>Graphiques d'arrière-plan</strong>. Pour chaque carte : page 1 = face avec le code-barres et le nom,
+      page 2 = l'autre face (recto verso automatique si l'imprimante le permet, sinon retourner la carte).
+    </div>
+  </div>
+
+  <div class="feuille">
+    <% cartes.forEach((c, i) => { %>
+      <div class="legende">
+        Carte <%= i + 1 %>/<%= cartes.length %> — <strong><%= c.nom %></strong> — n° <%= c.numero %>
+        <% if (c.nouvelle) { %><span class="nouvelle">nouvelle</span><% } %>
+      </div>
+
+      <!-- Page 1 : code-barres et nom -->
+      <section class="face">
+        <div class="fond-couleur">
+          <div class="rond r1"></div><div class="rond r2"></div><div class="vague"></div>
+        </div>
+        <div class="entete">
+          <div class="marque">
+            <div class="logo-rond"><img src="/images/logo.png" alt=""></div>
+            <div>
+              <div class="marque-nom"><%= entreprise.marque %></div>
+              <div class="marque-sous"><%= entreprise.sousTitre %></div>
+            </div>
+          </div>
+          <div class="badge">
+            <% if (type === 'famille') { %>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3"/><circle cx="17" cy="8" r="2.5"/><path d="M3 20v-1a6 6 0 0 1 12 0v1"/><path d="M15.5 14.2A5 5 0 0 1 21 19v1"/></svg>
+            <% } %>
+            <%= modele.badge %>
+          </div>
+        </div>
+        <div class="zone-code">
+          <div class="code-barres"><%- c.codeBarres %></div>
+          <div class="numero"><%= c.numero %></div>
+        </div>
+        <div class="filet"></div>
+        <div class="zone-nom">
+          <div class="libelle-nom"><%= modele.libelleNom %></div>
+          <div class="nom"><%= c.nom %></div>
+        </div>
+      </section>
+
+      <!-- Page 2 : informations de l'entreprise -->
+      <section class="face">
+        <div class="panneau">
+          <img src="/images/logo.png" alt="BAMTI">
+          <div class="slogan-logo"><%= entreprise.sloganLogo %></div>
+        </div>
+        <div class="infos">
+          <div class="titre"><%= entreprise.nom %></div>
+          <div class="slogan"><%= entreprise.slogan %></div>
+          <div class="trait"></div>
+          <div class="ligne">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+            <span><%= entreprise.adresse %></span>
+          </div>
+          <div class="ligne">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h3.5l1.8 4.6-2.3 1.5a11 11 0 0 0 6.9 6.9l1.5-2.3L21 15.5V19a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg>
+            <span><%= entreprise.telephones %></span>
+          </div>
+          <div class="ligne">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
+            <span><%= entreprise.nif %></span>
+          </div>
+          <div class="note"><%= modele.note %></div>
+        </div>
+        <div class="bandeau">
+          <span><%= entreprise.bandeau %></span>
+          <span class="mention"><%= modele.mention %></span>
+        </div>
+      </section>
+    <% }) %>
+  </div>
+</body>
+</html>

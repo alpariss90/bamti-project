@@ -1,6 +1,6 @@
 // Chaque page de l'application s'ouvre sans erreur pour chaque profil autorisé,
-// et renvoie vers le tableau de bord pour un profil non autorisé (config/permissions.js).
-const { viderBase, connecterWeb, request, app, db, fermer } = require('../helpers/base');
+// et renvoie vers l'accueil pour un profil non autorisé (config/permissions.js).
+const { viderBase, connecterWeb, request, app, fermer } = require('../helpers/base');
 const PERMISSIONS = require('../../config/permissions');
 
 const maintenant = new Date();
@@ -60,27 +60,26 @@ const PAGES = [
   ['/caisse/index', 'caisse'],
   ['/caisse/recevoir', 'caisse.recevoir'],
   ['/caisse/suivi', 'caisse'],
+  ['/membres/index', 'membres'],
+  ['/retrait/index', 'stock.scanner'],
+  ['/bons/index', 'stock.bons'],
+  ['/pertes/index', 'stock.pertes'],
+  ['/inventaires/index', 'stock.inventaires'],
+  ['/journees-revendeur/index', 'journees_revendeur'],
+  ['/revendeurs/dettes', 'revendeurs'],
+  ['/revendeurs/verifier', 'revendeurs.verifier'],
 ];
 
-const PROFILS = ['admin', 'gestionnaire', 'caissier', 'visualisation', 'magasinier', 'revendeur'];
+const PROFILS = ['admin', 'gestionnaire', 'caissier', 'visualisation', 'magasinier', 'usine', 'revendeur'];
 
 // Toutes les pages web passent d'abord par autorise('accueil') (app.use('/') dans app.js)
 const autorise = (profil, permission) =>
   PERMISSIONS.accueil.includes(profil) && PERMISSIONS[permission].includes(profil);
 
 const agents = {};
-// Le tableau de bord lit la vue SQL situation_detail_vente : absente de la base locale et de commandes.txt
-// (à récupérer depuis la production). Tant qu'elle manque, le test du tableau de bord est signalé et ignoré.
-let vueDashboardPresente = true;
 
 beforeAll(async () => {
   await viderBase();
-  const [vue] = await db.sequelize.query(
-    "SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'situation_detail_vente'",
-    { type: db.sequelize.QueryTypes.SELECT }
-  );
-  vueDashboardPresente = Number(vue.n) > 0;
-  if (!vueDashboardPresente) console.warn("Vue situation_detail_vente absente : test du tableau de bord ignoré.");
   for (const profil of PROFILS) {
     // Le revendeur n'a aucune page web : la connexion réussit mais toutes les pages le renvoient
     agents[profil] = (await connecterWeb(profil)).agent;
@@ -100,12 +99,12 @@ describe.each(PROFILS)('profil %s', (profil) => {
 
   test.each(cas)('%s (%s) → autorisé : %s', async (adresse, _permission, permis) => {
     const res = await agents[profil].get(adresse);
-    if (permis && adresse.startsWith('/dashboard') && !vueDashboardPresente) return;
     if (permis) {
       expect({ adresse, status: res.status, vers: res.headers.location }).toEqual({ adresse, status: 200, vers: undefined });
     } else {
       expect(res.status).toBe(302);
-      expect(res.headers.location).toBe('/dashboard/index');
+      // Sans accès au site (revendeur) : renvoyé à la connexion ; sinon : à l'accueil
+      expect(res.headers.location).toBe(PERMISSIONS.accueil.includes(profil) ? '/' : '/login');
     }
   });
 });

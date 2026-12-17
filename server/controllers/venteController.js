@@ -1,10 +1,89 @@
 const db = require('../models');
-const { Vente, User, Paiement, Client, sequelize } = db;
+const { Vente, User, Paiement, Client, BonEnlevement, Reservation, StockSachetSortie, sequelize } = db;
 const { Op } = require('sequelize');
 const { aujourdhui } = require('../services/rapport/periode'); // date du jour à Niamey ('AAAA-MM-JJ')
 const { enregistrerSortieSachet, enregistrerEntreeSachet } = require('./stockSachetController');
 const { verifierJourneeNonCloturee } = require('../services/caisse');
 const { montantRecu } = require('../services/premierPaiement');
+const stockEau = require('../services/stockEau');
+const STOCK = require('../config/stock');
+const { peut } = require('../middleware/autorise');
+const { lireBonus, SEUIL_BONUS } = require('../services/bonus');
+const { ID_CLIENT_ANONYME } = require('../config/constantes');
+
+// Champ « Bonus » des formulaires de vente (public/js/bonus.js)
+const REGLE_BONUS = { seuil: SEUIL_BONUS, anonyme: ID_CLIENT_ANONYME };
+
+// Après une vente : bon d'enlèvement (stock réel, config/stock.js) ou, avant la bascule, sortie de stock immédiate.
+// Les ventes « usine » et « livrer » ont toutes un bon : les sachets quittent l'usine dans les deux cas.
+// Retourne le texte à ajouter au message de confirmation (numéro du bon), vide sans bon.
+// Bonus (services/bonus.js) : le bon (ou la sortie) porte quantité + bonus ; le montant reste sur la quantité seule.
+async function sortieOuBonVente(vente, req, t) {
+  const aSortir = Number(vente.quantite) + Number(vente.bonus || 0); // la quantité peut arriver en texte (formulaire)
+  if (!STOCK.bonsActifs) {
+    await enregistrerSortieSachet({
+      quantite: aSortir,
+      date: vente.date_vente,
+      motif: `Vente #${vente.id}`,
+      id_vente: vente.id,
+      createdBy: req.session?.user?.login || null
+    }, t);
+    return '';
+  }
+
+  const client = await Client.findByPk(vente.id_client, { transaction: t });
+  const bon = await stockEau.creerBon({
+    origine_type: 'vente',
+    origine_id: vente.id,
+    id_client: vente.id_client,
+    beneficiaire: client ? [client.nom, client.prenom].filter(Boolean).join(' ') : null,
+    quantite: Number(vente.quantite),
+    bonus: Number(vente.bonus || 0),
+    date: aujourdhui(),
+    id_user: req.session.user.id
+  }, t);
+  return ` Bon d’enlèvement n° ${stockEau.formaterCode(bon.code)}.`;
+}
+
+// Bon d'enlèvement de chaque vente affichée (reçu : QR + code), en une seule requête : { id_vente: bon }
+async function bonsParVente(idsVentes) {
+  if (!idsVentes.length) return {};
+  const bons = await BonEnlevement.findAll({
+    where: { origine_type: 'vente', origine_id: { [Op.in]: idsVentes } },
+    attributes: ['origine_id', 'code', 'quantite_due', 'quantite_enlevee', 'statut'],
+    raw: true
+  });
+  return Object.fromEntries(bons.map(b => [b.origine_id, {
+    code: b.code,
+    quantite_due: b.quantite_due,
+    quantite_enlevee: b.quantite_enlevee,
+    statut: b.statut
+  }]));
+}
+
+// Ventes de la page + montants + bon (null si la vente n'en a pas : ancien système)
+async function ventesAvecMontantsEtBon(ventes) {
+  const bons = await bonsParVente(ventes.map(v => v.id));
+  return ventes.map(v => {
+    const montantTotal = v.quantite * v.prix_unitaire;
+    const montantPayes = v.Paiements?.reduce((s, p) => s + p.montant, 0) || 0;
+    const reste = v.type_paiement === 'total' ? 0 : montantTotal - montantPayes;
+    return { ...v.toJSON(), montantTotal, montantPayes, reste, bon: bons[v.id] || null };
+  });
+}
+
+// Confirmation d'une vente : avec un bon, le message propose d'imprimer tout de suite le reçu (QR du bon)
+function confirmerVente(req, res, vente, texteBon, path) {
+  req.flash('message', { text: `Vente ajoutée avec succès.${texteBon}`, type: 'success', idVente: texteBon ? vente.id : null });
+  return res.redirect(path);
+}
+
+// ── GET /ventes/bon-qr/:code : image du QR code d'un bon (reçu de vente) ──────────
+exports.bonQr = (req, res) => {
+  if (!stockEau.codeBonValide(req.params.code)) return res.status(404).send('Code de bon invalide.');
+  res.set('Cache-Control', 'private, max-age=86400');
+  return res.type('image/svg+xml').send(stockEau.qrCodeSVG(req.params.code));
+};
 
 // Fonction utilitaire pour rediriger avec message
 function redirectWithMessage(req, res, msg, type = 'success', path = '/ventes/index') {
@@ -66,12 +145,7 @@ exports.list = async (req, res) => {
       distinct: true,
     });
 
-    const ventesData = ventes.map(v => {
-      const montantTotal = v.quantite * v.prix_unitaire;
-      const montantPayes = v.Paiements?.reduce((s, p) => s + p.montant, 0) || 0;
-      const reste = v.type_paiement === 'total' ? 0 : montantTotal - montantPayes;
-      return { ...v.toJSON(), montantTotal, montantPayes, reste };
-    });
+    const ventesData = await ventesAvecMontantsEtBon(ventes);
 
     const clients = await Client.findAll({ attributes: ['id', 'nom', 'prenom'], order: [['nom', 'ASC']]});
 
@@ -88,6 +162,7 @@ exports.list = async (req, res) => {
       pageNumbers: buildPageWindow(currentPage, totalPages),
       searchQuery: q,
       searchDate: date,
+      regleBonus: REGLE_BONUS,
     });
   } catch (err) {
     console.error(err);
@@ -106,12 +181,7 @@ exports.caissier = async (req, res) => {
       order: [['createdAt', 'DESC']]
     });
 
-    const ventesData = ventes.map(v => {
-      const montantTotal = v.quantite * v.prix_unitaire;
-      const montantPayes = v.Paiements?.reduce((s, p) => s + p.montant, 0) || 0;
-      const reste = v.type_paiement === 'total' ? 0 : montantTotal - montantPayes;
-      return { ...v.toJSON(), montantTotal, montantPayes, reste };
-    });
+    const ventesData = await ventesAvecMontantsEtBon(ventes);
 
     const today = new Date();
 today.setHours(0, 0, 0, 0); // Set to beginning of today
@@ -127,7 +197,7 @@ today.setHours(0, 0, 0, 0); // Set to beginning of today
 
     const clients = await Client.findAll({ attributes: ['id', 'nom', 'prenom'], order: [['nom', 'ASC']]});
 
-    res.render('ventes/caissier', { ventes: ventesData, clients, montantJour, message: req.flash('message')[0] || null, pageTitle: 'Gestion des ventes' });
+    res.render('ventes/caissier', { ventes: ventesData, clients, montantJour, message: req.flash('message')[0] || null, pageTitle: 'Gestion des ventes', regleBonus: REGLE_BONUS });
   } catch (err) {
     console.error(err);
     redirectWithMessage(req, res, 'Erreur serveur lors du chargement des ventes.', 'danger');
@@ -193,6 +263,8 @@ exports.redevableprint = async (req, res) => {
 // Livreur d'une vente : obligatoire si livrée, toujours vide si usine.
 // Renvoie { livreur } ou { erreur }.
 function livreurVente(type_vente, livreurSaisi) {
+  // « carte » (chargement d'une carte client) se fait seulement depuis « Lire une carte » (Étape 4 F7)
+  if (type_vente !== 'livrer' && type_vente !== 'usine') return { erreur: 'Type de vente inconnu (livrée ou usine).' };
   if (type_vente !== 'livrer') return { livreur: null };
   const livreur = String(livreurSaisi || '').trim().slice(0, 100);
   if (!livreur) return { erreur: 'Le nom du livreur est obligatoire pour une vente livrée.' };
@@ -219,6 +291,12 @@ exports.createOrUpdate = async (req, res) => {
     if (erreurLivreur) {
       await t.rollback();
       return redirectWithMessage(req, res, erreurLivreur, 'danger');
+    }
+
+    const { bonus, erreur: erreurBonus } = lireBonus({ quantite, bonus: req.body.bonus, id_client });
+    if (erreurBonus) {
+      await t.rollback();
+      return redirectWithMessage(req, res, erreurBonus, 'danger');
     }
 
     const montantTotal = quantite * prix_unitaire;
@@ -249,23 +327,17 @@ exports.createOrUpdate = async (req, res) => {
       }
 
       const vente = await Vente.create(
-        { type_vente, quantite, prix_unitaire, montant: montantTotal, id_client, type_paiement: typePaiement, date_vente, livreur, user: req.session.user.id },
+        { type_vente, quantite, bonus, bonus_origine: 'vente', prix_unitaire, montant: montantTotal, id_client, type_paiement: typePaiement, date_vente, livreur, user: req.session.user.id },
         { transaction: t }
       );
 
       // Toujours un paiement, même à 0 F pour une vente échelonnée sans première tranche (comptée parmi les redevables)
       await Paiement.create({ id_vente: vente.id, montant: montantEncaisse, date: date_vente, id_user: req.session.user.id }, { transaction: t });
 
-      await enregistrerSortieSachet({
-        quantite: vente.quantite,
-        date: date_vente,
-        motif: `Vente #${vente.id}`,
-        id_vente: vente.id,
-        createdBy: req.session?.user?.login || null
-      }, t);
+      const texteBon = await sortieOuBonVente(vente, req, t);
 
       await t.commit();
-      return redirectWithMessage(req, res, 'Vente ajoutée avec succès.', 'success');
+      return confirmerVente(req, res, vente, texteBon, '/ventes/index');
     } else {
       // Modification désactivée : une vente n'est jamais modifiée, seulement annulée.
       // Aucune vue ne renseigne le champ "id" ; la modification n'ajustait pas le stock d'eau.
@@ -309,6 +381,12 @@ exports.createOrUpdateCaissier = async (req, res) => {
       return redirectWithMessageCaissier(req, res, erreurLivreur, 'danger');
     }
 
+    const { bonus, erreur: erreurBonus } = lireBonus({ quantite, bonus: req.body.bonus, id_client });
+    if (erreurBonus) {
+      await t.rollback();
+      return redirectWithMessageCaissier(req, res, erreurBonus, 'danger');
+    }
+
     const montantTotal = quantite * prix_unitaire;
     const date_vente = new Date();
     date_vente.setHours(0, 0, 0, 0);
@@ -327,7 +405,7 @@ exports.createOrUpdateCaissier = async (req, res) => {
       }
 
       const vente = await Vente.create(
-        { type_vente, quantite, prix_unitaire, montant: montantTotal, id_client, type_paiement, date_vente, livreur, user: req.session.user.id },
+        { type_vente, quantite, bonus, bonus_origine: 'vente', prix_unitaire, montant: montantTotal, id_client, type_paiement, date_vente, livreur, user: req.session.user.id },
         { transaction: t }
       );
 
@@ -337,16 +415,10 @@ exports.createOrUpdateCaissier = async (req, res) => {
         await Paiement.create({ id_vente: vente.id, montant: montant_paye, date: date_vente, id_user: req.session.user.id }, { transaction: t });
       }
 
-      await enregistrerSortieSachet({
-        quantite: vente.quantite,
-        date: date_vente,
-        motif: `Vente #${vente.id}`,
-        id_vente: vente.id,
-        createdBy: req.session?.user?.login || null
-      }, t);
+      const texteBon = await sortieOuBonVente(vente, req, t);
 
       await t.commit();
-      return redirectWithMessageCaissier(req, res, 'Vente ajoutée avec succès.', 'success');
+      return confirmerVente(req, res, vente, texteBon, '/ventes/index/caissier');
     } else {
       // Modification désactivée : une vente n'est jamais modifiée, seulement annulée.
       // Aucune vue ne renseigne le champ "id" ; la modification n'ajustait pas le stock d'eau.
@@ -410,11 +482,33 @@ exports.annuler = async (req, res) => {
       await t.rollback();
       return redirectWithMessage(req, res, 'Vente introuvable.', 'danger');
     }
+    if (vente.type_vente === 'carte') {
+      await t.rollback();
+      return redirectWithMessage(req, res, 'Ceci est un chargement de carte client : il ne s’annule pas depuis la page des ventes.', 'danger');
+    }
+
+    // Stock réel : une vente dont des sachets sont déjà sortis ne s'annule pas (sinon sachets partis
+    // sans vente ni argent) : il faut d'abord enregistrer le retour des sachets sur le bon.
+    // Vente d'une réservation : son bon (s'il y en a un) est rattaché à la réservation
+    const reservation = await Reservation.findOne({ where: { id_vente: vente.id }, transaction: t });
+    const bon = await BonEnlevement.findOne({
+      where: reservation
+        ? { origine_type: 'reservation', origine_id: reservation.id }
+        : { origine_type: 'vente', origine_id: vente.id },
+      transaction: t,
+      lock: t.LOCK.UPDATE
+    });
+    if (bon && bon.statut !== 'annule' && bon.quantite_enlevee > 0) {
+      await t.rollback();
+      return redirectWithMessage(req, res,
+        `Annulation impossible : ${bon.quantite_enlevee} sachet(s) déjà retiré(s) sur le bon n° ${stockEau.formaterCode(bon.code)}. Enregistrez d’abord le retour des sachets.`,
+        'danger');
+    }
 
       const query = `
             INSERT INTO ventes_annuler 
-            (id, type_vente, quantite, observation, type_paiement, montant, prix_unitaire, date_vente, id_client, user, livreur, createdAt, updatedAt)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+            (id, type_vente, quantite, bonus, observation, type_paiement, montant, prix_unitaire, date_vente, id_client, user, livreur, createdAt, updatedAt)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
         `;
         
         const observation = req.body.observation?.trim() || 'Annulée sans observation';
@@ -423,6 +517,7 @@ exports.annuler = async (req, res) => {
           id,
             vente.type_vente,
             vente.quantite,
+            vente.bonus || 0,
             observation,
             vente.type_paiement,
             vente.montant,
@@ -443,12 +538,28 @@ exports.annuler = async (req, res) => {
 
 
 
-    await enregistrerEntreeSachet({
-      quantite: vente.quantite,
-      date: aujourdhui(),
-      observation: `Restitution suite à annulation de la vente #${vente.id}`,
-      createdBy: req.session?.user?.login || null
-    }, t);
+    if (bon) {
+      // Vente avec bon (stock réel) : aucun sachet n'est sorti, le bon cesse simplement d'être retirable
+      await stockEau.annulerBon(bon.id, t);
+    } else if (reservation) {
+      // Réservation de l'ancien système : ses sachets ne sortent qu'à la livraison.
+      // On restitue seulement ce qui est réellement sorti (rien si elle n'a pas encore été livrée).
+      const sorti = (await StockSachetSortie.sum('quantite', { where: { id_vente: vente.id }, transaction: t })) || 0;
+      await enregistrerEntreeSachet({
+        quantite: sorti,
+        date: aujourdhui(),
+        observation: `Restitution suite à annulation de la vente #${vente.id} (réservation #${reservation.id})`,
+        createdBy: req.session?.user?.login || null
+      }, t);
+    } else {
+      // Vente de l'ancien système : ses sachets (bonus compris) étaient sortis du stock à la vente, on les restitue
+      await enregistrerEntreeSachet({
+        quantite: Number(vente.quantite) + Number(vente.bonus || 0),
+        date: aujourdhui(),
+        observation: `Restitution suite à annulation de la vente #${vente.id}`,
+        createdBy: req.session?.user?.login || null
+      }, t);
+    }
 
     await Paiement.destroy({ where: { id_vente: id }, transaction: t });
     await vente.destroy({ transaction: t });
@@ -468,7 +579,7 @@ exports.annuler = async (req, res) => {
 exports.annulees = async (req, res) => {
   try {
     const [rows] = await sequelize.query(`
-      SELECT va.id, va.type_vente, va.quantite, va.observation,
+      SELECT va.id, va.type_vente, va.quantite, va.bonus, va.observation,
              va.type_paiement, va.montant, va.prix_unitaire,
              va.date_vente, va.createdAt, va.user,
              c.nom AS client_nom, c.prenom AS client_prenom
@@ -573,31 +684,33 @@ const PROFILS_CAISSIER_FILTRE = ['admin', 'caissier', 'gestionnaire'];
 
 exports.ventesFiltrees = async (req, res) => {
   try {
+    // Sans le droit « ventes.filtre_tous » (caissier) : seulement ses propres ventes, quoi que dise l'URL
+    const restreint = !peut(req, 'ventes.filtre_tous');
+    const moi = req.session.user;
+
     // Si aucun filtre soumis, afficher le formulaire vide
     if (!req.query.date_debut) {
       const clients = await Client.findAll();
-      const users   = await User.findAll({ where: { profil: PROFILS_CAISSIER_FILTRE } });
+      const users   = restreint
+        ? await User.findAll({ where: { id: moi.id } })
+        : await User.findAll({ where: { profil: PROFILS_CAISSIER_FILTRE } });
       return res.render('ventes/filtre', {
-        clients, users,
+        clients, users, restreint,
         ventes: [],
         montantTotalVentes: 0, montantPaye: 0, resteTotal: 0,
-        id_client: '', type_vente: '', id_user: '',
+        id_client: '', type_vente: '', id_user: restreint ? String(moi.id) : '',
         date_debut: '', date_fin: '',
         pageTitle: 'Filtrer les ventes',
         message: req.flash('message')[0] || null
       });
     }
 
-        date_debut=req.query.date_debut || new Date().toLocaleDateString('fr-FR');
-
-   date_fin=req.query.date_fin || new Date().toLocaleDateString('fr-FR');
-
-   id_client=req.query.id_client || 'tous';
-
-   type_vente=req.query.type_vente || 'tous';
-
-
-    id_user=req.query.id_user || 'tous';
+    // Variables locales (avant : globales implicites, partagées entre les requêtes de plusieurs utilisateurs)
+    const date_debut = req.query.date_debut || new Date().toLocaleDateString('fr-FR');
+    const date_fin = req.query.date_fin || new Date().toLocaleDateString('fr-FR');
+    const id_client = req.query.id_client || 'tous';
+    const type_vente = req.query.type_vente || 'tous';
+    const id_user = restreint ? String(moi.id) : (req.query.id_user || 'tous');
 
 
    
@@ -672,7 +785,7 @@ exports.ventesFiltrees = async (req, res) => {
     }
 
     res.render('ventes/filtre', {
-      clients, users,
+      clients, users, restreint,
       ventes: lignesVentes,
       montantTotalVentes,
       montantPaye,

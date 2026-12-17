@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bon famille — <%= nom %></title>
+<%# Bon de dotation de la famille (Étape 4, fonctionnalité 4) — carteCaisseController.bon.
+    L'usine scanne le QR dans « BAMTI Usine ». Récapitulatif : pris et reste par période (après ce bon). %>
+<%
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
+  const NOM_PERIODE = { jour: 'Aujourd’hui', semaine: 'Cette semaine', mois: 'Ce mois' };
+  const quand = d => new Date(d).toLocaleString('fr-FR', { timeZone: 'Africa/Niamey', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+%>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 Arial, Helvetica, sans-serif; color: #111; background: #eef1f5; }
+  .barre { display: flex; gap: 8px; justify-content: center; padding: 10px; }
+  .barre a, .barre button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid #b4500f; background: #fff; color: #b4500f; text-decoration: none; cursor: pointer; }
+  .barre button { background: #b4500f; color: #fff; }
+  .page { width: 148mm; margin: 0 auto 16px; padding: 10mm; background: #fff; }
+  .entete { text-align: center; border-bottom: 2px solid #111; padding-bottom: 6px; margin-bottom: 10px; }
+  .entete h1 { margin: 0; font-size: 18px; }
+  .entete p { margin: 2px 0 0; font-size: 12px; }
+  .bloc { display: flex; gap: 14px; align-items: center; }
+  .qr { width: 42mm; height: 42mm; flex: none; padding: 3mm; background: #fff; }
+  .qr svg { width: 100%; height: 100%; }
+  .numero { font-size: 20px; font-weight: 800; letter-spacing: 2px; }
+  .quantite { font-size: 30px; font-weight: 800; margin: 4px 0; }
+  .annule { color: #c2353e; font-weight: 800; font-size: 18px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { border: 1px solid #777; padding: 5px 6px; text-align: left; }
+  th { background: #fdf1e4; }
+  .n { text-align: right; }
+  .consigne { font-size: 12px; margin-top: 8px; }
+  @media print { body { background: #fff; } .barre { display: none; } .page { margin: 0; width: auto; padding: 0; } th { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+  @page { size: A5; margin: 8mm; }
+</style>
+</head>
+<body>
+  <div class="barre">
+    <a href="/caisse-cartes/lire?numero=<%= carte ? carte.numero : '' %>">← Retour à la carte</a>
+    <button type="button" onclick="window.print()">Imprimer</button>
+  </div>
+  <div class="page" data-bon="<%= bon.code %>">
+    <div class="entete">
+      <h1>Entreprise BAMTI — Bon famille</h1>
+      <p>Dotation de la famille · à présenter à l'usine</p>
+    </div>
+    <% if (bon.statut === 'annule') { %><p class="annule">BON ANNULÉ — ne pas remettre de sachets</p><% } %>
+    <div class="bloc">
+      <div class="qr"><%- qr %></div>
+      <div>
+        <div class="numero">N° <%= codeAffiche %></div>
+        <div class="quantite"><%= fmt(bon.quantite_due) %> sachets</div>
+        <div>Membre : <strong><%= nom %></strong></div>
+        <div class="consigne"><%= dotation ? quand(dotation.date_operation) : '' %></div>
+        <% if (bon.quantite_enlevee > 0) { %><div>Déjà remis : <%= fmt(bon.quantite_enlevee) %> · reste sur ce bon : <strong><%= fmt(reste) %></strong></div><% } %>
+      </div>
+    </div>
+    <% if (!dispo.sansPlafond) { %>
+      <table id="recapitulatif">
+        <thead><tr><th>Récapitulatif</th><th class="n">Plafond</th><th class="n">Déjà pris</th><th class="n">Reste</th></tr></thead>
+        <tbody>
+          <% ['jour', 'semaine', 'mois'].forEach(k => { const p = dispo.periodes[k]; if (p.plafond !== null) { %>
+            <tr><td><%= NOM_PERIODE[k] %></td><td class="n"><%= fmt(p.plafond + p.exceptions) %></td><td class="n"><%= fmt(p.pris) %></td><td class="n"><strong><%= fmt(p.reste) %></strong></td></tr>
+          <% } }) %>
+        </tbody>
+      </table>
+    <% } %>
+    <p class="consigne">L'usine scanne le QR et remet les sachets. Si elle en remet moins, le reste de ce bon reste valable.</p>
+  </div>
+  <script>
+    if (new URLSearchParams(location.search).get('imprimer') === '1') window.addEventListener('load', () => window.print());
+  </script>
+</body>
+</html>

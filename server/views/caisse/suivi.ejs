@@ -22,11 +22,11 @@
         </div>
         <% if (caissiers.length) { %>
           <div class="col-md-3">
-            <label class="form-label mb-1">Caissier</label>
+            <label class="form-label mb-1">Encaisseur</label>
             <select name="caissier" class="form-select">
               <option value="">Tous</option>
               <% caissiers.forEach(c => { %>
-                <option value="<%= c.id %>" <%= filtre.caissier === c.id ? 'selected' : '' %>><%= c.nom %></option>
+                <option value="<%= c.id %>" <%= filtre.caissier === c.id ? 'selected' : '' %>><%= c.nom %><%= c.profil === 'revendeur' ? ' (revendeur)' : '' %></option>
               <% }) %>
             </select>
           </div>
@@ -52,7 +52,7 @@
           <table class="table table-bordered align-middle">
             <thead class="table-secondary">
               <tr>
-                <th>Date</th><th>Caissier</th><th>Encaissé (F)</th><th>Chez qui</th><th>Montant détenu (F)</th>
+                <th>Date</th><th>Encaisseur</th><th>Encaissé (F)</th><th>Chez qui</th><th>Montant détenu (F)</th>
                 <th>Écarts</th><th>Historique des remises</th>
               </tr>
             </thead>

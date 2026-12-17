@@ -1,0 +1,51 @@
+<%- include('../partials/header') %>
+<%# Inventaire, étape B : écart entre le comptage et le stock calculé ; rien n'est encore enregistré %>
+<% const fmt = n => new Intl.NumberFormat('fr-FR').format(n); %>
+
+<div class="container-fluid no-margin-top">
+  <div class="card shadow-sm mt-0" style="max-width: 760px;">
+    <div class="card-header text-white" style="background: #1e3a5f;">
+      <h4 class="mb-0"><i class="bi bi-clipboard-check me-1"></i> Confirmer l'inventaire</h4>
+    </div>
+    <div class="card-body">
+      <% if (avertissement) { %>
+        <div class="alert alert-warning" id="avertissementChange"><i class="bi bi-exclamation-triangle-fill me-1"></i><%= avertissement %></div>
+      <% } %>
+
+      <div class="row g-3 text-center mb-3">
+        <div class="col-4"><div class="border rounded p-2"><div class="text-muted small">Vous avez compté</div><div class="fs-3 fw-bold"><%= fmt(stock_compte) %></div></div></div>
+        <div class="col-4"><div class="border rounded p-2"><div class="text-muted small">Le logiciel calcule</div><div class="fs-3 fw-bold"><%= fmt(stock_calcule) %></div></div></div>
+        <div class="col-4">
+          <div class="border rounded p-2 <%= ecart < 0 ? 'border-danger' : (ecart > 0 ? 'border-success' : '') %>">
+            <div class="text-muted small">Écart</div>
+            <div class="fs-3 fw-bold <%= ecart < 0 ? 'text-danger' : (ecart > 0 ? 'text-success' : '') %>" id="ecart"><%= ecart > 0 ? '+' : '' %><%= fmt(ecart) %></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="alert <%= ecart < 0 ? 'alert-danger' : (ecart > 0 ? 'alert-success' : 'alert-info') %>" id="phraseEcart">
+        <% if (ecart < 0) { %>
+          <strong>Il manque <%= fmt(-ecart) %> sachet(s)</strong> par rapport au calcul.
+          Si l'écart vous paraît grand, recomptez avant de valider.
+        <% } else if (ecart > 0) { %>
+          <strong>Il y a <%= fmt(ecart) %> sachet(s) de plus</strong> que le calcul (production non saisie, retour non enregistré…).
+        <% } else { %>
+          <strong>Aucun écart</strong> : le comptage correspond exactement au calcul.
+        <% } %>
+        <br><span class="small">En validant, le stock physique devient <%= fmt(stock_compte) %> sachets.</span>
+      </div>
+      <% if (observation) { %><p class="small text-muted">Observation : <%= observation %></p><% } %>
+
+      <form action="/inventaires/valider" method="POST" class="d-flex flex-wrap gap-2" onsubmit="this.querySelector('button').disabled = true;">
+        <input type="hidden" name="stock_compte" value="<%= stock_compte %>">
+        <input type="hidden" name="stock_calcule" value="<%= stock_calcule %>">
+        <input type="hidden" name="observation" value="<%= observation %>">
+        <input type="hidden" name="uuid" value="<%= uuid %>">
+        <button type="submit" class="btn btn-success btn-lg"><i class="bi bi-check2-circle"></i> Valider l'inventaire</button>
+        <a href="/inventaires/index" class="btn btn-outline-secondary btn-lg"><i class="bi bi-arrow-counterclockwise"></i> Recompter</a>
+      </form>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/footer') %>

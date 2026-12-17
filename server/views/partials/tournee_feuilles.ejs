@@ -1,0 +1,44 @@
+<%# Feuilles de tournée d'aujourd'hui (et celles d'avant pas encore rentrées) : réimprimer, annuler (Étape 3, F4).
+    Paramètres : feuilles ([{ tournee, nb, total }]), base (ex. /reservations/tournee), peutAnnuler, formaterCode, libelle. %>
+<% const fmtF = n => new Intl.NumberFormat('fr-FR').format(n); %>
+<div class="card shadow-sm mt-4 mb-4" id="feuillesDuJour">
+  <div class="card-header bg-primary text-white"><i class="bi bi-truck me-2"></i><strong>Feuilles de tournée d'aujourd'hui</strong></div>
+  <div class="card-body">
+    <% if (!feuilles.length) { %>
+      <p class="text-muted mb-0">Aucune feuille imprimée aujourd'hui.</p>
+    <% } else { %>
+      <table class="table table-sm table-bordered align-middle mb-0">
+        <thead class="table-light"><tr><th>N° de feuille</th><th>Date</th><th>Chauffeur</th><th>Véhicule</th><th class="text-end"><%= libelle %></th><th class="text-end">Sachets</th><th>Statut</th><th>Actions</th></tr></thead>
+        <tbody>
+          <% feuilles.forEach(f => { const t = f.tournee; %>
+            <tr data-feuille="<%= t.code %>">
+              <td class="fw-semibold text-nowrap"><%= formaterCode(t.code) %></td>
+              <td><%= String(t.date_tournee).split('-').reverse().join('/') %></td>
+              <td><%= t.livreur %></td>
+              <td><%= t.immatriculation || '-' %></td>
+              <td class="text-end"><%= f.nb %></td>
+              <td class="text-end"><%= fmtF(f.total) %></td>
+              <td>
+                <% if (t.statut === 'preparee') { %><span class="badge bg-secondary">Pas encore partie</span>
+                <% } else if (t.statut === 'partie') { %><span class="badge bg-warning text-dark">Partie</span>
+                <% } else if (t.statut === 'rentree') { %><span class="badge bg-success">Rentrée</span>
+                <% } else { %><span class="badge bg-danger" title="<%= t.motif_annulation || '' %>">Annulée</span><% } %>
+              </td>
+              <td class="text-nowrap">
+                <% if (t.statut !== 'annulee') { %>
+                  <a class="btn btn-sm btn-outline-primary" href="<%= base %>/<%= t.id %>/feuille"><i class="bi bi-printer"></i> Réimprimer</a>
+                <% } %>
+                <% if (t.statut === 'preparee' && peutAnnuler) { %>
+                  <form method="POST" action="<%= base %>/<%= t.id %>/annuler" class="d-inline-flex gap-1 ms-1" data-annuler="<%= t.code %>">
+                    <input type="text" name="motif" class="form-control form-control-sm" placeholder="Motif de l'annulation" required maxlength="255">
+                    <button class="btn btn-sm btn-outline-danger text-nowrap" type="submit">Annuler</button>
+                  </form>
+                <% } %>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    <% } %>
+  </div>
+</div>

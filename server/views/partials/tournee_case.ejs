@@ -1,0 +1,6 @@
+<%# Case à cocher d'une ligne pour la feuille de tournée (Étape 3, F4) ; raison affichée si elle n'est pas cochable.
+    Paramètres : id, etat ({ cochable, raison }), groupe (nom du tableau). %>
+<td class="col-case">
+  <input type="checkbox" class="case-tournee" data-groupe="<%= groupe %>" value="<%= id %>" <%= etat && etat.cochable ? '' : 'disabled' %>>
+  <% if (etat && etat.raison) { %><div class="small text-muted text-nowrap" data-raison="1"><%= etat.raison %></div><% } %>
+</td>

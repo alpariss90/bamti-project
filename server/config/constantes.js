@@ -6,5 +6,9 @@ module.exports = {
   ID_CLIENT_ANONYME: 1,
 
   // Prix unitaire d'un sachet vendu via un ticket (« Effectuer vente »)
-  PRIX_UNITAIRE_TICKET: 350
+  PRIX_UNITAIRE_TICKET: 350,
+
+  // Prix d'un sachet pour la « valeur estimée » des statistiques de la famille (Étape 4 F6), à titre indicatif
+  // (la famille ne paie pas : rien n'entre en caisse). Par défaut : le prix de vente d'un ticket.
+  PRIX_SACHET_ESTIME: 350
 };

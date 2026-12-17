@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiche Cartes BAMTI</title>
+<!-- Fiche d'une page à imprimer (A4) et à afficher à côté du lecteur de cartes — Étape 4, fonctionnalité 10.
+     Ouvrir dans un navigateur, puis Imprimer (Ctrl+P), format A4. -->
+<style>
+  :root {
+    --bleu: #0d4c8b; --orange: #b4500f; --texte: #14213d; --doux: #4b5a70; --bord: #d9e2ee;
+    --orange-fond: #fdf1e4; --bleu-fond: #e8f2fc; --rouge: #c2353e; --rouge-fond: #fdecee;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #eef2f7; color: var(--texte); font: 13px/1.35 "Segoe UI", Arial, sans-serif; }
+  .page { width: 210mm; min-height: 297mm; margin: 12px auto; padding: 12mm 13mm; background: #fff; }
+  header { background: linear-gradient(90deg, var(--bleu), var(--orange)); color: #fff; border-radius: 12px; padding: 12px 18px; }
+  header h1 { margin: 0; font-size: 24px; }
+  header p { margin: 2px 0 0; font-size: 13px; opacity: .9; }
+  .regle { margin: 12px 0; padding: 10px 14px; border: 3px solid var(--rouge); border-radius: 12px; text-align: center;
+           font-size: 18px; font-weight: 800; color: var(--rouge); }
+  .grille { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .bloc { border: 1.5px solid var(--bord); border-radius: 12px; padding: 10px 13px; break-inside: avoid; }
+  .bloc h2 { margin: 0 0 6px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .num { flex: none; width: 24px; height: 24px; border-radius: 50%; color: #fff; display: grid; place-items: center; font-size: 13px; }
+  ol, ul { margin: 0; padding-left: 18px; }
+  li { margin: 2px 0; }
+  .large { grid-column: 1 / -1; }
+  .famille { background: var(--orange-fond); border-color: #f0c9a6; }
+  .famille h2 { color: var(--orange); } .famille .num { background: var(--orange); }
+  .client { background: var(--bleu-fond); border-color: #b9d4ef; }
+  .client h2 { color: var(--bleu); } .client .num { background: var(--bleu); }
+  .neutre h2 { color: var(--texte); } .neutre .num { background: var(--doux); }
+  .rouge { background: var(--rouge-fond); border-color: #f2c3c7; }
+  .rouge h2 { color: var(--rouge); } .rouge .num { background: var(--rouge); }
+  footer { margin-top: 10px; text-align: center; color: var(--doux); font-size: 12px; }
+  @media print {
+    body { background: #fff; }
+    .page { margin: 0; width: auto; min-height: auto; padding: 0; }
+    header, .num, .famille, .client, .rouge { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+  @page { size: A4; margin: 10mm; }
+  @media screen and (max-width: 800px) {
+    .page { width: auto; min-height: 0; margin: 0; padding: 16px; }
+    .grille { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>BAMTI — Cartes à la caisse</h1>
+    <p>Carte famille (orange) · carte client prépayée (bleue)</p>
+  </header>
+
+  <div class="regle">Sans carte, on ne sert pas. Chaque bon imprimé est scanné à l'usine.</div>
+
+  <div class="grille">
+    <div class="bloc large neutre">
+      <h2><span class="num">1</span> Lire une carte</h2>
+      <ol>
+        <li>Menu <strong>Caisse → « Lire une carte »</strong>. Le champ est prêt : <strong>scannez la carte</strong> (le lecteur valide tout seul).</li>
+        <li>Sans lecteur : tapez les 12 chiffres imprimés sous le code-barres (les espaces ne gênent pas).</li>
+        <li>Message rouge : lisez-le. « Carte remplacée » ou « désactivée » → on ne sert pas avec cette carte.</li>
+      </ol>
+    </div>
+
+    <div class="bloc famille">
+      <h2><span class="num">2</span> Carte famille</h2>
+      <ol>
+        <li>La fiche affiche <strong>« Peut prendre N »</strong> (jour, semaine, mois) ou <strong>« Bloqué »</strong>.</li>
+        <li>Tapez la quantité (au plus N) → <strong>« Doter et imprimer le bon »</strong>.</li>
+        <li>Remettez le bon : la personne le présente à l'usine.</li>
+        <li><strong>Bloqué</strong> : on ne sert pas. Seul l'admin peut accorder une exception.</li>
+        <li>Pas d'argent : ce n'est pas une vente.</li>
+      </ol>
+    </div>
+
+    <div class="bloc client">
+      <h2><span class="num">3</span> Carte client : charger</h2>
+      <ol>
+        <li>Le client paie d'avance : <strong>sachets</strong> et <strong>prix du sachet</strong> → le montant s'affiche.</li>
+        <li><strong>« Encaisser et charger »</strong>, encaissez le montant, remettez le <strong>reçu</strong>.</li>
+        <li>Le solde est en <strong>sachets</strong> : il ne change pas si le prix change.</li>
+        <li>Paiement <strong>en totalité</strong> seulement.</li>
+      </ol>
+    </div>
+
+    <div class="bloc client">
+      <h2><span class="num">4</span> Carte client : retirer</h2>
+      <ol>
+        <li>Vérifiez le <strong>nom</strong> affiché (et le téléphone en cas de doute).</li>
+        <li>Tapez la quantité (au plus le solde) → <strong>« Retirer et imprimer le bon »</strong>.</li>
+        <li>Le bon montre : ancien solde → retiré → <strong>reste sur la carte</strong>.</li>
+        <li>« Solde épuisé » : le client doit d'abord charger sa carte.</li>
+      </ol>
+    </div>
+
+    <div class="bloc neutre">
+      <h2><span class="num">5</span> Reçus, bons, relevé</h2>
+      <ul>
+        <li><strong>Réimprimer</strong> : dans « Derniers bons » ou « Reçu » sur la fiche (même bon, même QR).</li>
+        <li><strong>Relevé</strong> : bouton sur la fiche du client → tout ce qui a été chargé et retiré, à imprimer.</li>
+        <li>Annuler un bon (rien remis à l'usine) : gestionnaire ou admin. Annuler un chargement : admin.</li>
+      </ul>
+    </div>
+
+    <div class="bloc large rouge">
+      <h2><span class="num">!</span> À ne jamais faire</h2>
+      <ul>
+        <li>Charger la carte du client <strong>« Anonyme »</strong> : c'est refusé. Créez d'abord la fiche du client et imprimez sa carte.</li>
+        <li>Servir sans carte, ou avec la carte de quelqu'un d'autre sans vérifier le nom.</li>
+        <li>Carte <strong>perdue</strong> ou abîmée : prévenez l'admin. Il la remplace, le solde passe sur la nouvelle carte et l'ancienne ne marche plus.</li>
+      </ul>
+    </div>
+  </div>
+
+  <footer>Entreprise BAMTI — fiche à afficher à côté du lecteur de cartes</footer>
+</div>
+</body>
+</html>

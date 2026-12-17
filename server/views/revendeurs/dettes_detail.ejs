@@ -1,0 +1,57 @@
+<%- include('../partials/header') %>
+<%# Dettes d'un revendeur, détail par jour (Étape 1 bis, F9) : controllers/suiviRevendeurController.js %>
+<%
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
+  const dateFR = d => String(d).slice(0, 10).split('-').reverse().join('/');
+%>
+
+<div class="container-fluid no-margin-top">
+  <div class="card shadow-sm mt-0">
+    <div class="card-header text-white d-flex flex-wrap justify-content-between align-items-center gap-2" style="background:#7a2e2e;">
+      <h4 class="mb-0">Dettes de <%= revendeur.nom %> — du <%= dateFR(du) %> au <%= dateFR(au) %></h4>
+      <div class="d-flex gap-2">
+        <button class="btn btn-sm btn-outline-light" type="button" onclick="window.print()"><i class="bi bi-printer"></i> Imprimer</button>
+        <a href="/revendeurs/dettes?du=<%= du %>&au=<%= au %>" class="btn btn-sm btn-light">Retour aux dettes</a>
+      </div>
+    </div>
+    <div class="card-body">
+      <% if (retours.length) { %>
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered align-middle" id="tableDetail">
+            <thead class="table-secondary">
+              <tr>
+                <th>Date</th><th class="text-end">Chargé</th><th class="text-end">Bonus</th><th class="text-end">Vendu</th>
+                <th class="text-end">Ramené</th><th class="text-end">Bonus ramené</th><th class="text-end">Manque sachets</th>
+                <th class="text-end">Manque bonus</th><th class="text-end">Dette</th><th>Retour fait par</th><th>Commentaire</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% retours.forEach(r => { %>
+                <tr>
+                  <td class="text-nowrap"><%= dateFR(r.journee.date_journee) %></td>
+                  <td class="text-end"><%= fmt(r.charge) %></td>
+                  <td class="text-end"><%= fmt(r.bonus_charge) %></td>
+                  <td class="text-end"><%= fmt(r.vendu) %></td>
+                  <td class="text-end"><%= fmt(r.ramene) %></td>
+                  <td class="text-end"><%= fmt(r.bonus_ramene) %></td>
+                  <td class="text-end"><%= fmt(r.manque_sachets) %></td>
+                  <td class="text-end"><%= fmt(r.manque_bonus) %></td>
+                  <td class="text-end fw-bold text-danger"><%= fmt(r.dette) %></td>
+                  <td><%= noms[r.id_user] || '-' %></td>
+                  <td><%= r.commentaire || '' %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+            <tfoot class="table-light fw-bold">
+              <tr><td colspan="8" class="text-end">Total</td><td class="text-end text-danger" id="totalDetail"><%= fmt(total) %></td><td colspan="2"></td></tr>
+            </tfoot>
+          </table>
+        </div>
+      <% } else { %>
+        <div class="alert alert-success mb-0">Aucune dette sur cette période.</div>
+      <% } %>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/footer') %>

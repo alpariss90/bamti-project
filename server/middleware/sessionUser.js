@@ -2,7 +2,8 @@ const { getAlertesStockCritique } = require('../controllers/materielController')
 const { getAlertesStockMatiere } = require('../controllers/mvtMatiereController');
 const { enregistrerActivite } = require('../utils/activiteUtilisateur');
 const { peut } = require('./autorise');
-const { calculerStock: calculerStockSachet } = require('../controllers/stockSachetController');
+const stockEau = require('../services/stockEau');
+const STOCK = require('../config/stock');
 const { construireMenu, calculerCompteurs } = require('../utils/menu');
 
 module.exports = async (req, res, next) => {
@@ -13,12 +14,16 @@ module.exports = async (req, res, next) => {
     res.locals.currentUser = req.session.user;
     enregistrerActivite(req.session.user.id, 'web');
 
-    // Stock de sachets affiché en bas du menu latéral, pour tous les profils
+    // Stock de sachets affiché en bas du menu latéral, pour tous les profils :
+    // stock physique, et après la bascule (config/stock.js) le disponible (ce qu'on peut encore vendre)
     try {
-      res.locals.stockSachet = await calculerStockSachet();
+      const stocks = await stockEau.calculerStocks();
+      res.locals.stockSachet = stocks.physique;
+      res.locals.stockDisponible = STOCK.bonsActifs ? stocks.disponible : null;
     } catch (err) {
       console.error('Erreur lors du calcul du stock de sachets :', err);
       res.locals.stockSachet = null;
+      res.locals.stockDisponible = null;
     }
 
     // Menu latéral du profil (config/menu.js), avec le lien actif et les compteurs.

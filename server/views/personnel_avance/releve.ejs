@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relevé de salaire — <%= periode.libelle %></title>
+<%# Relevé de salaire du mois (A5, un agent par page) — personnelAvanceController.releve / releves, services/releveSalaire.js %>
+<%
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n) + ' F';
+  const jour = d => new Date(d).toLocaleDateString('fr-FR', { timeZone: 'Africa/Niamey' });
+  const moisMaj = periode.libelle.charAt(0).toUpperCase() + periode.libelle.slice(1);
+%>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.4 Arial, Helvetica, sans-serif; color: #111; background: #eef1f5; }
+  .barre { display: flex; gap: 8px; justify-content: center; padding: 10px; }
+  .barre button, .barre a { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid #0d4c8b; background: #fff; color: #0d4c8b; text-decoration: none; cursor: pointer; }
+  .barre button { background: #0d4c8b; color: #fff; }
+  .page { width: 148mm; min-height: 200mm; margin: 0 auto 16px; padding: 9mm 10mm; background: #fff; page-break-after: always; break-after: page; }
+  .page:last-child { page-break-after: auto; break-after: auto; }
+  .entete { text-align: center; border-bottom: 2px solid #111; padding-bottom: 5px; margin-bottom: 8px; }
+  .entete h1 { margin: 0; font-size: 17px; }
+  .entete p { margin: 2px 0 0; font-size: 12px; }
+  .agent { margin-bottom: 8px; }
+  .agent strong { font-size: 15px; }
+  .etat { font-weight: 700; padding: 4px 6px; margin: 6px 0; border: 1px solid; }
+  .provisoire { color: #8a5a00; border-color: #e0b44d; background: #fff6dd; }
+  .negatif { color: #b0222c; border-color: #e3a0a5; background: #fdecee; }
+  table { width: 100%; border-collapse: collapse; margin-top: 4px; }
+  td, th { padding: 4px 5px; border-bottom: 1px solid #ccc; text-align: left; vertical-align: top; }
+  th { background: #eef3f9; font-size: 12px; }
+  .n { text-align: right; white-space: nowrap; }
+  .titre td { font-weight: 700; background: #f6f6f6; border-top: 1px solid #999; }
+  .total td { font-weight: 700; font-size: 14px; border-top: 2px solid #111; border-bottom: 2px solid #111; }
+  .total.rouge td { color: #b0222c; }
+  .vide td { color: #777; font-style: italic; }
+  .signatures { display: flex; justify-content: space-between; margin-top: 22px; font-size: 12px; }
+  .signatures div { width: 45%; border-top: 1px solid #777; padding-top: 4px; }
+  .pied { font-size: 11px; color: #555; margin-top: 10px; }
+  @media print { body { background: #fff; } .barre { display: none; } .page { margin: 0; width: auto; min-height: 0; padding: 0; } th, .titre td, .etat { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+  @page { size: A5; margin: 8mm; }
+</style>
+</head>
+<body>
+  <div class="barre">
+    <a href="/personnel_avance/index?mois_releve=<%= periode.mois %>&annee_releve=<%= periode.annee %>">← Retour</a>
+    <button type="button" onclick="window.print()">Imprimer</button>
+  </div>
+  <% releves.forEach(r => { %>
+    <div class="page" data-releve="<%= r.personnel.id %>">
+      <div class="entete">
+        <h1>Entreprise BAMTI — Relevé de salaire</h1>
+        <p><%= moisMaj %></p>
+      </div>
+      <div class="agent">
+        Agent : <strong><%= r.nom %></strong><%= r.profil ? ` · Profil : ${r.profil}` : '' %><%= r.personnel.telephone ? ` · Tél. ${r.personnel.telephone}` : '' %>
+      </div>
+      <% if (!r.genere) { %><div class="etat provisoire" data-provisoire="1">PROVISOIRE : la paie de ce mois n'est pas encore générée.</div><% } %>
+      <% if (r.sansSalaireDeBase) { %><div class="etat negatif">Salaire de base non défini (Paie → Salaires de base).</div><% } %>
+
+      <table>
+        <tr><td>Salaire de base</td><td class="n" data-base="<%= r.base %>"><%= fmt(r.base) %></td></tr>
+
+        <tr class="titre"><td colspan="2">Ce qui diminue le salaire (retenues, jours non payés)</td></tr>
+        <% if (!r.diminutions.length) { %><tr class="vide"><td colspan="2">Aucune</td></tr><% } %>
+        <% r.diminutions.forEach(l => { %>
+          <tr><td><%= l.date %> · <%= l.libelle %> · <%= l.observation %></td><td class="n">− <%= fmt(l.montant) %></td></tr>
+        <% }) %>
+        <tr><td><strong>= Salaire du mois</strong></td><td class="n" data-salaire-mois="<%= r.salaireMois %>"><strong><%= fmt(r.salaireMois) %></strong></td></tr>
+
+        <tr class="titre"><td colspan="2">Ce qui s'ajoute (gratifications)</td></tr>
+        <% if (!r.ajouts.length) { %><tr class="vide"><td colspan="2">Aucune</td></tr><% } %>
+        <% r.ajouts.forEach(l => { %>
+          <tr><td><%= l.date %> · <%= l.libelle %> · <%= l.observation %></td><td class="n">+ <%= fmt(l.montant) %></td></tr>
+        <% }) %>
+
+        <tr class="titre"><td colspan="2">Ce qui est déduit (crédits déjà reçus)</td></tr>
+        <% if (!r.deductions.length) { %><tr class="vide"><td colspan="2">Aucun</td></tr><% } %>
+        <% r.deductions.forEach(l => { %>
+          <tr><td><%= l.date %> · <%= l.libelle %> · <%= l.observation %></td><td class="n">− <%= fmt(l.montant) %></td></tr>
+        <% }) %>
+
+        <tr class="total <%= r.negatif ? 'rouge' : '' %>"><td>À PAYER</td><td class="n" data-a-payer="<%= r.aPayer %>"><%= fmt(r.aPayer) %></td></tr>
+      </table>
+
+      <% if (r.negatif) { %><div class="etat negatif" data-negatif="1">Montant négatif : corrigez les avances de ce mois avant de générer la paie.</div><% } %>
+
+      <p class="pied">
+        À payer = salaire de base − retenues − jours non payés + gratifications − crédits.
+        <%= r.genere && r.dateGeneration ? `Paie générée le ${jour(r.dateGeneration)}.` : '' %>
+      </p>
+      <div class="signatures">
+        <div>Signature de l'agent</div>
+        <div>Pour la direction</div>
+      </div>
+    </div>
+  <% }) %>
+</body>
+</html>

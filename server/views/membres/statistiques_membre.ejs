@@ -1,0 +1,78 @@
+<%- include('../partials/header') %>
+<%# Statistiques d'un membre de la famille (Étape 4, fonctionnalité 6) — membreController.statistiquesMembre %>
+<%
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
+  const quand = d => new Date(d).toLocaleString('fr-FR', { timeZone: 'Africa/Niamey', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const par = u => (u ? u.nom || u.login : '');
+  const code = c => (c ? formaterCode(c) : '—');
+  const nom = [membre.nom, membre.prenom].filter(Boolean).join(' ');
+  const etatBon = d => {
+    if (d.annulation || (d.bon && d.bon.statut === 'annule')) return 'Annulé';
+    if (!d.bon) return '—';
+    if (d.bon.statut === 'solde') return 'Remis';
+    if (d.bon.statut === 'cloture') return 'Clôturé';
+    return d.bon.quantite_enlevee > 0 ? 'Remis en partie' : 'À remettre';
+  };
+%>
+<div class="container-fluid no-margin-top">
+  <div class="card shadow-sm mt-0">
+    <div class="card-header text-white" style="background: #b4500f;">
+      <h4 class="mb-0 text-center">Statistiques — <%= nom %></h4>
+    </div>
+    <div class="card-body">
+      <p class="no-print mb-2"><a href="/membres/statistiques?<%= requete %>"><i class="bi bi-arrow-left"></i> Toute la famille</a></p>
+      <%- include('_stats_periode', { action: `/membres/statistiques/${membre.id}` }) %>
+
+      <h5 class="mt-3 mb-1">Période : <%= periode.libelle %></h5>
+      <p class="mb-3" id="resumeMembre">
+        <strong><%= fmt(total.donnes) %></strong> sachet(s) donnés en <%= fmt(total.nbBons) %> bon(s) ·
+        remis par l'usine : <%= fmt(total.remis) %> · reste à remettre : <%= fmt(total.resteARemettre) %> ·
+        exceptions : <%= total.exceptions ? `+${fmt(total.exceptions)}` : '—' %> ·
+        valeur estimée : <%= fmt(total.valeur) %> F
+        <% if (!membre.actif) { %><span class="badge bg-secondary ms-1">désactivé</span><% } %>
+      </p>
+
+      <h6>Bons</h6>
+      <% if (!dotations.length) { %>
+        <p class="text-muted small">Aucun bon sur la période.</p>
+      <% } else { %>
+        <table class="table table-sm table-bordered" id="bonsMembre">
+          <thead class="table-light"><tr><th>Date</th><th>Bon</th><th class="text-end">Quantité</th><th class="text-end">Remis</th><th>État</th><th>Par</th></tr></thead>
+          <tbody>
+            <% dotations.forEach(d => { const annule = etatBon(d) === 'Annulé'; %>
+              <tr class="<%= annule ? 'text-muted text-decoration-line-through' : '' %>" data-bon="<%= d.bon ? d.bon.code : '' %>" <%= annule ? 'data-annule=1' : '' %>>
+                <td class="text-nowrap"><%= quand(d.ligne.date_operation) %></td>
+                <td class="text-nowrap"><%= code(d.bon && d.bon.code) %></td>
+                <td class="text-end"><%= fmt(d.ligne.quantite) %></td>
+                <td class="text-end"><%= d.bon ? fmt(d.bon.quantite_enlevee) : '—' %></td>
+                <td><%= etatBon(d) %><%= d.annulation && d.annulation.motif ? ` : ${d.annulation.motif}` : '' %></td>
+                <td class="small"><%= par(d.ligne.auteur) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      <% } %>
+
+      <h6 class="mt-3">Exceptions</h6>
+      <% if (!exceptions.length) { %>
+        <p class="text-muted small mb-0">Aucune exception sur la période.</p>
+      <% } else { %>
+        <table class="table table-sm table-bordered mb-0" id="exceptionsPeriode">
+          <thead class="table-light"><tr><th>Date</th><th class="text-end">Sachets</th><th>Motif</th><th>Par</th><th>État</th></tr></thead>
+          <tbody>
+            <% exceptions.forEach(e => { %>
+              <tr class="<%= e.annulation ? 'text-muted' : '' %>">
+                <td class="text-nowrap"><%= quand(e.ligne.date_operation) %></td>
+                <td class="text-end">+<%= fmt(e.ligne.quantite) %></td>
+                <td><%= e.ligne.motif %></td>
+                <td class="small"><%= par(e.ligne.auteur) %></td>
+                <td class="small"><%= e.annulation ? `Annulée${par(e.annulation.auteur) ? ` par ${par(e.annulation.auteur)}` : ''} : ${e.annulation.motif}` : 'Valable' %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      <% } %>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

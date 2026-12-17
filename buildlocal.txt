@@ -1,0 +1,37 @@
+cd usine
+npm run build
+npx cap sync android
+cd android
+.\gradlew.bat assembleDebug
+
+
+--------------------
+
+Vous pouvez y arriver depuis l'application elle-même, sans toucher à la base à la main. Il faut deux étapes, dans cet ordre.
+
+Pourquoi les deux chiffres sont différents. Le menu affiche :
+
+Stock d'eau (stock physique) = production − retraits + retours − pertes ± ajustements d'inventaire. Chez vous : −1 269.
+Disponible = physique − engagé. L'engagé, c'est ce qui reste à retirer sur les bons ouverts ou partiels (déjà vendu, pas encore enlevé).
+L'écart vient de là : −1 269 − (−1 632) = 363 sachets engagés. Pour avoir « Stock d'eau = Disponible », l'engagé doit tomber à 0. Pour avoir un chiffre positif, il faut ensuite faire un inventaire.
+
+Étape 1 : vider l'engagé (les 363 sachets)
+
+Ouvrez /bons/index (liste des bons non soldés) pour voir quels bons restent ouverts.
+Retirez chacun de ces bons en entier, de l'une de ces façons :
+avec l'application BAMTI Usine (onglet Scanner) ;
+sur l'écran web /retrait, en saisissant le code du bon (connecté avec un compte usine).
+Si une vente de test n'a pas de sens, vous pouvez aussi l'annuler : son bon est alors annulé. Ce n'est pas un retrait, donc le stock physique ne bouge pas.
+Les retraits font baisser le physique (vers environ −1 632). Ce n'est pas grave : l'étape 2 corrige ça.
+
+Étape 2 : inventaire
+
+Ouvrez /inventaires/index (ou l'onglet Stock → Inventaire de BAMTI Usine), connecté en usine ou gestionnaire.
+Saisissez le stock compté, par exemple 5 000, puis vérifiez et validez.
+Le serveur enregistre un ajustement égal à l'écart, et le stock physique passe à 5 000.
+Avec l'engagé à 0, le menu affichera Stock d'eau : 5 000 et Disponible : 5 000.
+
+Faites bien l'inventaire en dernier. Si vous le faites avant de vider l'engagé, les retraits feront redescendre le stock physique ensuite.
+
+Si vous préférez une requête SQL pour annuler d'un coup tous les bons ouverts, je peux vous l'écrire. Je ne la lancerai pas : je ne lance rien sur bamti_gestion sans votre accord. Mais les écrans ci-dessus restent plus sûrs, car ils gardent les ventes et les bons cohérents.
+---------------------------------------

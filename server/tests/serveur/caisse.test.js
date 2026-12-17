@@ -113,7 +113,7 @@ test('l\'expéditeur annule tant que la remise n\'est pas reçue', async () => {
 
 test('un caissier ne peut pas ouvrir « À recevoir »', async () => {
   const res = await caissier.agent.get('/caisse/recevoir');
-  expect(res.headers.location).toBe('/dashboard/index');
+  expect(res.headers.location).toBe('/');
 });
 
 test('les pages caisse affichent la journée', async () => {

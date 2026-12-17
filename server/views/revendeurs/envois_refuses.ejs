@@ -1,0 +1,89 @@
+<%- include('../partials/header') %>
+<%# Envois refusés de l'application revendeur (correction G1, fonctionnalité 2) — controllers/suiviRevendeurController.js,
+    services/envoisRefuses.js. Gestionnaire, admin : « Forcer l'acceptation » (cas permis) ou « Rejeter » (motif). %>
+<%
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
+  const dateFR = d => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '-');
+  const dateHeure = d => d ? new Date(d).toLocaleString('fr-FR', { timeZone: 'Africa/Niamey', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  const STATUT = { acceptee: 'Acceptée (forcée)', rejetee: 'Rejetée' };
+%>
+<div class="container-fluid no-margin-top">
+  <% if (message) { %><div class="alert alert-<%= message.type %> mt-0" role="alert"><%= message.text %></div><% } %>
+
+  <div class="card shadow-sm mt-0">
+    <div class="card-header text-white" style="background:#1e3a5f;"><h4 class="mb-0"><i class="bi bi-exclamation-octagon me-1"></i> Envois refusés</h4></div>
+    <div class="card-body">
+      <p class="small text-muted">Ventes et versements saisis sur le téléphone d'un revendeur et refusés par le serveur à l'envoi.
+        Tant qu'un envoi attend votre décision, le revendeur <strong>ne peut pas clôturer sa journée</strong>.
+        « Forcer l'acceptation » n'existe que si les sachets sont vraiment partis (reste à vendre insuffisant, livraison de commande) :
+        l'envoi compte alors dans la journée du revendeur et l'administrateur le vérifie. Sinon, « Rejeter ».</p>
+
+      <h5>En attente de décision <span class="badge bg-danger" id="nbEnAttente"><%= attente.length %></span></h5>
+      <% if (!attente.length) { %>
+        <p class="text-muted">Aucun envoi en attente.</p>
+      <% } else { %>
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered align-middle" id="tableEnvois">
+            <thead class="table-light"><tr><th>Revendeur</th><th>Envoi</th><th>Motif du refus</th><th>Envois</th><th style="width:32%">Décision</th></tr></thead>
+            <tbody>
+              <% attente.forEach(e => { const r = e.ligne; %>
+                <tr data-envoi="<%= r.id %>">
+                  <td><%= e.revendeur %></td>
+                  <td class="small">
+                    <% if (r.type === 'vente') { %>
+                      <strong>Vente</strong> du <%= dateFR(e.date) %> — <%= e.client %><br>
+                      <%= fmt(e.quantite) %> sachets × <%= fmt(e.prix) %> F = <strong><%= fmt(e.montant) %> F</strong> (<%= e.paiement %>)
+                      <% if (e.commande) { %><br>Livraison de la commande n° <%= e.commande %><% } %>
+                      <% if (e.encaisse > 0) { %><br><span class="text-danger" data-encaisse="<%= e.encaisse %>">Le revendeur a encaissé <%= fmt(e.encaisse) %> F sur cette vente.</span><% } %>
+                    <% } else { %>
+                      <strong>Versement</strong> de <strong><%= fmt(e.montant) %> F</strong> du <%= dateFR(e.date) %><br><%= e.vente %>
+                    <% } %>
+                  </td>
+                  <td class="small"><%= r.motif %></td>
+                  <td class="small text-nowrap"><%= r.nb_envois %> fois<br>du <%= dateHeure(r.premier_envoi) %><br>au <%= dateHeure(r.dernier_envoi) %></td>
+                  <td>
+                    <% if (e.forcable) { %>
+                      <form method="POST" action="/revendeurs/envois-refuses/<%= r.id %>/forcer" class="mb-2" data-forcer="<%= r.id %>"
+                            onsubmit="return confirm('Forcer l’acceptation ? L’envoi comptera dans la journée du revendeur (l’administrateur le vérifiera).');">
+                        <button class="btn btn-sm btn-warning" type="submit"><i class="bi bi-check2-circle"></i> Forcer l'acceptation</button>
+                      </form>
+                    <% } %>
+                    <form method="POST" action="/revendeurs/envois-refuses/<%= r.id %>/rejeter" class="d-flex gap-1" data-rejeter="<%= r.id %>">
+                      <input type="text" name="motif" class="form-control form-control-sm" placeholder="Motif du rejet" required maxlength="255">
+                      <button class="btn btn-sm btn-outline-danger text-nowrap" type="submit">Rejeter</button>
+                    </form>
+                    <% if (r.type === 'vente' && e.encaisse > 0) { %>
+                      <div class="small text-muted mt-1">Si vous rejetez : récupérez les <%= fmt(e.encaisse) %> F et enregistrez la vente sur le web (Ventes).</div>
+                    <% } %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+
+      <% if (decides.length) { %>
+        <details class="mt-4">
+          <summary class="fw-semibold">Dernières décisions (50)</summary>
+          <table class="table table-sm mt-2" id="decisionsEnvois">
+            <thead class="table-light"><tr><th>Décision</th><th>Le</th><th>Par</th><th>Revendeur</th><th>Envoi</th><th>Motif</th></tr></thead>
+            <tbody>
+              <% decides.forEach(e => { const r = e.ligne; %>
+                <tr data-decision="<%= r.id %>">
+                  <td><%= STATUT[r.statut] || r.statut %></td>
+                  <td class="small text-nowrap"><%= dateHeure(r.decide_le) %></td>
+                  <td><%= e.decideur %></td>
+                  <td><%= e.revendeur %></td>
+                  <td class="small"><%= r.type === 'vente' ? `Vente de ${fmt(e.quantite)} sachets (${fmt(e.montant)} F)` : `Versement de ${fmt(e.montant)} F` %></td>
+                  <td class="small"><%= r.motif_decision || '' %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </details>
+      <% } %>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

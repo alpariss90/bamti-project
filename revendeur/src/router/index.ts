@@ -20,6 +20,20 @@ const routes: Array<RouteRecordRaw> = [
     meta: { requiresAuth: true },
   },
   {
+    // Clôture de la journée (et renvoi de la remise d'argent) — Étape 1 bis
+    path: '/cloturer',
+    name: 'cloturer',
+    component: () => import('../views/ClotureJourneePage.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    // Commandes livrées par les revendeurs : commandes disponibles, mes commandes (prendre, renoncer, livrer)
+    path: '/commandes',
+    name: 'commandes',
+    component: () => import('../views/CommandesPage.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
     path: '/ventes',
     name: 'ventes',
     component: () => import('../views/VentesPage.vue'),

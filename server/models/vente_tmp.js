@@ -56,6 +56,11 @@ module.exports = (sequelize, DataTypes) => {
     id_vente_officielle: {
       type: DataTypes.INTEGER,
       allowNull: true
+    },
+    // Livraison d'une commande prise en charge (commandes livrées par les revendeurs, F2)
+    id_commande: {
+      type: DataTypes.INTEGER,
+      allowNull: true
     }
   }, {
     tableName: 'ventes_tmp',

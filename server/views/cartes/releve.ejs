@@ -1,0 +1,78 @@
+<%- include('../partials/header') %>
+<%# Relevé de la carte client (Étape 4, fonctionnalité 9) — carteCaisseController.releve, services/carteReleve.js %>
+<%
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
+  const quand = d => new Date(d).toLocaleString('fr-FR', { timeZone: 'Africa/Niamey', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const numeroAffiche = n => `${n.slice(0, 4)} ${n.slice(4, 8)} ${n.slice(8)}`;
+  const nomClient = [titulaire.nom, titulaire.prenom].filter(Boolean).join(' ');
+%>
+<div class="container-fluid no-margin-top">
+  <div class="card shadow-sm mt-0">
+    <div class="card-header text-white" style="background:#0d4c8b;">
+      <h4 class="mb-0 text-center">Relevé de la carte — <%= nomClient %></h4>
+    </div>
+    <div class="card-body">
+      <% if (carteActive) { %><p class="no-print mb-2"><a href="/caisse-cartes/lire?numero=<%= carteActive.numero %>"><i class="bi bi-arrow-left"></i> Fiche de la carte</a></p><% } %>
+      <% if (message && message.text) { %><div class="alert alert-<%= message.type || 'info' %> no-print" data-message="1"><%= message.text %></div><% } %>
+      <%- include('../membres/_stats_periode', { action: `/caisse-cartes/releve/${titulaire.id}` }) %>
+
+      <div class="row mt-3 g-2" id="enteteReleve">
+        <div class="col-md-6">
+          <div><strong><%= nomClient %></strong><%= titulaire.telephone ? ` · ${titulaire.telephone}` : '' %></div>
+          <div class="small">Carte<%= cartes.length > 1 ? 's' : '' %> :
+            <% cartes.forEach((c, i) => { %><%= i ? ', ' : '' %><span class="font-monospace"><%= numeroAffiche(c.numero) %></span><%= c.actif ? '' : ' (remplacée)' %><% }) %>
+          </div>
+          <div class="small text-muted">Période : <%= periode.libelle %></div>
+        </div>
+        <div class="col-md-6">
+          <table class="table table-sm table-bordered mb-0" id="totauxReleve">
+            <tr><th>Solde au début</th><td class="text-end" data-solde-debut="<%= soldeDebut %>"><%= fmt(soldeDebut) %></td></tr>
+            <tr><th>Chargé</th><td class="text-end" data-charge="<%= total.charge %>">+ <%= fmt(total.charge) %> <span class="small text-muted">(<%= fmt(total.paye) %> F payés)</span></td></tr>
+            <tr><th>Retiré</th><td class="text-end" data-retire="<%= total.retire %>">− <%= fmt(total.retire) %></td></tr>
+            <tr class="table-primary"><th>Solde à la fin</th><td class="text-end fw-bold" data-solde-fin="<%= soldeFin %>"><%= fmt(soldeFin) %> sachets</td></tr>
+          </table>
+        </div>
+      </div>
+
+      <% if (!lignes.length) { %>
+        <p class="text-muted mt-3 mb-0">Aucune opération sur la période.</p>
+      <% } else { %>
+        <div class="table-responsive mt-3">
+          <table class="table table-sm table-bordered align-middle" id="lignesReleve">
+            <thead class="table-light">
+              <tr><th>Date</th><th>Opération</th><th class="text-end">Entrée</th><th class="text-end">Sortie</th><th class="text-end">Solde</th><th>Par</th><th class="no-print"></th></tr>
+            </thead>
+            <tbody>
+              <% lignes.forEach(l => { %>
+                <tr data-ligne="<%= l.mouvement.id %>" data-type="<%= l.mouvement.type %>" class="<%= l.annulee ? 'text-muted' : '' %>">
+                  <td class="text-nowrap small"><%= quand(l.mouvement.date_operation) %></td>
+                  <td>
+                    <%= l.libelle %><% if (l.detail) { %> <span class="small text-muted">— <%= l.detail %></span><% } %>
+                    <% if (l.annulee) { %><span class="badge bg-secondary ms-1" data-annulee="1">annulé</span><% } %>
+                  </td>
+                  <td class="text-end"><%= l.entree ? `+ ${fmt(l.entree)}` : '' %></td>
+                  <td class="text-end"><%= l.sortie ? `− ${fmt(l.sortie)}` : '' %></td>
+                  <td class="text-end fw-semibold"><%= fmt(l.solde) %></td>
+                  <td class="small"><%= l.auteur || '' %></td>
+                  <td class="no-print text-nowrap">
+                    <% if (l.mouvement.type === 'chargement') { %><a class="btn btn-sm btn-outline-primary" href="/caisse-cartes/recu/<%= l.mouvement.id %>"><i class="bi bi-printer"></i> Reçu</a><% } %>
+                    <% if (peutAnnulerChargement && l.annulable) { %>
+                      <form method="POST" action="/caisse-cartes/chargement/<%= l.mouvement.id %>/annuler" class="d-inline-flex gap-1 ms-1" data-annuler-chargement="<%= l.mouvement.id %>"
+                            onsubmit="return confirm('Annuler ce chargement ? La vente sera annulée et il faudra rendre l’argent au titulaire.');">
+                        <input type="hidden" name="retour" value="<%= retour %>">
+                        <input type="text" name="motif" class="form-control form-control-sm" placeholder="Motif" required maxlength="255">
+                        <button class="btn btn-sm btn-outline-danger" type="submit">Annuler</button>
+                      </form>
+                    <% } %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+      <p class="small text-muted mb-0">Le solde est en sachets : il ne change pas si le prix change. Les sachets d'un bon sortent de l'usine quand le bon est présenté.</p>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

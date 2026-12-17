@@ -11,3 +11,4 @@ router.post('/valider', salaireController.validerSalaires);
 router.post('/execute', salaireController.execute);
 
 module.exports = router;
+ 

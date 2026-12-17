@@ -33,6 +33,12 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.INTEGER,
       allowNull: true
     },
+    // Annulation d'une perte par l'admin : ce mouvement (inverse) annule le mouvement n° id_mouvement_annule
+    id_mouvement_annule: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      unique: true
+    },
     // Qui a fait le mouvement
     id_user: {
       type: DataTypes.INTEGER,
@@ -57,7 +63,11 @@ module.exports = (sequelize, DataTypes) => {
     motif: {
       type: DataTypes.STRING,
       allowNull: true
-    }
+    },
+    // Vérification de l'anomalie par l'admin (page « À vérifier », Étape 2 F9) : qui, quand, ce qu'il a constaté
+    anomalie_verifiee_par: { type: DataTypes.INTEGER, allowNull: true },
+    anomalie_verifiee_le: { type: DataTypes.DATE, allowNull: true },
+    anomalie_commentaire: { type: DataTypes.STRING(500), allowNull: true }
   }, {
     tableName: 'mouvements_stock',
     timestamps: true

@@ -176,7 +176,7 @@ describe('envoi au serveur', () => {
         acceptes: { clients: payload.clients.map((c) => c.uuid), ventes: payload.ventes.map((v) => v.uuid), paiements: payload.paiements.map((p) => p.uuid) }, erreurs: [] } };
     };
     const res = await dataStore.syncPendingData('jeton');
-    expect(res).toEqual({ synced: 3, errors: [] });
+    expect(res).toMatchObject({ synced: 3, errors: [], refusees: 0, rejetes: [] });
     expect(dataStore.getPendingCount()).toBe(0);
     expect(dataStore.state.ventes).toHaveLength(1);
     expect(dataStore.state.ventes[0]).toMatchObject({ id: 500, statut: 'envoyee' });

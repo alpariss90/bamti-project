@@ -3,7 +3,7 @@
 const crypto = require('crypto');
 const { viderBase, connecterWeb, connecterMobile, creerClient, request, app, db, fermer } = require('../helpers/base');
 
-const { Revendeur, Client, ClientTmp, ClientClientTmp, Vente, VenteTmp, Paiement, PaiementTmp } = db;
+const { Revendeur, Client, ClientTmp, ClientClientTmp, Vente, VenteTmp, Paiement, PaiementTmp, JourneeRevendeur, ChargementRevendeur } = db;
 
 const D1 = '2026-01-05';
 const D2 = '2026-01-06';
@@ -20,7 +20,18 @@ beforeEach(async () => {
   mobile = await connecterMobile();
   revendeur = await Revendeur.create({ nom: 'Test', prenom: 'Revendeur', id_user: mobile.user.id, gain_par_sachet: 5 });
   clientGuichet = await creerClient();
+  // Étape 1 bis : une vente n'est acceptée que sur une journée chargée (services/journeeRevendeur.js)
+  for (const date of [D1, D2]) await journeeChargee(date);
 });
+
+// Journée du revendeur ouverte et chargée (1 000 sachets) à une date
+async function journeeChargee(date) {
+  const journee = await JourneeRevendeur.create({ id_user: mobile.user.id, date_journee: date });
+  await ChargementRevendeur.create({
+    id_journee: journee.id, quantite_demandee: 1000, quantite: 1000, bonus: 0, statut: 'chargee', id_user_demande: mobile.user.id,
+  });
+  return journee;
+}
 
 afterAll(fermer);
 
@@ -30,8 +41,17 @@ const envoyer = (corps, token = mobile.token) =>
 const recharger = async () =>
   (await request(app).get('/api/mobile/restore').set('Authorization', `Bearer ${mobile.token}`)).body.data;
 
-const valider = (date) =>
-  admin.agent.post('/revendeurs/sync').type('form').send({ id_revendeur: revendeur.id, date_sync: date });
+// Étape 1 bis : la validation à la main ne vaut plus que pour les ANCIENNES données (date sans journée revendeur).
+// On simule donc des données envoyées avant la journée du revendeur en retirant les journées avant de valider.
+async function sansJournee() {
+  await ChargementRevendeur.destroy({ where: {} });
+  await JourneeRevendeur.destroy({ where: {} });
+}
+
+const valider = async (date) => {
+  await sansJournee();
+  return admin.agent.post('/revendeurs/sync').type('form').send({ id_revendeur: revendeur.id, date_sync: date });
+};
 
 // Nouveau client C, deux ventes identiques V1/V2 payées, une vente à crédit V3 (client du guichet)
 function premierLot() {
@@ -133,6 +153,7 @@ describe('validation par l\'admin', () => {
   test('tableau « En attente de validation » puis validation du jour', async () => {
     const { ids, corps } = premierLot();
     await envoyer(corps);
+    await sansJournee();
     const page = await admin.agent.get('/revendeurs/sync');
     expect(page.text).toContain('En attente de validation');
     expect(page.text).toContain('Revendeur Test');
@@ -165,9 +186,10 @@ describe('validation par l\'admin', () => {
 
   test('versement sur une vente pas encore validée : reste en attente', async () => {
     const V = uuid();
-    await envoyer({ ventes: [{ uuid: V, id_client: clientGuichet.id, type_vente: 'usine', quantite: 10, prix_unitaire: 25, type_paiement: 'echellonner', date_vente: D2 }] });
-    await envoyer({ paiements: [{ uuid: uuid(), vente_uuid: V, montant: 100, date: D1, observation: null }] });
-    const page = await valider(D1);
+    // (depuis le 2026-12-12, un versement ne peut plus être daté d'avant sa vente : vente le 05, versement le 06)
+    await envoyer({ ventes: [{ uuid: V, id_client: clientGuichet.id, type_vente: 'usine', quantite: 10, prix_unitaire: 25, type_paiement: 'echellonner', date_vente: D1 }] });
+    await envoyer({ paiements: [{ uuid: uuid(), vente_uuid: V, montant: 100, date: D2, observation: null }] });
+    const page = await valider(D2);
     expect(page.text).toMatch(/restent en attente/);
     expect(await Paiement.count()).toBe(0);
   });
@@ -181,6 +203,7 @@ describe('validation par l\'admin', () => {
     expect(data.clients.find((c) => c.id === lien.id_client).uuid).toBe(ids.C);
 
     const V5 = uuid();
+    await journeeChargee(D2); // la validation précédente a retiré les journées (anciennes données)
     await envoyer({ ventes: [{ uuid: V5, client_uuid: ids.C, type_vente: 'usine', quantite: 5, prix_unitaire: 25, type_paiement: 'total', date_vente: D2 }] });
     await valider(D2);
     expect(await Client.count()).toBe(2);
@@ -195,5 +218,36 @@ describe('validation par l\'admin', () => {
     await valider(D1);
     expect(await Vente.count()).toBe(3);
     expect(await Paiement.count()).toBe(3);
+  });
+});
+
+// Date du téléphone fausse (2026-12-12) : vente ou versement daté dans le futur, versement daté d'avant sa vente.
+// Une date passée reste acceptée (envoi en retard, journée oubliée, ancienne dette).
+describe('dates du téléphone', () => {
+  const { aujourdhui, ajouterJours } = require('../../services/rapport/periode');
+  const venteDu = (u, date) => ({ uuid: u, id_client: clientGuichet.id, type_vente: 'usine', quantite: 10, prix_unitaire: 25, type_paiement: 'echellonner', date_vente: date });
+  const versement = (u, venteUuid, date) => ({ uuid: u, vente_uuid: venteUuid, montant: 50, date, observation: null });
+
+  test('vente datée de demain : refusée (« vérifiez la date du téléphone »)', async () => {
+    const demain = ajouterJours(aujourdhui(), 1);
+    await journeeChargee(demain); // même chargé ce jour-là : la date seule suffit à refuser
+    const res = await envoyer({ ventes: [venteDu(uuid(), demain)] });
+    expect(res.body.resultats.ventes).toBe(0);
+    expect(res.body.resultats.erreurs[0]).toMatch(/date dans le futur : vérifiez la date du téléphone/);
+    expect(await VenteTmp.count()).toBe(0);
+  });
+
+  test('versement : refusé daté de demain ou d’avant la vente ; accepté à une date passée après la vente', async () => {
+    const V = uuid();
+    await envoyer({ ventes: [venteDu(V, D1)] });
+    const res = await envoyer({ paiements: [
+      versement(uuid(), V, ajouterJours(aujourdhui(), 1)),
+      versement(uuid(), V, '2026-01-04'), // la veille de la vente
+      versement(uuid(), V, D2), // le lendemain de la vente (ancienne dette payée plus tard) : accepté
+    ] });
+    expect(res.body.resultats.paiements).toBe(1);
+    expect(res.body.resultats.erreurs.join(' | ')).toMatch(/date dans le futur : vérifiez la date du téléphone/);
+    expect(res.body.resultats.erreurs.join(' | ')).toMatch(/date avant celle de la vente/);
+    expect(await PaiementTmp.count({ where: { date: D2 } })).toBe(1);
   });
 });

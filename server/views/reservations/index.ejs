@@ -91,7 +91,7 @@
             </thead>
             <tbody>
               <% reservations.forEach((r, i) => { %>
-                <tr id="resv-<%= r.id %>">
+                <tr id="resv-<%= r.id %>" data-bon="<%= JSON.stringify((typeof bons !== 'undefined' && bons && bons[r.id]) || null) %>">
                   <td><%= i + 1 %></td>
                   <td class="fw-semibold"><%= r.nom_prenom %></td>
                   <td><%= r.telephone || '-' %></td>
@@ -106,6 +106,7 @@
                     <% } else { %>
                       <span class="badge bg-warning text-dark"><i class="bi bi-clock me-1"></i>Non livré</span>
                     <% } %>
+                    <%- include('../partials/bon_reservation', { bon: (typeof bons !== 'undefined' && bons) ? bons[r.id] : null }) %>
                   </td>
                   <td>
                     <div class="d-flex gap-1 flex-wrap">
@@ -203,6 +204,7 @@
   <input type="hidden" name="date_livraison" id="hid_date">
 </form>
 
+<script src="/js/bon-qr.js"></script>
 <script>
 // Mise à jour montant en temps réel
 function majMontant() {
@@ -260,6 +262,8 @@ function imprimerReservation(id) {
   const row = document.querySelector('#resv-' + id);
   if (!row) return;
   const d = Array.from(row.children).map(td => td.innerText.trim());
+  // Bon d'enlèvement (stock réel) : QR imprimé pour la sortie des sachets au magasin (/js/bon-qr.js)
+  const bon = JSON.parse(row.dataset.bon || 'null');
   const dateImp = new Date().toLocaleDateString('fr-FR');
 
   const w = window.open('', '_blank');
@@ -292,14 +296,15 @@ function imprimerReservation(id) {
       <tr><th>Montant total</th><td><strong>${d[6]} F</strong></td></tr>
       <tr><th>Date de livraison</th><td>${d[7]}</td></tr>
     </table>
+    ${cadreBonQr(bon)}
     <div class="signature">
       <div><p>________________________</p><p><strong>Signature Client</strong></p></div>
       <div><p>________________________</p><p><strong>Signature Caissière</strong><br><%= currentUser.nom %></p></div>
     </div>
     <footer>Merci pour votre confiance — © Entreprise BAMTI</footer>
+    <script>window.onload = function () { window.focus(); window.print(); };<\/script>
     </body></html>`);
   w.document.close();
-  w.print();
 }
 </script>
 

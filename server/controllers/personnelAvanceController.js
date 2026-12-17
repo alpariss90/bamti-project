@@ -1,5 +1,6 @@
 const db = require('../models');
 const { Personnel, MontantPersonnel, PersonnelAvance, Salaire } = db;
+const releveSalaire = require('../services/releveSalaire');
 
 const TYPES_AVANCE = ['credit', 'gratification', 'retenue', 'jours_non_payes'];
 
@@ -24,9 +25,23 @@ exports.list = async (req, res) => {
       order: [['nom', 'ASC']]
     });
 
+    // Relevés de salaire du mois choisi (bloc « Relevés du mois »)
+    let releves = { periode: null, releves: [], genere: false };
+    let erreurReleve = null;
+    try {
+      releves = await releveSalaire.relevesDuMois({ mois: req.query.mois_releve, annee: req.query.annee_releve });
+    } catch (e) {
+      if (!(e instanceof releveSalaire.ErreurReleveSalaire)) throw e;
+      erreurReleve = e.message;
+      releves = await releveSalaire.relevesDuMois();
+    }
+
     res.render('personnel_avance/index', { 
       avances, 
       personnels,          
+      releves,
+      erreurReleve,
+      moisFr: releveSalaire.MOIS_FR,
       message: req.flash('message')[0] || null, 
       pageTitle: 'Gestion des avances du personnel' 
     });
@@ -101,3 +116,20 @@ exports.create = async (req, res) => {
     return redirectWithMessage(req, res, 'Erreur lors de la création de l’avance.', 'danger');
   }
 };
+
+// ── Relevé de salaire du mois (impression A5) ─────────────────────────────────────
+// GET /personnel_avance/releve/:id?mois=&annee= : un agent ; GET /personnel_avance/releves?mois=&annee= : tous
+async function imprimerReleves(req, res, idPersonnel) {
+  try {
+    const r = await releveSalaire.relevesDuMois({ mois: req.query.mois, annee: req.query.annee, idPersonnel });
+    if (!r.releves.length) return redirectWithMessage(req, res, 'Aucun agent pour ce mois.', 'warning');
+    return res.render('personnel_avance/releve', { ...r, moisFr: releveSalaire.MOIS_FR });
+  } catch (err) {
+    if (err instanceof releveSalaire.ErreurReleveSalaire) return redirectWithMessage(req, res, err.message, 'danger');
+    console.error('Erreur relevé de salaire :', err);
+    return redirectWithMessage(req, res, 'Erreur lors de la préparation du relevé de salaire.', 'danger');
+  }
+}
+
+exports.releve = (req, res) => imprimerReleves(req, res, req.params.id);
+exports.releves = (req, res) => imprimerReleves(req, res, null);

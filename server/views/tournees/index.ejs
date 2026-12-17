@@ -1,0 +1,76 @@
+<%- include('../partials/header') %>
+<%# Suivi des tournées (Étape 3, fonctionnalité 7) — controllers/suiviTourneeController.js %>
+<%
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
+  const dateFR = d => String(d).slice(0, 10).split('-').reverse().join('/');
+  const STATUT = { preparee: ['Pas encore partie', 'secondary'], partie: ['Partie', 'warning text-dark'], rentree: ['Rentrée', 'success'], annulee: ['Annulée', 'danger'] };
+%>
+<div class="container-fluid no-margin-top">
+  <% if (message) { %><div class="alert alert-<%= message.type %> mt-0" role="alert"><%= message.text %></div><% } %>
+
+  <div class="card shadow-sm mt-0">
+    <div class="card-header text-white" style="background:#1e3a5f;"><h4 class="mb-0"><i class="bi bi-truck me-1"></i> Tournées de livraison</h4></div>
+    <div class="card-body">
+      <form class="row g-2 align-items-end mb-3" method="GET" action="/tournees/index">
+        <div class="col-auto"><label class="form-label small mb-0">Du</label><input type="date" class="form-control form-control-sm" name="du" value="<%= filtres.du %>"></div>
+        <div class="col-auto"><label class="form-label small mb-0">Au</label><input type="date" class="form-control form-control-sm" name="au" value="<%= filtres.au %>"></div>
+        <div class="col-auto">
+          <label class="form-label small mb-0">Type</label>
+          <select class="form-select form-select-sm" name="type">
+            <option value="">Tous</option>
+            <option value="commande" <%= filtres.type === 'commande' ? 'selected' : '' %>>Commandes</option>
+            <option value="reservation" <%= filtres.type === 'reservation' ? 'selected' : '' %>>Réservations</option>
+          </select>
+        </div>
+        <div class="col-auto">
+          <label class="form-label small mb-0">Statut</label>
+          <select class="form-select form-select-sm" name="statut">
+            <option value="">Tous</option>
+            <% Object.entries(STATUT).forEach(([v, [l]]) => { %><option value="<%= v %>" <%= filtres.statut === v ? 'selected' : '' %>><%= l %></option><% }) %>
+          </select>
+        </div>
+        <div class="col-auto"><button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-funnel"></i> Filtrer</button></div>
+      </form>
+      <p class="small text-muted">Une tournée <strong>partie un jour d'avant et pas rentrée</strong> apparaît toujours, en rouge : ses bons sont bloqués et ses sachets sont dehors sans contrôle.</p>
+
+      <% if (!lignes.length) { %>
+        <p class="text-muted">Aucune tournée sur cette période.</p>
+      <% } else { %>
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered table-hover align-middle" id="tableTournees">
+            <thead class="table-light">
+              <tr><th>N° de feuille</th><th>Type</th><th>Date</th><th>Chauffeur</th><th>Véhicule</th><th class="text-end">Clients</th>
+                <th class="text-end">Prévu</th><th class="text-end">Chargé</th><th class="text-end">Livré</th><th class="text-end">Revenu</th><th>Statut</th></tr>
+            </thead>
+            <tbody>
+              <% lignes.forEach(({ t, totaux, retard }) => { const s = STATUT[t.statut]; %>
+                <tr class="<%= retard ? 'table-danger' : '' %>" data-tournee="<%= t.code %>">
+                  <td class="text-nowrap"><a href="/tournees/<%= t.id %>" class="fw-semibold"><%= formaterCode(t.code) %></a></td>
+                  <td><%= t.type === 'reservation' ? 'Réservations' : 'Commandes' %></td>
+                  <td><%= dateFR(t.date_tournee) %></td>
+                  <td><%= t.livreur %></td>
+                  <td><%= t.immatriculation || '-' %></td>
+                  <td class="text-end"><%= totaux.lignes %></td>
+                  <td class="text-end"><%= fmt(totaux.prevu) %></td>
+                  <td class="text-end"><%= t.statut === 'preparee' || t.statut === 'annulee' ? '-' : fmt(totaux.charge) %></td>
+                  <td class="text-end fw-semibold"><%= t.statut === 'rentree' ? fmt(totaux.livre) : '-' %></td>
+                  <td class="text-end"><%= t.statut === 'rentree' ? fmt(totaux.ramene) : '-' %></td>
+                  <td class="text-nowrap">
+                    <span class="badge bg-<%= s[1] %>"><%= s[0] %></span>
+                    <% if (retard) { %><span class="badge bg-danger" data-retard="1">En retard</span><% } %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+            <tfoot class="table-light fw-semibold">
+              <tr><td colspan="6" class="text-end">Total (<%= lignes.length %> tournée<%= lignes.length > 1 ? 's' : '' %>)</td>
+                <td class="text-end"><%= fmt(total.prevu) %></td><td class="text-end"><%= fmt(total.charge) %></td>
+                <td class="text-end"><%= fmt(total.livre) %></td><td class="text-end"><%= fmt(total.ramene) %></td><td></td></tr>
+            </tfoot>
+          </table>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

@@ -8,6 +8,8 @@ var logger = require('morgan');
 // ── API Mobile : routes JWT ───────────────────────────────────────────────────
 const mobileAuthRoutes = require('./routes/api/auth');
 const mobileDataRoutes = require('./routes/api/mobile');
+const { heureServeur } = require('./middleware/heureServeur');
+const scanRoutes = require('./routes/api/scan');
 
 // 🔗 Import des modèles et initialisation Sequelize
 require('./models'); // <--- Cela lance la synchro automatiquement
@@ -41,8 +43,16 @@ const reservationRouter = require('./routes/reservation');
 const rapportRouter = require('./routes/rapport');
 const logRouter = require('./routes/log');
 const caisseRouter = require('./routes/caisse');
+const carteRouter = require('./routes/carte');
+const membreRouter = require('./routes/membre');
+const retraitRouter = require('./routes/retrait');
+const bonRouter = require('./routes/bon');
+const perteRouter = require('./routes/perte');
+const inventaireRouter = require('./routes/inventaire');
+const journeeRevendeurRouter = require('./routes/journeeRevendeur');
 
 const sessionUser = require('./middleware/sessionUser');
+const serviceUsineWeb = require('./middleware/serviceUsineWeb');
 // Droits par profil : voir config/permissions.js
 const { autorise } = require('./middleware/autorise');
 
@@ -83,6 +93,8 @@ app.use(session({
 const flash = require('connect-flash');
 app.use(flash());
 app.use(sessionUser);
+// Services de l'usine (2026-12-12) : action web du profil usine seulement pendant son service ouvert
+app.use(serviceUsineWeb);
 
 // view engine setup
 app.set('views', path.join(__dirname, 'views'));
@@ -97,8 +109,12 @@ app.use((req, res, next) => {
 });
 
 // ── Routes API Mobile (JWT — sans session, sans contrôle de profil) ───────────────────
+// Heure et fuseau du serveur dans chaque réponse : l'application revendeur contrôle l'horloge du téléphone (2026-12-12)
+app.use('/api/mobile', heureServeur);
 app.use('/api/mobile/auth', mobileAuthRoutes);
 app.use('/api/mobile',      mobileDataRoutes);
+// Application de scan (Étape 2) : usine et gestionnaire, jeton « scan » (middleware/authScan.js)
+app.use('/api/scan',        scanRoutes);
 
 app.use('/login', loginRoutes);
 app.use('/', autorise('accueil'), indexRouter);
@@ -130,6 +146,21 @@ app.use('/reservations', autorise('reservations'), reservationRouter);
 app.use('/rapports', autorise('rapports'), rapportRouter);
 app.use('/logs', autorise('logs'), logRouter);
 app.use('/caisse', autorise('caisse'), caisseRouter);
+app.use('/cartes', autorise('cartes'), carteRouter);
+app.use('/membres', autorise('membres'), membreRouter);
+app.use('/retrait', autorise('stock.scanner'), retraitRouter);
+app.use('/bons', autorise('stock.bons'), bonRouter);
+app.use('/pertes', autorise('stock.pertes'), perteRouter);
+app.use('/inventaires', autorise('stock.inventaires'), inventaireRouter);
+app.use('/journees-revendeur', autorise('journees_revendeur'), journeeRevendeurRouter);
+// Suivi des tournées de livraison (Étape 3, fonctionnalité 7)
+app.use('/tournees', autorise('tournees.suivi'), require('./routes/tournees'));
+// Suivi des bonus clients (F6, 2026-12-17) : admin seulement
+app.use('/bonus', autorise('bonus.suivi'), require('./routes/bonus'));
+// Lire une carte à la caisse (Étape 4, fonctionnalité 2)
+app.use('/caisse-cartes', autorise('cartes.lire'), require('./routes/carteCaisse'));
+// Services de l'usine (2026-12-12) : ouvrir, confirmer la fermeture, historique
+app.use('/services-usine', autorise('services_usine'), require('./routes/serviceUsine'));
 
 // catch 404 and forward to error handler
 /*app.use(function(req, res, next) {

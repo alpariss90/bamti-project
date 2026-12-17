@@ -53,5 +53,20 @@ test('un revendeur n\'a accès à aucune page web', async () => {
   const user = await creerUtilisateur('revendeur');
   const agent = request.agent(app);
   await agent.post('/login').type('form').send({ login: user.login, password: MOT_DE_PASSE });
-  expect((await agent.get('/ventes/index')).headers.location).toBe('/dashboard/index');
+  expect((await agent.get('/ventes/index')).headers.location).toBe('/login');
+  // Déconnecté : il ne tourne pas en rond entre les pages refusées
+  expect((await agent.get('/')).headers.location).toBe('/login');
+});
+
+// Contrôle de l'horloge du téléphone (2026-12-12) : chaque réponse de l'API revendeur porte l'heure et le fuseau du serveur
+test('connexion, erreurs et données : heure et fuseau du serveur dans la réponse', async () => {
+  const user = await creerUtilisateur('revendeur');
+  const res = await connexion(user.login);
+  expect(Math.abs(Date.parse(res.body.heure_serveur) - Date.now())).toBeLessThan(60000);
+  expect(typeof res.body.fuseau_minutes).toBe('number');
+  expect((await connexion(user.login, 'faux')).body.heure_serveur).toBeTruthy();
+  expect((await request(app).get('/api/mobile/restore')).body.heure_serveur).toBeTruthy();
+  const mobile = await connecterMobile();
+  const journee = await request(app).get('/api/mobile/journee').set('Authorization', `Bearer ${mobile.token}`);
+  expect(journee.body.heure_serveur).toBeTruthy();
 });

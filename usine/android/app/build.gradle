@@ -1,0 +1,76 @@
+apply plugin: 'com.android.application'
+
+// Signature de l'APK de production (fonctionnalité 10) : clé propre à « BAMTI Usine », décrite dans
+// android/keystore.properties (storeFile, storePassword, keyAlias, keyPassword). Ce fichier et la clé (.jks) ne vont
+// JAMAIS dans Git : en garder deux copies sûres. Même clé à chaque version, sinon la tablette refuse la mise à jour.
+def proprietesCle = new Properties()
+def fichierCle = rootProject.file('keystore.properties')
+if (fichierCle.exists()) {
+    fichierCle.withInputStream { proprietesCle.load(it) }
+}
+
+android {
+    namespace = "com.bamti.usine"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.bamti.usine"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName "1.0"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        release {
+            if (fichierCle.exists()) {
+                storeFile rootProject.file(proprietesCle['storeFile'])
+                storePassword proprietesCle['storePassword']
+                keyAlias proprietesCle['keyAlias']
+                keyPassword proprietesCle['keyPassword']
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (fichierCle.exists()) {
+                signingConfig signingConfigs.release
+            }
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

@@ -13,7 +13,7 @@ module.exports = (sequelize, DataTypes) => {
       unique: true
     },
     origine_type: {
-      type: DataTypes.ENUM('vente', 'commande', 'reservation', 'ticket', 'carte_famille', 'carte_prepaye'),
+      type: DataTypes.ENUM('vente', 'commande', 'reservation', 'ticket', 'carte_famille', 'carte_prepaye', 'revendeur'),
       allowNull: false
     },
     // Référence libre vers la table d'origine (pas de contrainte FK)
@@ -38,6 +38,13 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.INTEGER,
       allowNull: false
     },
+    // Bonus clients (2026-12-17) : sachets offerts compris dans quantite_due (vente, ticket) ; 0 sinon.
+    // Le bonus du chargement d'un revendeur n'y est pas noté (il a son propre suivi : chargements_revendeur.bonus).
+    bonus: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0
+    },
     // Diminue en cas de retour de sachets
     quantite_enlevee: {
       type: DataTypes.INTEGER,
@@ -45,7 +52,7 @@ module.exports = (sequelize, DataTypes) => {
       defaultValue: 0
     },
     statut: {
-      type: DataTypes.ENUM('ouvert', 'partiel', 'solde', 'annule'),
+      type: DataTypes.ENUM('ouvert', 'partiel', 'solde', 'annule', 'cloture'),
       allowNull: false,
       defaultValue: 'ouvert'
     },

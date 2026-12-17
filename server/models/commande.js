@@ -44,6 +44,26 @@ module.exports = (sequelize, DataTypes) => {
     observation_livraison: {
       type: DataTypes.STRING(255),
       allowNull: true
+    },
+    // Prise en charge par un revendeur (commandes livrées par les revendeurs, F1) : il la livre avec ses propres
+    // sachets ; la quantité est réservée dans son reste à vendre. Vide = libre.
+    id_revendeur_prise: {
+      type: DataTypes.INTEGER,
+      allowNull: true
+    },
+    date_prise: {
+      type: DataTypes.DATE,
+      allowNull: true
+    },
+    // Quantité réservée au moment de la prise en charge (reste du bon de la commande)
+    quantite_prise: {
+      type: DataTypes.INTEGER,
+      allowNull: true
+    },
+    // Vente du revendeur (reçue du téléphone, ventes_tmp) qui a livré la commande (fonctionnalité 2)
+    id_vente_tmp: {
+      type: DataTypes.INTEGER,
+      allowNull: true
     }
   }, {
     tableName: 'commandes',

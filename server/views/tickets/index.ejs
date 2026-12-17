@@ -32,6 +32,13 @@
           <input type="number" class="form-control" id="quantite" name="quantite" min="1" value="1" required>
         </div>
 
+        <!-- Bonus clients F3 : à partir de 50 sachets, vide et obligatoire (0 s'il n'y en a pas), jamais pour « Anonyme » -->
+        <div class="col-md-2 d-none" id="bonusGroup">
+          <label for="bonus" class="form-label">Bonus (sachets offerts)</label>
+          <input type="number" class="form-control" id="bonus" name="bonus" min="0" step="1">
+          <div class="form-text small" id="bonusAide"></div>
+        </div>
+
         <div class="col-md-2">
           <label for="nom_chauffeur" class="form-label">Nom chauffeur</label>
           <input type="text" class="form-control" id="nom_chauffeur" name="nom_chauffeur"  required>
@@ -42,7 +49,7 @@
           <label for="marque_voiture" class="form-label">Marque voiture</label>
           <input type="text" class="form-control" id="marque_voiture" name="marque_voiture"  required>
         </div>
-     <!--   
+     <!--
         <div class="col-md-2">
           <label for="statut" class="form-label">Statut</label>
           <select class="form-control" id="statut" name="statut" required>
@@ -104,13 +111,14 @@
             </tr>
           </thead>
           <tbody>
-            <% tickets.forEach((ticket, index) => { %>
+            <% tickets.forEach((ticket, index) => { const b = bons[ticket.id]; %>
               <% if (currentUser && ticket.statut != 'VENTE EFFECTUEE') { %>
-               <tr id="ticket-<%= ticket.id %>">
+               <tr id="ticket-<%= ticket.id %>" data-ticket="<%= ticket.id %>">
                 <th scope="row"><%= index + 1 %></th>
                 <td><%= ticket.Client ? ticket.Client.nom + ' ' + ticket.Client.prenom : '-' %></td>
-                <td><%= ticket.quantite %></td>
-               
+                <td><%= ticket.quantite %><% if (ticket.bonus > 0) { %> <span class="badge bg-success" title="Sachets offerts en plus">+ <%= ticket.bonus %> bonus</span><% } %>
+                  <% if (b) { %><div class="small text-muted text-nowrap" data-bon="<%= b.code %>">Bon <%= formaterCode(b.code) %> · retiré <%= b.retire %><%= ticket.bonus > 0 ? ` / ${b.du}` : '' %></div><% } %></td>
+
                <td><%= ticket.nom_chauffeur %></td>
                <td><%= ticket.marque_voiture %></td>
                 <td>
@@ -131,35 +139,45 @@
                     <ul class="dropdown-menu dropdown-menu-end">
                           <% if (currentUser && currentUser.profil === 'caissier' && ticket.statut =='NON LIVRE') { %>
                       <li>
-                        <a class="dropdown-item text-warning" href="#" onclick='showSnackbarvalider(<%= ticket.id %>, "<%= ticket.Client ? ticket.Client.nom : "" %>")'>
-                          <i class="bi bi-pencil"></i> Livré
+                        <a class="dropdown-item text-warning" href="#" data-action="<%= b ? 'remettre' : 'livre' %>" onclick='showSnackbarvalider(<%= ticket.id %>, "<%= ticket.Client ? ticket.Client.nom : "" %>", <%= b ? "true" : "false" %>, "<%= ticket.nom_chauffeur %>", "<%= ticket.marque_voiture %>")'>
+                          <i class="bi bi-<%= b ? 'qr-code' : 'pencil' %>"></i> <%= b ? 'Remettre le bon' : 'Livré' %>
                         </a>
                       </li>
                           <% }%>
-                        <% if (currentUser && currentUser.profil === 'caissier' && ticket.statut != 'NON LIVRE') { %>
+                        <% if (b && ticket.statut != 'NON LIVRE') { %>
+                      <li>
+                        <a class="dropdown-item" href="/tickets/<%= ticket.id %>/bon" data-action="reimprimer"><i class="bi bi-printer"></i> Réimprimer le bon</a>
+                      </li>
+                        <% } %>
+                        <% if (!b && currentUser && currentUser.profil === 'caissier' && ticket.statut != 'NON LIVRE') { %>
                       <li>
                         <button  class="btn btn-secondary " onclick="imprimerTicket(<%= ticket.id %>)">
                 <i class="bi bi-printer"></i> print
                 </button>
-                       
+
                       </li>
                       <% }%>
-<% if (peut('tickets.gerer') && ticket.statut == 'NON LIVRE') { %>
+<% if (peut('tickets.gerer') && (b ? b.retire === 0 && b.statut === 'ouvert' : ticket.statut == 'NON LIVRE')) { %>
                       <li>
-                        <a class="dropdown-item text-danger" href="#" onclick='showSnackbar(<%= ticket.id %>, "<%= ticket.Client ? ticket.Client.nom : "" %>")'>
-                          <i class="bi bi-trash"></i> Supprimer
+                        <a class="dropdown-item text-danger" href="#" data-action="<%= b ? 'annuler' : 'supprimer' %>" onclick='showSnackbar(<%= ticket.id %>, "<%= ticket.Client ? ticket.Client.nom : "" %>", <%= b ? "true" : "false" %>)'>
+                          <i class="bi bi-<%= b ? 'x-circle' : 'trash' %>"></i> <%= b ? 'Annuler' : 'Supprimer' %>
                         </a>
                       </li>
                       <% }%>
 
-                      <% if (peut('tickets.gerer') && ticket.statut != 'NON LIVRE') { %>
+                      <% if (peut('tickets.gerer') && (b ? b.retire > 0 : ticket.statut != 'NON LIVRE')) { %>
                       <li>
                         <a class="dropdown-item text-success" href="#"
                            data-id="<%= ticket.id %>"
                            data-numero="<%= index + 1 %>"
                            data-client="<%= ticket.Client ? ticket.Client.nom : '' %>"
-                           data-quantite="<%= ticket.quantite %>"
-                           data-total="<%= ticket.quantite * prixUnitaireTicket %>"
+                           <%# Bonus clients F3 : on paie le retiré sans dépasser la quantité achetée (le reste est du bonus) %>
+                           <% const paye = b ? Math.min(b.retire, ticket.quantite) : ticket.quantite; %>
+                           data-quantite="<%= paye %>"
+                           data-total="<%= paye * prixUnitaireTicket %>"
+                           <% if (b && b.retire > ticket.quantite) { %>data-bonus="<%= b.retire - ticket.quantite %>"<% } %>
+                           <% if (b && b.retire < b.du) { %>data-abandon="<%= b.du - b.retire %>"<% } %>
+                           data-action="vente"
                            onclick="ouvrirVenteTicket(this); return false;">
                           <i class="bi bi-check"></i> Effectuer vente
                         </a>
@@ -168,13 +186,13 @@
 
 
                     </ul>
-                  </div>  
+                  </div>
                 </td>
               </tr>
               <% }%>
             <% }) %>
 
-             
+
           </tbody>
         </table>
 		   <br /><br /><br /><br /><br /><br /><br /><br /><br /><br />
@@ -322,6 +340,19 @@
 </style>
 
 <!-- Scripts -->
+<script src="/js/bonus.js"></script>
+<script>
+  // Bonus clients F3 (public/js/bonus.js) : à partir de 50 sachets, sauf « Anonyme »
+  brancherBonus({
+    quantite: document.getElementById('quantite'),
+    client: document.getElementById('id_client'),
+    groupe: document.getElementById('bonusGroup'),
+    champ: document.getElementById('bonus'),
+    aide: document.getElementById('bonusAide'),
+    seuil: <%= regleBonus.seuil %>,
+    anonyme: <%= regleBonus.anonyme %>,
+  });
+</script>
 <script>
   const ticketForm = document.getElementById('ticketForm');
   const ticketIdInput = document.getElementById('ticketId');
@@ -373,8 +404,10 @@ if (cancelBtn) {
   const snackbarMessagev = document.getElementById('snackbar-messagev');
   const snackbarFormv = document.getElementById('snackbarFormv');
 
-  function showSnackbar(id, clientName) {
-    snackbarMessage.innerHTML = `Supprimer la ticket du client "<strong>${clientName}</strong>" ?`;
+  function showSnackbar(id, clientName, avecBon) {
+    snackbarMessage.innerHTML = avecBon
+      ? `Annuler le ticket du client "<strong>${clientName}</strong>" (et son bon d’enlèvement) ?`
+      : `Supprimer la ticket du client "<strong>${clientName}</strong>" ?`;
     snackbarForm.action = `/tickets/delete/${id}`;
     snackbar.classList.add('show');
   }
@@ -391,7 +424,11 @@ if (cancelBtn) {
     resume.append(`Ticket n° ${numero} — `);
     const nom = document.createElement('strong');
     nom.textContent = client || 'Client';
-    resume.append(nom, ` — ${quantite} sachet(s)`);
+    resume.append(nom, ` — ${quantite} sachet(s) à payer`);
+    if (lien.dataset.bonus) resume.append(` + ${lien.dataset.bonus} de bonus (non payé)`);
+    if (lien.dataset.abandon) {
+      resume.append(` retiré(s) à l’usine ; le reste (${lien.dataset.abandon}) sera abandonné`);
+    }
 
     // Date de paiement : aujourd'hui par défaut, jamais dans le futur ; montant reçu : au plus le total (0 si rien payé)
     const aujourdhui = new Date().toLocaleDateString('en-CA');
@@ -409,8 +446,11 @@ if (cancelBtn) {
   }
 
 
-  function showSnackbarvalider(id, clientName) {
-    snackbarMessagev.innerHTML = `Livré le ticket du client "<strong>${clientName}</strong>" ?`;
+  function showSnackbarvalider(id, clientName, avecBon, personne, voiture) {
+    // Après la bascule : la caissière vérifie la personne et la voiture, puis remet le bon (fiche avec QR)
+    snackbarMessagev.innerHTML = avecBon
+      ? `Remettre le bon du client "<strong>${clientName}</strong>" ? Vérifiez : <strong>${personne}</strong>, voiture <strong>${voiture}</strong>.`
+      : `Livré le ticket du client "<strong>${clientName}</strong>" ?`;
     snackbarFormv.action = `/tickets/livre/${id}`;
     snackbarv.classList.add('show');
   }
@@ -482,7 +522,7 @@ if (cancelBtn) {
 
   const data = Array.from(row.children).map(td => td.innerText);
   console.log(row);
-  
+
   const dateImpression = new Date().toLocaleDateString('fr-FR');
 
   const printWindow = window.open('', '_blank');
@@ -546,8 +586,8 @@ if (cancelBtn) {
       </head>
       <body>
         <div class="container facture-container">
-        
-		  
+
+
 		  <div class="entete">
             <h2>Entreprise BAMTI</h2>
             <p>NIF:64750/P </p>
@@ -560,12 +600,12 @@ if (cancelBtn) {
           <table class="table table-bordered table-striped">
             <thead class="table-light">
               <tr>
-                
+
                 <th scope="col">Client</th>
                 <th scope="col">Quantité</th>
                 <th scope="col">Nom chauffeur</th>
                 <th scope="col">Marque</th>
-           
+
               </tr>
             </thead>
             <tbody>
@@ -574,7 +614,7 @@ if (cancelBtn) {
                 <td>${data[2]}</td>
                 <td>${data[3]}</td>
                 <td>${data[4]}</td>
-               
+
               </tr>
             </tbody>
           </table>

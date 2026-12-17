@@ -2,7 +2,11 @@ import { reactive, toRaw } from 'vue';
 import { mobileDataService } from '@/services/mobileDataService';
 import { localDataStorage } from '@/services/localDataStorage';
 import { genererUuid } from '@/services/uuid';
+import { alertesStore } from '@/stores/alertesStore';
+import { authStore } from '@/stores/auth';
+import { localAuthStorage } from '@/services/localAuthStorage';
 import type {
+  RefusEnvoi,
   LocalClient,
   LocalPaiement,
   LocalVente,
@@ -180,6 +184,214 @@ async function rechargerDepuisServeur(token: string): Promise<{ clients: number;
   };
 }
 
+// Résultat d'un envoi. refusees : éléments refusés qui attendent la décision du gestionnaire (correction G1) ;
+// rejetes : textes des éléments rejetés par le gestionnaire (retirés du téléphone, une alerte est ajoutée).
+export interface ResultatEnvoi {
+  synced: number;
+  errors: string[];
+  refusees?: number;
+  rejetes?: string[];
+}
+
+const fmtF = (n: number) => `${new Intl.NumberFormat('fr-FR').format(n)} F`;
+const dateFR = (d: string) => String(d || '').slice(0, 10).split('-').reverse().join('/');
+
+// Correction G1 : applique l'état des éléments refusés renvoyé par le serveur.
+//   en_attente → l'élément reste dans la file, marqué « Refusée » avec le motif ;
+//   rejetee → l'élément (et les versements d'une vente rejetée) sort du téléphone, avec une alerte.
+function appliquerRefus(refuses: RefusEnvoi[]): { refusees: number; rejetes: string[] } {
+  const rejetes: string[] = [];
+  for (const r of refuses) {
+    if (r.statut === 'en_attente') {
+      const element = r.type === 'vente' ? state.ventes.find((v) => v.uuid === r.uuid) : state.paiements.find((p) => p.uuid === r.uuid);
+      if (element) { element.statut = 'refusee'; element.motif_refus = r.motif; }
+    } else if (r.statut === 'rejetee') {
+      const motif = r.motif_decision ? ` : ${r.motif_decision}` : '';
+      if (r.type === 'vente') {
+        const vente = state.ventes.find((v) => v.uuid === r.uuid);
+        const encaisse = vente ? state.paiements.filter((p) => p.id_vente === vente.id).reduce((t, p) => t + Number(p.montant), 0) : 0;
+        const texte = vente
+          ? `Vente du ${dateFR(vente.date_vente)} (${vente.quantite} sachets) rejetée par le gestionnaire${motif}.`
+            + (encaisse > 0 ? ` ${fmtF(encaisse)} ne comptent plus dans votre argent : remettez-les au gestionnaire, qui enregistrera la vente.` : '')
+          : `Une vente a été rejetée par le gestionnaire${motif}.`;
+        if (vente) {
+          const idsPaiements = new Set(state.paiements.filter((p) => p.id_vente === vente.id).map((p) => p.uuid));
+          state.paiements = state.paiements.filter((p) => p.id_vente !== vente.id);
+          state.pendingPaiements = state.pendingPaiements.filter((p) => p.vente_uuid !== r.uuid && !idsPaiements.has(p.uuid));
+          state.ventes = state.ventes.filter((v) => v.uuid !== r.uuid);
+        }
+        state.pendingVentes = state.pendingVentes.filter((p) => p.uuid !== r.uuid);
+        alertesStore.ajouter(r.uuid, texte);
+        rejetes.push(texte);
+      } else {
+        const paiement = state.paiements.find((p) => p.uuid === r.uuid);
+        const texte = paiement
+          ? `Versement de ${fmtF(Number(paiement.montant))} du ${dateFR(paiement.date)} rejeté par le gestionnaire${motif}. Ce montant ne compte plus dans votre argent : remettez-le au gestionnaire.`
+          : `Un versement a été rejeté par le gestionnaire${motif}.`;
+        state.paiements = state.paiements.filter((p) => p.uuid !== r.uuid);
+        state.pendingPaiements = state.pendingPaiements.filter((p) => p.uuid !== r.uuid);
+        // Versement d'une vente rejetée dans le même envoi : déjà retiré avec elle, l'alerte de la vente suffit
+        if (paiement) {
+          alertesStore.ajouter(r.uuid, texte);
+          rejetes.push(texte);
+        }
+      }
+    }
+  }
+  const refusees = state.ventes.filter((v) => v.statut === 'refusee').length + state.paiements.filter((p) => p.statut === 'refusee').length;
+  return { refusees, rejetes };
+}
+
+// Tablette partagée (2026-12-12) : revendeur d'une vente en attente (par son uuid) ; undefined si inconnue
+function revendeurDeVente(uuid: string | null | undefined): number | undefined {
+  return uuid ? state.ventes.find((v) => v.uuid === uuid)?.user : undefined;
+}
+
+// Élément du revendeur connecté ? (personne de connecté, ou vente inconnue : oui, comme avant)
+function aMoi(venteUuid: string | null | undefined): boolean {
+  const moi = authStore.state.user?.id;
+  const id = revendeurDeVente(venteUuid);
+  return moi === undefined || id === undefined || id === moi;
+}
+
+// Refusé par le serveur, en attente de la décision du gestionnaire (correction G1) : déjà reçu par le serveur
+const estRefuse = (uuid: string | null | undefined, liste: { uuid?: string | null; statut?: string }[]) =>
+  !!uuid && liste.some((e) => e.uuid === uuid && e.statut === 'refusee');
+
+// Ventes et versements en attente du revendeur connecté ; sansRefuses : seulement ceux jamais reçus par le serveur
+function mesEnAttente(sansRefuses = false): number {
+  const ventes = state.pendingVentes.filter((p) => aMoi(p.uuid) && !(sansRefuses && estRefuse(p.uuid, state.ventes)));
+  const paiements = state.pendingPaiements.filter((p) => aMoi(p.vente_uuid) && !(sansRefuses && estRefuse(p.uuid, state.paiements)));
+  return ventes.length + paiements.length;
+}
+
+// Revendeurs à qui appartiennent les ventes et versements jamais reçus par le serveur (les refus en attente du
+// gestionnaire, déjà reçus, ne comptent pas : ils restent sur la tablette sans être envoyés par un autre revendeur)
+function proprietairesEnvois(): number[] {
+  const ids = [
+    ...state.pendingVentes.filter((p) => !estRefuse(p.uuid, state.ventes)).map((p) => revendeurDeVente(p.uuid)),
+    ...state.pendingPaiements.filter((p) => !estRefuse(p.uuid, state.paiements)).map((p) => revendeurDeVente(p.vente_uuid)),
+  ].filter((id): id is number => typeof id === 'number');
+  return [...new Set(ids)];
+}
+
+// Envoi de la file d'attente (appelé par dataStore.syncPendingData, un envoi à la fois)
+async function envoyerFile(
+  token: string,
+  options: { exclureClientsSansVente?: boolean }
+): Promise<ResultatEnvoi> {
+  if (!state.pendingClients.length && !state.pendingVentes.length && !state.pendingPaiements.length) {
+    return { synced: 0, errors: [] };
+  }
+
+  const pendingClientIds = new Set(state.pendingClients.map((client) => client.id_local));
+  const clientIdsWithVentes = new Set(
+    state.pendingVentes
+      .map((vente) => vente.id_client_local)
+      .filter((id) => pendingClientIds.has(id))
+  );
+  // Tablette partagée (2026-12-12) : le serveur range tout ce qu'il reçoit au nom du revendeur connecté ; on n'envoie
+  // donc que les ventes et versements du revendeur connecté (ceux d'un autre restent jusqu'à sa connexion).
+  const ventesAEnvoyer = state.pendingVentes.filter((vente) => aMoi(vente.uuid));
+  const clientsDeMesVentes = new Set(ventesAEnvoyer.map((vente) => vente.id_client_local));
+  const orphanClients = state.pendingClients.filter((client) => !clientIdsWithVentes.has(client.id_local));
+  // Envoi automatique : un client tout juste créé (sa vente va suivre) est laissé de côté, le reste part.
+  // Bouton « Synchroniser » : on bloque et on explique, comme avant.
+  if (orphanClients.length && !options.exclureClientsSansVente) {
+    const names = orphanClients.map((client) => `${client.nom} ${client.prenom}`.trim()).join(', ');
+    throw new Error(
+      `Synchronisation bloquee: chaque client hors ligne doit avoir au moins une vente. Client(s) concerne(s): ${names}.`
+    );
+  }
+  const clientsAEnvoyer = state.pendingClients.filter((client) => clientsDeMesVentes.has(client.id_local));
+
+  // Versement saisi avec l'ancienne version sur une vente inconnue : impossible à rattacher
+  const paiementsSansVente = state.pendingPaiements.filter((paiement) => !paiement.vente_uuid);
+
+  const payload: SyncPayload = {
+    clients: clientsAEnvoyer.map((client) => ({
+      uuid: client.uuid as string,
+      nom: client.nom,
+      prenom: client.prenom,
+      telephone: client.telephone,
+      adresse: client.adresse,
+    })),
+    ventes: ventesAEnvoyer.map((vente) => ({
+      uuid: vente.uuid as string,
+      ...(vente.client_uuid ? { client_uuid: vente.client_uuid } : { id_client: vente.id_client }),
+      type_vente: vente.type_vente,
+      quantite: vente.quantite,
+      prix_unitaire: vente.prix_unitaire,
+      type_paiement: vente.type_paiement,
+      date_vente: vente.date_vente,
+      observation: vente.observation,
+      ...(vente.id_commande ? { id_commande: vente.id_commande } : {}),
+    })),
+    paiements: state.pendingPaiements
+      .filter((paiement) => paiement.vente_uuid && aMoi(paiement.vente_uuid))
+      .map((paiement) => ({
+        uuid: paiement.uuid as string,
+        vente_uuid: paiement.vente_uuid as string,
+        montant: paiement.montant,
+        date: paiement.date,
+        observation: paiement.observation,
+      })),
+  };
+
+  // Rien d'envoyable (ex. seulement un client sans vente, laissé de côté)
+  if (!payload.clients.length && !payload.ventes.length && !payload.paiements.length) {
+    return { synced: 0, errors: [] };
+  }
+
+  const response = await mobileDataService.sync(token, payload);
+  const { acceptes } = response.resultats;
+  const uuidsAcceptes = new Set([...acceptes.clients, ...acceptes.ventes, ...acceptes.paiements]);
+
+  state.pendingClients = state.pendingClients.filter((p) => !p.uuid || !uuidsAcceptes.has(p.uuid));
+  state.pendingVentes = state.pendingVentes.filter((p) => !p.uuid || !uuidsAcceptes.has(p.uuid));
+  state.pendingPaiements = state.pendingPaiements.filter((p) => !p.uuid || !uuidsAcceptes.has(p.uuid));
+  for (const vente of state.ventes) {
+    if (vente.uuid && uuidsAcceptes.has(vente.uuid) && (vente.statut === 'telephone' || vente.statut === 'refusee')) {
+      vente.statut = 'envoyee';
+      vente.motif_refus = null;
+    }
+  }
+  for (const paiement of state.paiements) {
+    if (paiement.uuid && uuidsAcceptes.has(paiement.uuid) && (paiement.statut === 'telephone' || paiement.statut === 'refusee')) {
+      paiement.statut = 'envoyee';
+      paiement.motif_refus = null;
+    }
+  }
+  // Correction G1 : refusés en attente (marqués) et rejetés par le gestionnaire (retirés, avec une alerte)
+  const avecRefus = Array.isArray(response.resultats.refuses);
+  const { refusees, rejetes } = appliquerRefus(response.resultats.refuses || []);
+  await persistBusinessData();
+  await persistPendingData();
+
+  // Remplace les copies envoyées par celles du serveur (un seul exemplaire de chaque vente)
+  try {
+    await rechargerDepuisServeur(token);
+  } catch (_error) {
+    // Les données locales restent correctes ; la prochaine mise à jour s'en chargera.
+  }
+
+  // Avec un serveur récent, ventes et versements refusés sont suivis à part (refusees, rejetes) : seules les autres
+  // erreurs restent (ex. client sans nom)
+  const erreursServeur = (response.resultats.erreurs || [])
+    .filter((e) => !avecRefus || !(e.startsWith('Vente du ') || e.startsWith('Versement de ')));
+  const errors = [
+    ...erreursServeur,
+    ...paiementsSansVente.map(
+      (paiement) => `Versement de ${paiement.montant} F du ${paiement.date} : vente introuvable, a ressaisir.`
+    ),
+  ];
+
+  return { synced: uuidsAcceptes.size, errors, refusees, rejetes };
+}
+
+// Un seul envoi à la fois (bouton « Synchroniser » et envoi automatique) : le suivant attend la fin du précédent
+let fileEnvoi: Promise<unknown> = Promise.resolve();
+
 export const dataStore = {
   state,
 
@@ -238,7 +450,12 @@ export const dataStore = {
     date_vente: string;
     montant_verse?: number;
     observation?: string;
-  }): Promise<void> {
+    id_commande?: number | null; // livraison d'une commande (montant versé 0 accepté : « Pas payé »)
+  }): Promise<LocalVente> {
+    // Le serveur refuse une quantité à virgule : on l'arrête dès la saisie (correction B3)
+    if (!Number.isInteger(Number(payload.quantite)) || Number(payload.quantite) <= 0) {
+      throw new Error('La quantité doit être un nombre entier de sachets (pas de virgule).');
+    }
     const now = new Date().toISOString();
     const venteId = nextLocalId();
     const total = Number(payload.quantite) * Number(payload.prix_unitaire);
@@ -268,6 +485,7 @@ export const dataStore = {
       date_vente: payload.date_vente,
       id_client: payload.client.id,
       user: payload.userId,
+      id_commande: payload.id_commande ?? null,
       createdAt: now,
       updatedAt: now,
     };
@@ -287,6 +505,7 @@ export const dataStore = {
         type_paiement: vente.type_paiement,
         date_vente: vente.date_vente,
         observation: vente.observation,
+        id_commande: vente.id_commande ?? null,
       },
     ];
 
@@ -322,6 +541,7 @@ export const dataStore = {
 
     await persistBusinessData();
     await persistPendingData();
+    return vente;
   },
 
   async addPaiementOffline(payload: {
@@ -384,92 +604,53 @@ export const dataStore = {
 
   // Envoie la file d'attente au serveur. Chaque élément porte son uuid : un renvoi ne crée pas de doublon.
   // Les éléments acceptés sortent de la file ; les refusés y restent avec le motif dans errors.
-  async syncPendingData(token: string): Promise<{ synced: number; errors: string[] }> {
-    if (!state.pendingClients.length && !state.pendingVentes.length && !state.pendingPaiements.length) {
-      return { synced: 0, errors: [] };
-    }
+  // exclureClientsSansVente (envoi automatique) : un client sans vente reste sur le téléphone au lieu de tout bloquer.
+  syncPendingData(
+    token: string,
+    options: { exclureClientsSansVente?: boolean } = {}
+  ): Promise<ResultatEnvoi> {
+    const envoi = fileEnvoi.then(() => envoyerFile(token, options));
+    fileEnvoi = envoi.catch(() => undefined);
+    return envoi;
+  },
 
-    const pendingClientIds = new Set(state.pendingClients.map((client) => client.id_local));
-    const clientIdsWithVentes = new Set(
-      state.pendingVentes
-        .map((vente) => vente.id_client_local)
-        .filter((id) => pendingClientIds.has(id))
-    );
-    const orphanClients = state.pendingClients.filter((client) => !clientIdsWithVentes.has(client.id_local));
-    if (orphanClients.length) {
-      const names = orphanClients.map((client) => `${client.nom} ${client.prenom}`.trim()).join(', ');
-      throw new Error(
-        `Synchronisation bloquee: chaque client hors ligne doit avoir au moins une vente. Client(s) concerne(s): ${names}.`
-      );
-    }
+  // Ventes et versements refusés par le serveur qui attendent la décision du gestionnaire (correction G1)
+  // Refus en attente du gestionnaire, du revendeur connecté seulement (tablette partagée)
+  getRefuseesCount(): number {
+    return state.ventes.filter((v) => v.statut === 'refusee' && aMoi(v.uuid)).length
+      + state.paiements.filter((p) => p.statut === 'refusee' && aMoi(p.vente_uuid)).length;
+  },
 
-    // Versement saisi avec l'ancienne version sur une vente inconnue : impossible à rattacher
-    const paiementsSansVente = state.pendingPaiements.filter((paiement) => !paiement.vente_uuid);
+  // Ventes et versements du revendeur connecté encore sur la tablette ; sansRefuses : sans les refus déjà reçus
+  mesEnAttente,
 
-    const payload: SyncPayload = {
-      clients: state.pendingClients.map((client) => ({
-        uuid: client.uuid as string,
-        nom: client.nom,
-        prenom: client.prenom,
-        telephone: client.telephone,
-        adresse: client.adresse,
-      })),
-      ventes: state.pendingVentes.map((vente) => ({
-        uuid: vente.uuid as string,
-        ...(vente.client_uuid ? { client_uuid: vente.client_uuid } : { id_client: vente.id_client }),
-        type_vente: vente.type_vente,
-        quantite: vente.quantite,
-        prix_unitaire: vente.prix_unitaire,
-        type_paiement: vente.type_paiement,
-        date_vente: vente.date_vente,
-        observation: vente.observation,
-      })),
-      paiements: state.pendingPaiements
-        .filter((paiement) => paiement.vente_uuid)
-        .map((paiement) => ({
-          uuid: paiement.uuid as string,
-          vente_uuid: paiement.vente_uuid as string,
-          montant: paiement.montant,
-          date: paiement.date,
-          observation: paiement.observation,
-        })),
-    };
+  proprietairesEnvois,
 
-    const response = await mobileDataService.sync(token, payload);
-    const { acceptes } = response.resultats;
-    const uuidsAcceptes = new Set([...acceptes.clients, ...acceptes.ventes, ...acceptes.paiements]);
+  // Avant « Se déconnecter » : message si des ventes ou versements ne sont pas encore envoyés, sinon null
+  avertissementDeconnexion(): string | null {
+    const n = mesEnAttente(true);
+    if (!n) return null;
+    return `${n} vente(s) ou versement(s) ne sont pas encore envoyés. Tant qu'ils ne sont pas partis, aucun autre `
+      + 'revendeur ne pourra se connecter sur cette tablette. Reconnectez-vous avec Internet pour les envoyer.\n\n'
+      + 'Se déconnecter quand même ?';
+  },
 
-    state.pendingClients = state.pendingClients.filter((p) => !p.uuid || !uuidsAcceptes.has(p.uuid));
-    state.pendingVentes = state.pendingVentes.filter((p) => !p.uuid || !uuidsAcceptes.has(p.uuid));
-    state.pendingPaiements = state.pendingPaiements.filter((p) => !p.uuid || !uuidsAcceptes.has(p.uuid));
-    for (const vente of state.ventes) {
-      if (vente.uuid && uuidsAcceptes.has(vente.uuid) && vente.statut === 'telephone') vente.statut = 'envoyee';
-    }
-    for (const paiement of state.paiements) {
-      if (paiement.uuid && uuidsAcceptes.has(paiement.uuid) && paiement.statut === 'telephone') paiement.statut = 'envoyee';
-    }
-    await persistBusinessData();
-    await persistPendingData();
-
-    // Remplace les copies envoyées par celles du serveur (un seul exemplaire de chaque vente)
-    try {
-      await rechargerDepuisServeur(token);
-    } catch (_error) {
-      // Les données locales restent correctes ; la prochaine mise à jour s'en chargera.
-    }
-
-    const errors = [
-      ...(response.resultats.erreurs || []),
-      ...paiementsSansVente.map(
-        (paiement) => `Versement de ${paiement.montant} F du ${paiement.date} : vente introuvable, a ressaisir.`
-      ),
-    ];
-
-    return { synced: uuidsAcceptes.size, errors };
+  // Tablette partagée (2026-12-12) : un autre revendeur ne peut pas se connecter tant que des ventes ou versements
+  // d'un premier revendeur ne sont pas envoyés (sinon le serveur les rangerait à son nom). Message, ou null.
+  async refusConnexion(userId: number): Promise<string | null> {
+    await loadFromLocal();
+    const autres = proprietairesEnvois().filter((id) => id !== userId);
+    if (!autres.length) return null;
+    const comptes = localAuthStorage.getOfflineUsers();
+    const noms = autres.map((id) => comptes.find((u) => u.id === id)?.nom || `n° ${id}`).join(', ');
+    return `Des ventes ou des versements de ${noms} ne sont pas encore envoyés depuis cette tablette. `
+      + `${noms} doit d'abord se connecter avec Internet pour les envoyer (ou clôturer sa journée). `
+      + 'Ensuite, vous pourrez vous connecter.';
   },
 
   getPendingCount(): number {
-    return state.pendingClients.length + state.pendingVentes.length + state.pendingPaiements.length;
+    // Tablette partagée : ventes et versements du revendeur connecté seulement
+    return state.pendingClients.length + mesEnAttente();
   },
 
   getVentesByUser(userId: number): LocalVente[] {

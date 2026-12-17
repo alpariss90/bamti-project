@@ -121,8 +121,9 @@ exports.suivi = async (req, res) => {
     const [journees, caissiers] = await Promise.all([
       caisse.suivi({ user, du: debut, au: fin, idCaissier }),
       user.profil === 'caissier' ? [] : User.findAll({
-        attributes: ['id', 'nom'],
-        where: { profil: ['caissier', 'gestionnaire'] },
+        // Encaisseurs : caissiers, gestionnaires et revendeurs (Étape 1 bis)
+        attributes: ['id', 'nom', 'profil'],
+        where: { profil: ['caissier', 'gestionnaire', 'revendeur'] },
         order: [['nom', 'ASC']]
       })
     ]);
