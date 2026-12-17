@@ -21,6 +21,26 @@
             Déclenche un export complet de la base de données MySQL (mysqldump).
             Le fichier <code>.sql</code> sera disponible dans la liste ci-dessous.
           </p>
+          <%# Sauvegarde automatique jointe au rapport journalier (services/sauvegarde.js) %>
+          <div class="alert <%= sauvegardeAuto.actif ? 'alert-light' : 'alert-warning' %> border small">
+            <% if (sauvegardeAuto.actif) { %>
+              <i class="ri-mail-send-line me-1"></i> <strong>Sauvegarde automatique</strong> : chaque jour, une sauvegarde compressée
+              (<code>auto_sauv_….sql.gz</code>) part en pièce jointe du rapport journalier. Elle reste <%= sauvegardeAuto.jours %> jours sur le serveur.
+              <% if (sauvegardeAuto.derniere) { %>
+                <br>Dernier rapport journalier (<%= new Date(sauvegardeAuto.derniere.date_debut).toLocaleDateString('fr-FR') %>) :
+                <% if (sauvegardeAuto.derniere.sauvegarde_fichier && !sauvegardeAuto.derniere.sauvegarde_erreur) { %>
+                  <span class="badge bg-<%= sauvegardeAuto.derniere.statut === 'envoye' ? 'success' : 'danger' %>"><%= sauvegardeAuto.derniere.statut === 'envoye' ? 'sauvegarde envoyée' : 'mail non parti' %></span> <%= sauvegardeAuto.derniere.sauvegarde_fichier %>
+                <% } else if (sauvegardeAuto.derniere.sauvegarde_erreur) { %>
+                  <span class="badge bg-danger">problème</span> <%= sauvegardeAuto.derniere.sauvegarde_erreur %>
+                <% } else { %>
+                  <span class="text-muted">pas de sauvegarde jointe</span>
+                <% } %>
+              <% } %>
+            <% } else { %>
+              <i class="ri-error-warning-line me-1"></i> <strong>Sauvegarde automatique désactivée</strong> : pour l'envoyer chaque jour avec le rapport journalier,
+              mettre <code>SAUVEGARDE_ACTIF=true</code> et <code>RAPPORT_ACTIF=true</code> dans le <code>.env</code>, puis redémarrer.
+            <% } %>
+          </div>
           <form action="/backup/create" method="POST">
             <button type="submit" class="btn btn-secondary">
               <i class="ri-save-3-line me-1"></i> Lancer la sauvegarde

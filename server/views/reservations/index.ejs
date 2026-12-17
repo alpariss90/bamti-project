@@ -302,6 +302,7 @@ function imprimerReservation(id) {
       <div><p>________________________</p><p><strong>Signature Caissière</strong><br><%= currentUser.nom %></p></div>
     </div>
     <footer>Merci pour votre confiance — © Entreprise BAMTI</footer>
+    <%- include('../partials/credit_logiciel') %>
     <script>window.onload = function () { window.focus(); window.print(); };<\/script>
     </body></html>`);
   w.document.close();

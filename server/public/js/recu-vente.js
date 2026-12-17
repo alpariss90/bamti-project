@@ -134,7 +134,7 @@
 
         <footer class="pied">
           Imprimé le ${options.dateImpression} à ${options.heureImpression} — Merci pour votre confiance
-          <div class="credit">LOGICIEL DEVELOPPE PAR AL-ITQUAN INFORMATION SYSTEM TEL 80728769</div>
+          <div class="credit">${echapper(window.CREDIT_LOGICIEL || '')}</div>
         </footer>
       </section>`;
   }

@@ -2227,6 +2227,8 @@ Messages : « Profil ajouté avec succès. » ; « Profil modifié avec succès.
 2. Dans « Sauvegardes disponibles », cliquez sur **« Télécharger »** sur la ligne de la sauvegarde.
 3. **Copiez le fichier hors du serveur** (clé USB, cloud).
 
+> **Sauvegarde automatique** : si elle est en marche, chaque matin le mail du **rapport journalier** contient aussi une sauvegarde complète de la base (fichier `auto_sauv_….sql.gz`, à ouvrir avec 7-Zip ou WinRAR). Un seul mail par jour. Le cadre en haut de la page dit si elle est en marche et comment s'est passée la dernière. Si le mail dit en rouge « la sauvegarde de la base a échoué », prévenez l'informaticien. Les sauvegardes automatiques restent 30 jours sur le serveur, puis seulement dans la boîte mail.
+
 ✓> Faites une sauvegarde au moins une fois par semaine, et toujours avant une mise à jour du site. La liste est triée par nom (le jour en premier) : regardez bien la date dans le nom du fichier.
 
 |~ 45 | 55 |

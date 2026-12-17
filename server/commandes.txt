@@ -1203,6 +1203,7 @@ ALTER TABLE `journees_revendeur`
 --      w. « Bonus clients, fonctionnalité 3 : tickets »                (tickets.bonus, bons_enlevement.bonus)
 --      x. « Bonus clients, fonctionnalité 4 : tournées de commandes »  (tournee_lignes.bonus)
 --      y. « Bonus clients, fonctionnalité 6 : suivi des bonus »        (ventes.bonus_origine, tickets.id_user)
+--      z. « Sauvegarde de la base jointe au rapport journalier »       (rapports_envoyes.sauvegarde_*)
 --    Puis relancer « node scripts/verifierBase.js » : il doit répondre « Tout est en place ».
 --    Créer ensuite, sur le web (Utilisateurs), les comptes du profil « usine » (une personne = un compte : chaque
 --    opération porte le nom de son auteur).
@@ -1225,8 +1226,10 @@ ALTER TABLE `journees_revendeur`
 --    VÉRIFIER server/config/usine.js : servicesActifs: false tant que la nouvelle APK « BAMTI Usine » n'est pas sur
 --    TOUTES les tablettes et que les services des personnes présentes ne sont pas ouverts (voir la section
 --    « Services de l'usine : mise en service » à la fin de ce fichier).
---    BONUS CLIENTS (2026-12-17) : SQL v, w, x, y (production : tout est dans server/maj_prod_20261217.sql, points d à y),
+--    BONUS CLIENTS (2026-12-17) : SQL v, w, x, y (production : tout est dans server/maj_prod_20261217.sql, points d à z),
 --    puis serveur ET nouvelle APK « BAMTI Usine » LE MÊME JOUR (voir « Bonus clients : mise en service » à la fin).
+--    SAUVEGARDE AUTOMATIQUE (2026-12-17) : SQL z (aussi dans maj_prod_20261217.sql) ; .env : SAUVEGARDE_ACTIF=true
+--    (+ RAPPORT_ACTIF=true, SMTP_…, DB_… déjà là) ; voir « Sauvegarde de la base jointe au rapport journalier » à la fin.
 --    LE JOUR DE LA BASCULE (après l'inventaire initial et bonsActifs: true), une seule fois, depuis server/ :
 --        node scripts/bascule.js
 --      → refuse si les bons ne sont pas activés ; donne un bon d'enlèvement à tout ce qui a été créé avant la bascule
@@ -1828,7 +1831,7 @@ ALTER TABLE `tickets`
 -- ════════════════════════════════════════════════════════════════════════════
 -- ── Bonus clients : fonctionnalité 7, MISE EN SERVICE (2026-12-17) ──
 -- AUCUN SQL de plus (points v, w, x, y ci-dessus). Pour la production (base bamti_new) : server/maj_prod_20261217.sql
--- (UN SEUL fichier : points d à y, avec les contrôles et le retour arrière des bonus).
+-- (UN SEUL fichier : points d à z, avec les contrôles et le retour arrière des bonus).
 -- Documents : server/fiche-bonus.html (le patron : les règles, qui fait quoi, où voir le suivi) ;
 -- server/fiche-caisse.html (champ Bonus à la vente et à la carte ; feuilles de commandes créées par le gestionnaire
 -- ou le patron, la caissière réimprime) ; usine/fiche-usine.html (commande : tout ou rien) ; fiche-deploiement.html.
@@ -1855,3 +1858,31 @@ ALTER TABLE `tickets`
 --     - menu Bonus clients (admin) : les bonus du jour, chacun avec qui l'a donné.
 -- Retour arrière : redéployer l'ancien code (les colonnes ajoutées peuvent rester : elles ont une valeur par défaut).
 -- Réservations, commandes prises par les revendeurs et bonus des revendeurs : rien ne change.
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- ── Sauvegarde de la base jointe au rapport journalier (2026-12-17) ──
+-- Chaque jour, le rapport journalier automatique (RAPPORT_HEURE_ENVOI, 6 h par défaut) emporte en pièce jointe une
+-- sauvegarde complète de la base (mysqldump compressé : auto_sauv_JJ_MM_AAAA_HH_MM.sql.gz, s'ouvre avec 7-Zip ou
+-- WinRAR) : UN SEUL mail par jour. Fichiers dans BACKUP_DIR, effacés du serveur après SAUVEGARDE_GARDER_JOURS (30) ;
+-- au-delà de 20 Mo, pas de pièce jointe (le mail le dit). Une sauvegarde en échec n'empêche pas le rapport de partir
+-- (le mail le dit en rouge). Les colonnes ci-dessous notent la sauvegarde de chaque rapport (pages Rapports et
+-- Sauvegardes). Code : services/sauvegarde.js, services/rapport/index.js et mail.js, controllers/backupController.js.
+-- Déjà exécuté sur bamti_test. À EXÉCUTER SUR bamti_gestion, puis en production (point « z » du déploiement global).
+-- ════════════════════════════════════════════════════════════════════════════
+ALTER TABLE `rapports_envoyes`
+  ADD COLUMN `sauvegarde_fichier` varchar(255) DEFAULT NULL AFTER `envoye_le`,
+  ADD COLUMN `sauvegarde_taille` int(11) DEFAULT NULL AFTER `sauvegarde_fichier`,
+  ADD COLUMN `sauvegarde_erreur` varchar(500) DEFAULT NULL AFTER `sauvegarde_taille`;
+
+-- .env (production) :
+--   SAUVEGARDE_ACTIF=true            (sans lui : rapport seul, comme avant)
+--   SAUVEGARDE_GARDER_JOURS=30       (facultatif)
+--   déjà nécessaires : RAPPORT_ACTIF=true, RAPPORT_EMAIL_DESTINATAIRE, SMTP_…, DB_HOST / DB_PORT / DB_USER /
+--   DB_PASSWORD / DB_NAME (bamti_new), BACKUP_DIR (facultatif) ; mysqldump installé sur le serveur.
+--   SAUVEGARDE_MYSQLDUMP=chemin\mysqldump.exe  (facultatif : si mysqldump n'est pas dans le PATH, ex. XAMPP)
+-- Contrôle : le lendemain matin, le mail du rapport journalier a une 2e pièce jointe auto_sauv_….sql.gz ; page
+--   Rapports → colonne « Sauvegarde de la base » = « Jointe » ; ouvrir le .gz avec 7-Zip : le .sql commence par
+--   « -- MySQL dump ».
+-- Contrôle SQL : SHOW COLUMNS FROM rapports_envoyes LIKE 'sauvegarde%';
+-- Retour arrière : SAUVEGARDE_ACTIF=false (ou retirer la ligne) puis redémarrer ; les colonnes peuvent rester.
+--   ALTER TABLE `rapports_envoyes` DROP COLUMN `sauvegarde_erreur`, DROP COLUMN `sauvegarde_taille`, DROP COLUMN `sauvegarde_fichier`;

@@ -476,6 +476,8 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 
 
+<%# Mention du logiciel en bas du reçu (config/constantes.js) %>
+<script>window.CREDIT_LOGICIEL = <%- JSON.stringify(creditLogiciel) %>;</script>
 <script src="/js/recu-vente.js"></script>
 <script>
  function imprimerToutesLesVentes() {
@@ -587,6 +589,7 @@ document.addEventListener('DOMContentLoaded', function() {
               body { margin: 10mm; }
             }
           </style>
+          <%- include('../partials/credit_logiciel_pages') %>
         </head>
         <body>
           <div class="entete">

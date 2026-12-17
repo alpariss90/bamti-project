@@ -67,11 +67,12 @@
               <th>Tentatives</th>
               <th>Envoyé le</th>
               <th>Destinataires / Erreur</th>
+              <th>Sauvegarde de la base</th>
             </tr>
           </thead>
           <tbody>
             <% if (historique.length === 0) { %>
-              <tr><td colspan="6" class="text-center text-muted py-4">Aucun rapport automatique envoyé pour le moment.</td></tr>
+              <tr><td colspan="7" class="text-center text-muted py-4">Aucun rapport automatique envoyé pour le moment.</td></tr>
             <% } %>
             <% historique.forEach(r => { %>
               <tr>
@@ -89,6 +90,16 @@
                 <td><%= r.tentatives %></td>
                 <td><%= fmtDateHeure(r.envoye_le) %></td>
                 <td class="small"><%= r.statut === 'envoye' ? r.destinataires : (r.message_erreur || '-') %></td>
+                <td class="small">
+                  <%# Rapport journalier : sauvegarde jointe au mail (services/sauvegarde.js) %>
+                  <% if (r.sauvegarde_fichier && !r.sauvegarde_erreur) { %>
+                    <span class="badge bg-success">Jointe</span> <%= r.sauvegarde_fichier %>
+                  <% } else if (r.sauvegarde_erreur) { %>
+                    <span class="badge bg-danger">Problème</span> <%= r.sauvegarde_erreur %><%= r.sauvegarde_fichier ? ' (' + r.sauvegarde_fichier + ')' : '' %>
+                  <% } else { %>
+                    <span class="text-muted">-</span>
+                  <% } %>
+                </td>
               </tr>
             <% }) %>
           </tbody>

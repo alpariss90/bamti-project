@@ -40,6 +40,19 @@ module.exports = (sequelize, DataTypes) => {
     envoye_le: {
       type: DataTypes.DATE,
       allowNull: true
+    },
+    // Sauvegarde de la base jointe au rapport journalier (services/sauvegarde.js)
+    sauvegarde_fichier: {
+      type: DataTypes.STRING(255),
+      allowNull: true
+    },
+    sauvegarde_taille: {
+      type: DataTypes.INTEGER,
+      allowNull: true
+    },
+    sauvegarde_erreur: {
+      type: DataTypes.STRING(500),
+      allowNull: true
     }
   }, {
     tableName: 'rapports_envoyes',
