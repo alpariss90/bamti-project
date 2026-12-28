@@ -32,6 +32,8 @@ export interface Bon {
   reste: number;
   statut: StatutBon;
   est_revendeur: boolean;
+  // Bon de sortie chauffeur : chargement et retour dans Livraisons → Sorties (en ligne obligatoire)
+  est_sortie?: boolean;
   dernier_retrait: { date: string; par: string | null; quantite: number } | null;
   historique: MouvementBon[];
 }

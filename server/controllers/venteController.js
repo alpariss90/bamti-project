@@ -507,8 +507,8 @@ exports.annuler = async (req, res) => {
 
       const query = `
             INSERT INTO ventes_annuler 
-            (id, type_vente, quantite, bonus, observation, type_paiement, montant, prix_unitaire, date_vente, id_client, user, livreur, createdAt, updatedAt)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+            (id, type_vente, quantite, bonus, observation, type_paiement, montant, prix_unitaire, date_vente, id_client, user, livreur, id_sortie, createdAt, updatedAt)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
         `;
         
         const observation = req.body.observation?.trim() || 'Annulée sans observation';
@@ -526,6 +526,7 @@ exports.annuler = async (req, res) => {
             vente.id_client,
             req.session.user.id,
             vente.livreur || null,
+            vente.id_sortie || null,
         ];
 
         // Exécuter l'insertion
@@ -538,7 +539,10 @@ exports.annuler = async (req, res) => {
 
 
 
-    if (bon) {
+    if (vente.id_sortie) {
+      // Vente de la répartition d'une sortie chauffeur : pas de bon, ses sachets sont partis avec le chauffeur
+      // (bon de la sortie) : rien ne rentre en stock, le manque du chauffeur est recalculé après la suppression.
+    } else if (bon) {
       // Vente avec bon (stock réel) : aucun sachet n'est sorti, le bon cesse simplement d'être retirable
       await stockEau.annulerBon(bon.id, t);
     } else if (reservation) {
@@ -563,6 +567,7 @@ exports.annuler = async (req, res) => {
 
     await Paiement.destroy({ where: { id_vente: id }, transaction: t });
     await vente.destroy({ transaction: t });
+    if (vente.id_sortie) await require('../services/sortiesChauffeur').recalculerRepartition(vente.id_sortie, t);
 
 
     await t.commit();

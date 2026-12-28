@@ -1204,6 +1204,9 @@ ALTER TABLE `journees_revendeur`
 --      x. « Bonus clients, fonctionnalité 4 : tournées de commandes »  (tournee_lignes.bonus)
 --      y. « Bonus clients, fonctionnalité 6 : suivi des bonus »        (ventes.bonus_origine, tickets.id_user)
 --      z. « Sauvegarde de la base jointe au rapport journalier »       (rapports_envoyes.sauvegarde_*)
+--      z1. « Sorties chauffeur, fonctionnalité 1 : base et règles »    (sorties_chauffeur ; ventes.id_sortie, ventes_annuler.id_sortie ;
+--                                                                      bons_enlevement.origine_type + sortie)
+--      z2. « Sorties chauffeur, fonctionnalité 8 : bonus des sorties »  (ventes.bonus_origine + sortie)
 --    Puis relancer « node scripts/verifierBase.js » : il doit répondre « Tout est en place ».
 --    Créer ensuite, sur le web (Utilisateurs), les comptes du profil « usine » (une personne = un compte : chaque
 --    opération porte le nom de son auteur).
@@ -1228,6 +1231,8 @@ ALTER TABLE `journees_revendeur`
 --    « Services de l'usine : mise en service » à la fin de ce fichier).
 --    BONUS CLIENTS (2026-12-17) : SQL v, w, x, y (production : tout est dans server/maj_prod_20261217.sql, points d à z),
 --    puis serveur ET nouvelle APK « BAMTI Usine » LE MÊME JOUR (voir « Bonus clients : mise en service » à la fin).
+--    SORTIES CHAUFFEUR (2026-12-25) : SQL z1 et z2, puis serveur ET nouvelle APK « BAMTI Usine » LE MÊME JOUR
+--    (voir « Sorties chauffeur : mise en service » à la fin).
 --    SAUVEGARDE AUTOMATIQUE (2026-12-17) : SQL z (aussi dans maj_prod_20261217.sql) ; .env : SAUVEGARDE_ACTIF=true
 --    (+ RAPPORT_ACTIF=true, SMTP_…, DB_… déjà là) ; voir « Sauvegarde de la base jointe au rapport journalier » à la fin.
 --    LE JOUR DE LA BASCULE (après l'inventaire initial et bonsActifs: true), une seule fois, depuis server/ :
@@ -1886,3 +1891,101 @@ ALTER TABLE `rapports_envoyes`
 -- Contrôle SQL : SHOW COLUMNS FROM rapports_envoyes LIKE 'sauvegarde%';
 -- Retour arrière : SAUVEGARDE_ACTIF=false (ou retirer la ligne) puis redémarrer ; les colonnes peuvent rester.
 --   ALTER TABLE `rapports_envoyes` DROP COLUMN `sauvegarde_erreur`, DROP COLUMN `sauvegarde_taille`, DROP COLUMN `sauvegarde_fichier`;
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- ── Sorties chauffeur, fonctionnalité 1 : base et règles (2026-12-25) ──
+-- Un chauffeur part vendre en ville, sans application : admin autorise (quantité, chauffeur, immatriculation, pas de
+-- bonus) → bon d'enlèvement (origine « sortie ») → caissière imprime → usine charge EN TOTALITÉ → usine saisit le ramené
+-- (bon clôturé) → admin / gestionnaire répartit en ventes par client (sans bon) ; écart = manque du chauffeur.
+-- Règles : server/services/sortiesChauffeur.js.
+-- Déjà exécuté sur bamti_test. À EXÉCUTER SUR bamti_gestion, puis en production (AVANT de déployer le code :
+-- le modèle Vente lit ventes.id_sortie, toutes les pages des ventes échoueraient sans elle).
+-- ════════════════════════════════════════════════════════════════════════════
+ALTER TABLE `bons_enlevement`
+  MODIFY `origine_type` enum('vente','commande','reservation','ticket','carte_famille','carte_prepaye','revendeur','sortie') NOT NULL;
+
+-- autorisee → chargee → rentree → repartie ; ou annulee (avant chargement)
+CREATE TABLE IF NOT EXISTS `sorties_chauffeur` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `date_sortie` date NOT NULL,                      -- chargement ce jour-là ; date des ventes de la répartition
+  `chauffeur` varchar(100) NOT NULL,                -- champ libre
+  `immatriculation` varchar(30) NOT NULL,           -- champ libre
+  `quantite` int(11) NOT NULL,                      -- sachets à charger (jamais de bonus à la sortie)
+  `statut` enum('autorisee','chargee','rentree','repartie','annulee') NOT NULL DEFAULT 'autorisee',
+  `id_bon` int(11) DEFAULT NULL,                    -- bon d'enlèvement (le même si l'admin change la quantité)
+  `ramene` int(11) DEFAULT NULL,                    -- retour : consommé = quantite − ramene
+  `commentaire_retour` varchar(500) DEFAULT NULL,
+  `vendu` int(11) DEFAULT NULL,                     -- répartition (fonctionnalité 6)
+  `bonus` int(11) DEFAULT NULL,
+  `manque` int(11) DEFAULT NULL,                    -- manque du chauffeur en sachets
+  `id_user` int(11) NOT NULL,                       -- l'admin qui a autorisé
+  `id_user_chargement` int(11) DEFAULT NULL,
+  `date_chargement` datetime DEFAULT NULL,
+  `id_user_retour` int(11) DEFAULT NULL,
+  `date_retour` datetime DEFAULT NULL,
+  `id_user_repartition` int(11) DEFAULT NULL,
+  `date_repartition` datetime DEFAULT NULL,
+  `id_user_annulation` int(11) DEFAULT NULL,
+  `motif_annulation` varchar(255) DEFAULT NULL,
+  `createdAt` datetime NOT NULL,
+  `updatedAt` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_sortie_date` (`date_sortie`),
+  KEY `idx_sortie_statut` (`statut`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Ventes de la répartition : rattachées à la sortie (pas de bon) ; gardé aussi à l'annulation d'une vente
+ALTER TABLE `ventes`
+  ADD COLUMN `id_sortie` int(11) DEFAULT NULL AFTER `bonus_origine`,
+  ADD KEY `idx_vente_sortie` (`id_sortie`);
+ALTER TABLE `ventes_annuler`
+  ADD COLUMN `id_sortie` int(11) DEFAULT NULL;
+
+-- Contrôle : node scripts/verifierBase.js → « Tout est en place » ;
+--   SHOW COLUMNS FROM ventes LIKE 'id_sortie'; SHOW COLUMNS FROM bons_enlevement LIKE 'origine_type';
+-- Retour arrière (seulement si aucune sortie n'a été créée) :
+--   ALTER TABLE `ventes_annuler` DROP COLUMN `id_sortie`; ALTER TABLE `ventes` DROP KEY `idx_vente_sortie`, DROP COLUMN `id_sortie`;
+--   DROP TABLE `sorties_chauffeur`;
+--   ALTER TABLE `bons_enlevement` MODIFY `origine_type` enum('vente','commande','reservation','ticket','carte_famille','carte_prepaye','revendeur') NOT NULL;
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- ── Sorties chauffeur, fonctionnalité 8 : bonus des sorties dans le suivi des bonus (2026-12-25) ──
+-- Les ventes de la répartition d'une sortie portent bonus_origine = 'sortie' (comptées dans « Suivi des bonus »,
+-- donné par = la personne qui a réparti). Les ventes de sortie déjà réparties avant cette section restent vides.
+-- Déjà exécuté sur bamti_test. À EXÉCUTER SUR bamti_gestion, puis en production, AVANT de déployer le code.
+-- ════════════════════════════════════════════════════════════════════════════
+ALTER TABLE `ventes`
+  MODIFY `bonus_origine` enum('vente','carte','ticket','commande','sortie') DEFAULT NULL;
+
+-- Ventes de sortie réparties avant cette section (bamti_gestion seulement, si des essais y ont été faits) :
+--   UPDATE ventes SET bonus_origine = 'sortie' WHERE id_sortie IS NOT NULL AND bonus_origine IS NULL;
+-- Contrôle : node scripts/verifierBase.js → « Tout est en place » ; SHOW COLUMNS FROM ventes LIKE 'bonus_origine';
+-- Retour arrière (seulement si aucune vente n'a bonus_origine = 'sortie') :
+--   ALTER TABLE `ventes` MODIFY `bonus_origine` enum('vente','carte','ticket','commande') DEFAULT NULL;
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- ── Sorties chauffeur : mise en service (2026-12-25) ──
+-- Un chauffeur part vendre en ville sans application : admin autorise → caissière imprime le bon → usine charge
+-- (application ou web) → usine saisit le retour → admin / gestionnaire répartit en ventes → manque du chauffeur.
+-- Fiche pour le patron : server/fiche-sorties.html.
+-- ════════════════════════════════════════════════════════════════════════════
+-- 1. Exige le stock réel (config/stock.js, bonsActifs: true) : sans lui, les menus « Sorties » sont cachés et
+--    l'autorisation est refusée.
+-- 2. SAUVEGARDE de la base, puis SQL z1 (« Sorties chauffeur, fonctionnalité 1 ») et z2 (« … fonctionnalité 8 »)
+--    AVANT de déployer le code (le modèle Vente lit ventes.id_sortie : toutes les pages des ventes échoueraient sans).
+--    Contrôle : node scripts/verifierBase.js → « Tout est en place ».
+-- 3. Déployer server/ et redémarrer (pm2 restart …). Aucune nouvelle dépendance, aucun réglage du .env.
+-- 4. LE MÊME JOUR : nouvelle APK « BAMTI Usine » (usine/ : npm run apk) sur TOUTES les tablettes — Livraisons →
+--    « Sorties ». Une ancienne APK lit le bon d'une sortie mais le serveur refuse son retrait (message clair) :
+--    en attendant, l'usine charge et fait le retour sur le web (Stocks → Retrait de sachets, scan du bon).
+-- 5. Droits (config/permissions.js, rien à faire) : admin = autoriser, modifier, annuler ; caissière (et admin) =
+--    imprimer le bon (Caisse → Sorties à imprimer) ; usine = charger et retour ; admin et gestionnaire = répartir
+--    (Stocks → Sachets → Sorties à répartir) et historique (… → Historique des sorties).
+-- 6. Contrôle le premier jour, sur une petite sortie :
+--      - admin : Stocks → Sachets → Sorties chauffeur → autoriser (le stock disponible baisse) ;
+--      - caissière : Caisse → Sorties à imprimer → bon A5 avec QR ;
+--      - usine (tablette) : scan du bon → « Charger tout » ; le soir, scan du bon → sachets ramenés ;
+--      - gestionnaire : Sorties à répartir → une ligne par client → valider ; Ma caisse : la clôture du jour est
+--        bloquée tant qu'une sortie chargée ce jour-là n'est pas répartie ;
+--      - admin : Historique des sorties (manque du chauffeur) et Suivi des bonus (origine « Sortie chauffeur »).
+-- 7. Retour arrière : voir la fin des sections z1 et z2 (seulement si aucune sortie n'a été créée).

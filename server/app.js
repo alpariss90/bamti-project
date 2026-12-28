@@ -164,6 +164,8 @@ app.use('/bonus', autorise('bonus.suivi'), require('./routes/bonus'));
 app.use('/caisse-cartes', autorise('cartes.lire'), require('./routes/carteCaisse'));
 // Services de l'usine (2026-12-12) : ouvrir, confirmer la fermeture, historique
 app.use('/services-usine', autorise('services_usine'), require('./routes/serviceUsine'));
+// Sorties chauffeur (2026-12-25) : chaque page a son droit (routes/sortiesChauffeur.js) — admin, caissière…
+app.use('/sorties-chauffeur', require('./routes/sortiesChauffeur'));
 
 // catch 404 and forward to error handler
 /*app.use(function(req, res, next) {

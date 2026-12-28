@@ -5,6 +5,7 @@ import { ref } from 'vue';
 
 import { apiRequest } from './http';
 import { aLeDroit, session } from './session';
+import { actualiserCompteurSorties } from './sorties';
 import { actualiserCompteurTournees } from './tournees';
 
 export interface ACharger {
@@ -119,9 +120,11 @@ function majCompteur(liste: Pick<ListeDuJour, 'a_charger' | 'retours_a_faire'>):
   compteurRevendeurs.value = nombreAFaire(liste, session.droits);
 }
 
-// Sans réseau : on garde le dernier compteur connu. Met aussi à jour celui des tournées (onglet Livraisons).
+// Sans réseau : on garde le dernier compteur connu. Met aussi à jour ceux des tournées et des sorties chauffeur
+// (onglet Livraisons).
 export async function actualiserCompteur(): Promise<void> {
   void actualiserCompteurTournees();
+  void actualiserCompteurSorties();
   if (!aLeDroit('journees_revendeur.charger') && !aLeDroit('journees_revendeur.retour')) {
     compteurRevendeurs.value = 0;
     return;

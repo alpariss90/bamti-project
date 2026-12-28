@@ -68,6 +68,10 @@ const PAGES = [
   ['/journees-revendeur/index', 'journees_revendeur'],
   ['/revendeurs/dettes', 'revendeurs'],
   ['/revendeurs/verifier', 'revendeurs.verifier'],
+  ['/sorties-chauffeur/index', 'sorties'],
+  ['/sorties-chauffeur/caisse', 'sorties.imprimer'],
+  ['/sorties-chauffeur/repartition', 'sorties.repartir'],
+  ['/sorties-chauffeur/historique', 'sorties.historique'],
 ];
 
 const PROFILS = ['admin', 'gestionnaire', 'caissier', 'visualisation', 'magasinier', 'usine', 'revendeur'];

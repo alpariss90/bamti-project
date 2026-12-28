@@ -132,5 +132,19 @@ module.exports = {
   // Pertes et casse : saisir des sachets perdus ou abîmés
   'stock.perte':              ['gestionnaire', 'usine'],
   // Annuler une perte saisie par erreur (mouvement inverse, la perte reste visible « annulée »)
-  'stock.perte.annuler':      ['admin']
+  'stock.perte.annuler':      ['admin'],
+  // ── Sorties chauffeur (2026-12-25) : un chauffeur part vendre en ville, sans application ──
+  // Voir la page « Sorties chauffeur » (/sorties-chauffeur/index)
+  'sorties':                  ['admin'],
+  // Autoriser une sortie (quantité, chauffeur, immatriculation → bon), la modifier ou l'annuler avant le chargement
+  'sorties.gerer':            ['admin'],
+  // Voir les sorties autorisées du jour et imprimer (réimprimer) leur bon : le chauffeur le prend à la caisse
+  'sorties.imprimer':         ['admin', 'caissier'],
+  // Charger une sortie à l'usine (toute la quantité) et enregistrer son retour (sachets ramenés) : usine seule
+  'sorties.charger':          ['usine'],
+  'sorties.retour':           ['usine'],
+  // Répartir une sortie rentrée : les ventes par client (le chauffeur raconte), paiements dans la caisse de celui qui saisit
+  'sorties.repartir':         ['admin', 'gestionnaire'],
+  // Historique des sorties (F8) : chargé, ramené, vendu, bonus, manque ; total des manques par chauffeur
+  'sorties.historique':       ['admin', 'gestionnaire']
 };

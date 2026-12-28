@@ -21,6 +21,7 @@ export interface BonOuvert {
   statut: StatutBon;
   date_bon: string;
   est_revendeur: boolean;
+  est_sortie?: boolean;
 }
 
 const CLE = 'bamti_usine_bons';
@@ -35,6 +36,7 @@ const ORIGINES: Record<string, string> = {
   ticket: 'Ticket',
   carte_famille: 'Carte famille',
   carte_prepaye: 'Carte client prépayé',
+  sortie: 'Sortie chauffeur',
   revendeur: 'Chargement revendeur',
 };
 
@@ -113,6 +115,8 @@ export function bonLocal(
     reste: courant.reste,
     statut: courant.statut,
     est_revendeur: b.est_revendeur,
+    // Copie faite par une ancienne version (sans est_sortie) : l'origine suffit
+    est_sortie: !!b.est_sortie || b.origine_type === 'sortie',
     dernier_retrait: dernier
       ? { date: dernier.date_operation, par: dernier.nom_user, quantite: dernier.quantite }
       : null,

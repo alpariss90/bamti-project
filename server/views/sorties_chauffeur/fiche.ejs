@@ -1,0 +1,230 @@
+<%- include('../partials/header') %>
+<%# Fiche d'une sortie chauffeur (F6) : répartition en ventes (sortie rentrée) ou ventes enregistrées (répartie).
+    Règles : services/sortiesChauffeur.js (repartir) ; bonus : services/bonus.js. %>
+<%
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
+  const dateFR = d => String(d).slice(0, 10).split('-').reverse().join('/');
+  const dateHeure = d => new Date(d).toLocaleString('fr-FR', { timeZone: 'Africa/Niamey', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const aRepartir = sortie.statut === 'rentree';
+%>
+
+<div class="container-fluid no-margin-top">
+
+  <div class="card shadow-sm mt-0">
+    <div class="card-header text-white d-flex flex-wrap justify-content-between align-items-center gap-2" style="background: #1f5f7a;">
+      <h4 class="mb-0"><i class="bi bi-truck me-1"></i> Sortie chauffeur n° <%= sortie.id %></h4>
+      <span class="badge bg-light text-dark fs-6"><%= STATUTS[sortie.statut] %></span>
+    </div>
+    <div class="card-body">
+      <div class="row g-3 mb-3">
+        <div class="col-md-3"><div class="text-muted small">Date</div><strong><%= dateFR(sortie.date_sortie) %></strong></div>
+        <div class="col-md-3"><div class="text-muted small">Chauffeur</div><strong><%= sortie.chauffeur %></strong></div>
+        <div class="col-md-3"><div class="text-muted small">Véhicule</div><strong><%= sortie.immatriculation %></strong></div>
+        <div class="col-md-3"><div class="text-muted small">Bon</div><strong class="font-monospace"><%= code %></strong></div>
+      </div>
+      <% if (consomme !== null) { %>
+      <div class="row g-3 text-center" id="chiffres">
+        <div class="col"><div class="border rounded p-2"><div class="text-muted small">Chargés</div><div class="fs-4 fw-bold"><%= fmt(sortie.quantite) %></div></div></div>
+        <div class="col"><div class="border rounded p-2"><div class="text-muted small">Ramenés</div><div class="fs-4 fw-bold"><%= fmt(sortie.ramene) %></div></div></div>
+        <div class="col"><div class="border rounded p-2 border-primary"><div class="text-muted small">Consommés en ville</div><div class="fs-4 fw-bold text-primary"><%= fmt(consomme) %></div></div></div>
+        <% if (aRepartir) { %>
+          <div class="col"><div class="border rounded p-2"><div class="text-muted small">Répartis (bonus compris)</div><div class="fs-4 fw-bold" id="totalReparti">0</div></div></div>
+          <div class="col"><div class="border rounded p-2"><div class="text-muted small">Manque du chauffeur</div><div class="fs-4 fw-bold text-danger" id="totalManque"><%= fmt(consomme) %></div></div></div>
+        <% } else if (sortie.statut === 'repartie') { %>
+          <div class="col"><div class="border rounded p-2"><div class="text-muted small">Vendus</div><div class="fs-4 fw-bold"><%= fmt(sortie.vendu) %></div></div></div>
+          <div class="col"><div class="border rounded p-2"><div class="text-muted small">Bonus offerts</div><div class="fs-4 fw-bold"><%= fmt(sortie.bonus) %></div></div></div>
+          <div class="col"><div class="border rounded p-2 <%= sortie.manque > 0 ? 'border-danger' : '' %>"><div class="text-muted small">Manque du chauffeur</div><div class="fs-4 fw-bold <%= sortie.manque > 0 ? 'text-danger' : '' %>" id="manqueEnregistre"><%= fmt(sortie.manque) %></div></div></div>
+        <% } %>
+      </div>
+      <% } %>
+      <% if (sortie.commentaire_retour) { %><p class="small mt-2 mb-0">Commentaire de l'usine au retour : <em><%= sortie.commentaire_retour %></em></p><% } %>
+    </div>
+  </div>
+
+  <% if (message) { %>
+    <div class="alert alert-<%= message.type %> mt-3 mb-0" role="alert" id="message"><%= message.text %></div>
+  <% } %>
+
+  <% if (aRepartir) { %>
+  <div class="card shadow-sm mt-3">
+    <div class="card-header"><h5 class="mb-0">Répartition : à qui le chauffeur a-t-il vendu ?</h5></div>
+    <div class="card-body">
+      <p class="small text-muted">
+        Une ligne par client (client « Anonyme » accepté pour les passants). Les ventes seront datées du <strong><%= dateFR(sortie.date_sortie) %></strong>.
+        <% if (encaisseDansSaCaisse) { %>L'argent payé est considéré comme <strong>remis à vous</strong> : il entre dans votre caisse de ce jour.<% } else { %>L'argent payé est enregistré à votre nom (l'admin ne clôture pas de caisse).<% } %>
+        Une seule validation : vérifiez avant d'enregistrer.
+      </p>
+      <form action="/sorties-chauffeur/repartir/<%= sortie.id %>" method="POST" id="formRepartition"
+            data-consomme="<%= consomme %>" data-seuil="<%= regleBonus.seuil %>" data-anonyme="<%= regleBonus.anonyme %>">
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered align-middle" id="lignes">
+            <thead class="table-light">
+              <tr><th style="min-width:220px">Client</th><th style="width:110px">Sachets</th><th style="width:110px">Prix (F)</th>
+                  <th style="width:110px">Bonus</th><th style="min-width:170px">Paiement</th><th style="width:130px">Montant reçu (F)</th>
+                  <th class="text-end">Montant</th><th></th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <%# Nombre de lignes envoyées : le serveur vérifie qu'aucune ne s'est perdue %>
+        <input type="hidden" name="nb_lignes" id="nbLignes" value="">
+        <button type="button" class="btn btn-sm btn-outline-primary" id="ajouterLigne"><i class="bi bi-plus-circle"></i> Ajouter un client</button>
+        <div class="alert alert-danger mt-3 d-none" id="tropReparti"></div>
+        <div class="d-flex flex-wrap justify-content-end gap-2 mt-3">
+          <button type="submit" class="btn btn-success btn-lg"><i class="bi bi-check2-circle"></i> Valider la répartition</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <%# Modèle d'une ligne (copié par le script) %>
+  <template id="modeleLigne">
+    <tr>
+      <td>
+        <select class="form-select form-select-sm client-ligne" data-champ="id_client" required>
+          <option value="">-- Client --</option>
+          <% clients.forEach(c => { %><option value="<%= c.id %>"><%= c.id %> — <%= c.nom %> <%= c.prenom || '' %></option><% }) %>
+        </select>
+      </td>
+      <td><input type="number" class="form-control form-control-sm" data-champ="quantite" min="1" step="1" required></td>
+      <td><input type="number" class="form-control form-control-sm" data-champ="prix_unitaire" min="1" step="any" required></td>
+      <td>
+        <input type="number" class="form-control form-control-sm d-none" data-champ="bonus" min="0" step="1">
+        <span class="small text-muted" data-role="sansBonus">—</span>
+      </td>
+      <td>
+        <select class="form-select form-select-sm" data-champ="paiement" required>
+          <option value="total">Payé tout</option>
+          <option value="echellonner">Payé en partie</option>
+          <option value="rien">Pas payé</option>
+        </select>
+      </td>
+      <td><input type="number" class="form-control form-control-sm d-none" data-champ="montant_recu" min="1" step="any"></td>
+      <td class="text-end text-nowrap" data-role="montant">-</td>
+      <td><button type="button" class="btn btn-sm btn-outline-danger" data-role="retirer" title="Retirer la ligne"><i class="bi bi-x-lg"></i></button></td>
+    </tr>
+  </template>
+  <% } %>
+
+  <% if (sortie.statut === 'repartie') { %>
+  <div class="card shadow-sm mt-3">
+    <div class="card-header"><h5 class="mb-0">Ventes de la sortie</h5></div>
+    <div class="card-body">
+      <p class="small text-muted">Répartie le <%= dateHeure(sortie.date_repartition) %><%= repartiePar ? ` par ${repartiePar}` : '' %>.
+        Une vente se corrige en l'annulant dans la page des ventes : le manque du chauffeur est alors recalculé.</p>
+      <% if (ventes.length) { %>
+        <table class="table table-sm table-bordered align-middle mb-0" id="ventesSortie">
+          <thead class="table-light"><tr><th>Vente</th><th>Client</th><th class="text-end">Sachets</th><th class="text-end">Bonus</th>
+            <th class="text-end">Prix</th><th class="text-end">Montant</th><th class="text-end">Reçu</th><th class="text-end">Reste dû</th></tr></thead>
+          <tbody>
+            <% ventes.forEach(v => { %>
+              <tr><td><%= v.id %></td><td><%= v.client %></td><td class="text-end"><%= fmt(v.quantite) %></td><td class="text-end"><%= fmt(v.bonus) %></td>
+                <td class="text-end"><%= fmt(v.prix_unitaire) %></td><td class="text-end"><%= fmt(v.montant) %></td>
+                <td class="text-end"><%= fmt(v.recu) %></td><td class="text-end <%= v.reste > 0 ? 'text-danger' : '' %>"><%= fmt(v.reste) %></td></tr>
+            <% }) %>
+          </tbody>
+          <tfoot class="fw-bold"><tr><td colspan="2">Total</td>
+            <td class="text-end"><%= fmt(ventes.reduce((s, v) => s + v.quantite, 0)) %></td><td class="text-end"><%= fmt(ventes.reduce((s, v) => s + v.bonus, 0)) %></td><td></td>
+            <td class="text-end"><%= fmt(ventes.reduce((s, v) => s + v.montant, 0)) %></td><td class="text-end"><%= fmt(ventes.reduce((s, v) => s + v.recu, 0)) %></td>
+            <td class="text-end"><%= fmt(ventes.reduce((s, v) => s + v.reste, 0)) %></td></tr></tfoot>
+        </table>
+      <% } else { %>
+        <p class="text-muted mb-0">Aucune vente : tout le consommé est en manque.</p>
+      <% } %>
+    </div>
+  </div>
+  <% } %>
+
+  <div class="mt-3"><a href="/sorties-chauffeur/repartition">← Sorties à répartir</a></div>
+</div>
+
+<% if (aRepartir) { %>
+<script>
+  // Répartition : lignes ajoutées / retirées, bonus selon la règle (50 sachets, pas pour « Anonyme », moins du dixième),
+  // montant reçu pour « Payé en partie », totaux et manque calculés pendant la saisie. Le serveur vérifie tout de nouveau.
+  (function () {
+    const form = document.getElementById('formRepartition');
+    const corps = document.querySelector('#lignes tbody');
+    const modele = document.getElementById('modeleLigne');
+    const consomme = Number(form.dataset.consomme);
+    const seuil = Number(form.dataset.seuil);
+    const anonyme = Number(form.dataset.anonyme);
+    const saisie = <%- JSON.stringify(saisie).replace(/</g, '\\u003c') %>;
+    const fmt = n => Number(n).toLocaleString('fr-FR');
+    const bonusMax = q => Math.max(Math.ceil(q / 10) - 1, 0);
+    const champ = (tr, nom) => tr.querySelector(`[data-champ="${nom}"]`);
+
+    // Noms lignes[n][champ] dans l'ordre affiché
+    function renumeroter() {
+      [...corps.rows].forEach((tr, i) => tr.querySelectorAll('[data-champ]').forEach(el => { el.name = `lignes[${i}][${el.dataset.champ}]`; }));
+    }
+
+    function majLigne(tr) {
+      const q = parseInt(champ(tr, 'quantite').value, 10) || 0;
+      const prix = Number(champ(tr, 'prix_unitaire').value) || 0;
+      const client = Number(champ(tr, 'id_client').value);
+      const bonus = champ(tr, 'bonus');
+      const avecBonus = q >= seuil && client && client !== anonyme;
+      bonus.classList.toggle('d-none', !avecBonus);
+      tr.querySelector('[data-role="sansBonus"]').classList.toggle('d-none', avecBonus);
+      bonus.required = avecBonus;
+      if (avecBonus) { bonus.max = String(bonusMax(q)); bonus.placeholder = `0 à ${bonusMax(q)}`; } else { bonus.value = ''; }
+      const partie = champ(tr, 'paiement').value === 'echellonner';
+      const recu = champ(tr, 'montant_recu');
+      recu.classList.toggle('d-none', !partie);
+      recu.required = partie;
+      if (!partie) recu.value = '';
+      tr.querySelector('[data-role="montant"]').textContent = q && prix ? `${fmt(q * prix)} F` : '-';
+    }
+
+    function majTotaux() {
+      let reparti = 0;
+      [...corps.rows].forEach(tr => {
+        reparti += (parseInt(champ(tr, 'quantite').value, 10) || 0) + (parseInt(champ(tr, 'bonus').value, 10) || 0);
+      });
+      document.getElementById('totalReparti').textContent = fmt(reparti);
+      document.getElementById('totalManque').textContent = fmt(Math.max(consomme - reparti, 0));
+      const trop = document.getElementById('tropReparti');
+      trop.classList.toggle('d-none', reparti <= consomme);
+      trop.textContent = `Vous répartissez ${fmt(reparti)} sachets, mais le chauffeur n'en a consommé que ${fmt(consomme)}.`;
+      return reparti;
+    }
+
+    function ajouterLigne(valeurs = {}) {
+      corps.appendChild(modele.content.cloneNode(true));
+      const tr = corps.rows[corps.rows.length - 1];
+      Object.entries(valeurs).forEach(([nom, v]) => { const el = champ(tr, nom); if (el) el.value = v; });
+      tr.addEventListener('input', () => { majLigne(tr); majTotaux(); });
+      tr.addEventListener('change', () => { majLigne(tr); majTotaux(); });
+      tr.querySelector('[data-role="retirer"]').addEventListener('click', () => { tr.remove(); renumeroter(); majTotaux(); });
+      // Liste des clients avec recherche (Select2, chargé en bas de page)
+      const sel = champ(tr, 'id_client');
+      if (window.jQuery && jQuery.fn.select2) {
+        jQuery(sel).select2({ theme: 'bootstrap4', placeholder: '-- Client --', width: '100%' })
+          .on('change', () => { majLigne(tr); majTotaux(); });
+      }
+      renumeroter();
+      majLigne(tr);
+      majTotaux();
+    }
+
+    window.addEventListener('load', () => {
+      if (saisie.length) saisie.forEach(l => ajouterLigne(l)); else ajouterLigne();
+    });
+    document.getElementById('ajouterLigne').addEventListener('click', () => ajouterLigne());
+
+    form.addEventListener('submit', (e) => {
+      const reparti = majTotaux();
+      if (reparti > consomme) { e.preventDefault(); return; }
+      const manque = consomme - reparti;
+      const texte = `Valider la répartition : ${fmt(reparti)} sachet(s) répartis` + (manque > 0 ? `, manque du chauffeur ${fmt(manque)}` : ', aucun manque') + ' ?';
+      if (!confirm(texte)) { e.preventDefault(); return; }
+      renumeroter();
+      document.getElementById('nbLignes').value = String(corps.rows.length);
+      form.querySelector('button[type="submit"]').disabled = true;
+    });
+  })();
+</script>
+<% } %>
+
+<%- include('../partials/footer') %>

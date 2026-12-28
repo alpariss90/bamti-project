@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Historique des sorties chauffeur - BAMTI</title>
+  <%# Sorties chauffeur (F8) : version imprimable (A4 paysage) de l'historique et des manques par chauffeur %>
+  <style>
+    @page { size: A4 landscape; margin: 10mm; }
+    body { font-family: 'Segoe UI', Arial, sans-serif; color: #222; font-size: 11px; margin: 16px; }
+    .entete { text-align: center; border-bottom: 2px solid #1e3a5f; padding-bottom: 8px; margin-bottom: 12px; }
+    .entete h2 { margin: 0; color: #1e3a5f; }
+    .entete p { margin: 2px 0; }
+    h3 { text-align: center; margin: 8px 0 4px; }
+    h4 { margin: 14px 0 4px; }
+    .periode { text-align: center; margin-bottom: 12px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #bbb; padding: 3px 5px; text-align: left; }
+    th { background: #eef1f5; }
+    .n { text-align: right; }
+    .manque { color: #b00020; font-weight: 700; }
+    tfoot td { font-weight: 700; background: #f5f5f5; }
+    tr { break-inside: avoid; page-break-inside: avoid; }
+    .note { font-size: 10px; color: #555; margin-top: 8px; }
+    .signature { margin-top: 24px; display: flex; justify-content: flex-end; }
+    @media print { .pas-impression { display: none; } }
+  </style>
+</head>
+<body>
+<%
+  const fmt = n => (n === null || n === undefined ? '-' : new Intl.NumberFormat('fr-FR').format(n));
+  const dateFR = d => String(d).slice(0, 10).split('-').reverse().join('/');
+%>
+  <div class="entete">
+    <h2>Entreprise BAMTI</h2>
+    <p>NIF: 64750/P | SONUCI KOUBIA | Tél : 99582158 / 90231123</p>
+  </div>
+  <h3>Sorties chauffeur : historique et manques</h3>
+  <div class="periode">
+    Du <strong><%= dateFR(filtres.du) %></strong> au <strong><%= dateFR(filtres.au) %></strong>
+    <% if (filtres.chauffeur) { %> · Chauffeur : <strong><%= filtres.chauffeur %></strong><% } %>
+  </div>
+
+  <h4>Par chauffeur</h4>
+  <% if (!parChauffeur.length) { %>
+    <p>Aucune sortie sur cette période.</p>
+  <% } else { %>
+  <table>
+    <thead><tr><th>Chauffeur</th><th class="n">Sorties</th><th class="n">Pas encore réparties</th><th class="n">Chargés</th><th class="n">Ramenés</th>
+      <th class="n">Vendus</th><th class="n">Bonus</th><th class="n">Manque</th><th class="n">Ventes (F)</th></tr></thead>
+    <tbody>
+      <% parChauffeur.forEach(c => { %>
+        <tr><td><%= c.chauffeur %></td><td class="n"><%= fmt(c.nb) %></td><td class="n"><%= c.a_finir ? fmt(c.a_finir) : '-' %></td>
+          <td class="n"><%= fmt(c.charge) %></td><td class="n"><%= fmt(c.ramene) %></td><td class="n"><%= fmt(c.vendu) %></td>
+          <td class="n"><%= fmt(c.bonus) %></td><td class="n <%= c.manque > 0 ? 'manque' : '' %>"><%= fmt(c.manque) %></td><td class="n"><%= fmt(c.montant) %></td></tr>
+      <% }) %>
+    </tbody>
+    <tfoot><tr><td>Total</td><td class="n"><%= fmt(total.nb) %></td><td class="n"><%= total.a_finir ? fmt(total.a_finir) : '-' %></td>
+      <td class="n"><%= fmt(total.charge) %></td><td class="n"><%= fmt(total.ramene) %></td><td class="n"><%= fmt(total.vendu) %></td>
+      <td class="n"><%= fmt(total.bonus) %></td><td class="n manque"><%= fmt(total.manque) %></td><td class="n"><%= fmt(total.montant) %></td></tr></tfoot>
+  </table>
+
+  <h4>Détail des sorties</h4>
+  <table>
+    <thead><tr><th>Date</th><th>N°</th><th>Chauffeur</th><th>Véhicule</th><th>Bon</th><th>État</th><th class="n">Chargés</th><th class="n">Ramenés</th>
+      <th class="n">Consommés</th><th class="n">Vendus</th><th class="n">Bonus</th><th class="n">Manque</th><th class="n">Ventes (F)</th></tr></thead>
+    <tbody>
+      <% lignes.forEach(l => { %>
+        <tr><td><%= dateFR(l.date) %></td><td><%= l.id %></td><td><%= l.chauffeur %></td><td><%= l.immatriculation %></td><td><%= l.code %></td>
+          <td><%= l.statut_libelle %></td><td class="n"><%= fmt(l.charge) %></td><td class="n"><%= fmt(l.ramene) %></td><td class="n"><%= fmt(l.consomme) %></td>
+          <td class="n"><%= fmt(l.vendu) %></td><td class="n"><%= fmt(l.bonus) %></td><td class="n <%= l.manque > 0 ? 'manque' : '' %>"><%= fmt(l.manque) %></td>
+          <td class="n"><%= fmt(l.montant) %></td></tr>
+      <% }) %>
+    </tbody>
+  </table>
+  <% } %>
+
+  <p class="note">Manque du chauffeur = sachets consommés en ville (chargés − ramenés) ni vendus ni offerts, connu après la répartition.
+    Les noms de chauffeur sont regroupés tels qu'ils ont été tapés. Imprimé le <%= new Date().toLocaleString('fr-FR', { timeZone: 'Africa/Niamey' }) %>.</p>
+  <div class="signature">Signature : ______________________</div>
+
+  <script>window.addEventListener('load', () => window.print());</script>
+</body>
+</html>

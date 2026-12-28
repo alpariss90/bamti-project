@@ -72,4 +72,13 @@ router.get('/tournees/:code', authScan, exigerDroit('scan.consulter'), tournees.
 router.post('/tournees/:code/depart', authScan, exigerDroit('stock.scanner'), exigerServiceOuvert, tournees.depart);
 router.post('/tournees/:code/retour', authScan, exigerDroit('stock.scanner'), exigerServiceOuvert, tournees.retour);
 
+// ── Sorties chauffeur (fonctionnalité 5 ; en ligne obligatoire) ─────────────────────
+const sorties = require('../../controllers/scanSortieController');
+// À charger aujourd'hui et en ville ; lecture d'une sortie par le numéro de son bon (usine, gestionnaire)
+router.get('/sorties', authScan, exigerDroit('scan.consulter'), sorties.liste);
+router.get('/sorties/:code', authScan, exigerDroit('scan.consulter'), sorties.lire);
+// Chargement en totalité et retour (sachets ramenés) : usine seule
+router.post('/sorties/charger', authScan, exigerDroit('sorties.charger'), exigerServiceOuvert, sorties.charger);
+router.post('/sorties/retour', authScan, exigerDroit('sorties.retour'), exigerServiceOuvert, sorties.retour);
+
 module.exports = router;

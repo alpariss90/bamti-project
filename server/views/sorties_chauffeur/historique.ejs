@@ -1,0 +1,93 @@
+<%- include('../partials/header') %>
+<%# Historique des sorties chauffeur (F8) : sorties chargées d'une période, puis total par chauffeur (manques).
+    Règles : services/sortiesChauffeur.js (historique). %>
+<%
+  const fmt = n => (n === null || n === undefined ? '-' : new Intl.NumberFormat('fr-FR').format(n));
+  const dateFR = d => String(d).slice(0, 10).split('-').reverse().join('/');
+  const COULEURS = { chargee: 'warning text-dark', rentree: 'info text-dark', repartie: 'success' };
+  const lienImpression = `/sorties-chauffeur/historique?du=${filtres.du}&au=${filtres.au}&chauffeur=${encodeURIComponent(filtres.chauffeur)}&imprimer=1`;
+%>
+
+<div class="container-fluid no-margin-top">
+
+  <div class="card shadow-sm mt-0">
+    <div class="card-header text-white d-flex flex-wrap justify-content-between align-items-center gap-2" style="background: #1f5f7a;">
+      <h4 class="mb-0"><i class="bi bi-clock-history me-1"></i> Historique des sorties chauffeur</h4>
+      <a class="btn btn-light btn-sm" href="<%= lienImpression %>" target="_blank" rel="noopener" id="imprimer"><i class="bi bi-printer"></i> Imprimer / PDF</a>
+    </div>
+    <div class="card-body">
+      <form class="row g-2 align-items-end" method="GET" action="/sorties-chauffeur/historique">
+        <div class="col-sm-3"><label class="form-label small mb-0">Du</label><input type="date" name="du" class="form-control form-control-sm" value="<%= filtres.du %>"></div>
+        <div class="col-sm-3"><label class="form-label small mb-0">Au</label><input type="date" name="au" class="form-control form-control-sm" value="<%= filtres.au %>"></div>
+        <div class="col-sm-4"><label class="form-label small mb-0">Chauffeur</label><input type="text" name="chauffeur" class="form-control form-control-sm" value="<%= filtres.chauffeur %>" placeholder="Tous"></div>
+        <div class="col-sm-2"><button class="btn btn-primary btn-sm w-100">Afficher</button></div>
+      </form>
+      <p class="small text-muted mt-2 mb-0">
+        Sorties chargées de la période. Le manque (sachets consommés en ville mais ni vendus ni offerts) n'est connu qu'après la répartition.
+        Le chauffeur est saisi librement : les noms sont regroupés tels qu'ils ont été tapés (« Issa » et « issa » ensemble, « Isa » à part).
+      </p>
+    </div>
+  </div>
+
+  <% if (message) { %>
+    <div class="alert alert-<%= message.type %> mt-3 mb-0" role="alert"><%= message.text %></div>
+  <% } %>
+
+  <div class="card shadow-sm mt-3">
+    <div class="card-header"><h5 class="mb-0">Par chauffeur</h5></div>
+    <div class="card-body">
+      <% if (!parChauffeur.length) { %>
+        <p class="text-muted mb-0">Aucune sortie sur cette période.</p>
+      <% } else { %>
+      <div class="table-responsive">
+        <table class="table table-sm table-bordered align-middle mb-0" id="parChauffeur">
+          <thead class="table-light"><tr><th>Chauffeur</th><th class="text-end">Sorties</th><th class="text-end">Chargés</th><th class="text-end">Ramenés</th>
+            <th class="text-end">Vendus</th><th class="text-end">Bonus</th><th class="text-end">Manque</th><th class="text-end">Ventes (F)</th></tr></thead>
+          <tbody>
+            <% parChauffeur.forEach(c => { %>
+              <tr>
+                <td><%= c.chauffeur %><% if (c.a_finir) { %> <span class="badge bg-warning text-dark"><%= c.a_finir %> pas encore répartie(s)</span><% } %></td>
+                <td class="text-end"><%= fmt(c.nb) %></td><td class="text-end"><%= fmt(c.charge) %></td><td class="text-end"><%= fmt(c.ramene) %></td>
+                <td class="text-end"><%= fmt(c.vendu) %></td><td class="text-end"><%= fmt(c.bonus) %></td>
+                <td class="text-end fw-bold <%= c.manque > 0 ? 'text-danger' : '' %>"><%= fmt(c.manque) %></td><td class="text-end"><%= fmt(c.montant) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+          <tfoot class="fw-bold"><tr><td>Total</td><td class="text-end"><%= fmt(total.nb) %></td><td class="text-end"><%= fmt(total.charge) %></td><td class="text-end"><%= fmt(total.ramene) %></td>
+            <td class="text-end"><%= fmt(total.vendu) %></td><td class="text-end"><%= fmt(total.bonus) %></td><td class="text-end text-danger"><%= fmt(total.manque) %></td><td class="text-end"><%= fmt(total.montant) %></td></tr></tfoot>
+        </table>
+      </div>
+      <% } %>
+    </div>
+  </div>
+
+  <% if (lignes.length) { %>
+  <div class="card shadow-sm mt-3">
+    <div class="card-header"><h5 class="mb-0">Détail des sorties</h5></div>
+    <div class="card-body">
+      <div class="table-responsive">
+        <table class="table table-sm table-bordered align-middle mb-0" id="detailSorties">
+          <thead class="table-light"><tr><th>Date</th><th>N°</th><th>Chauffeur</th><th>Véhicule</th><th>Bon</th><th>État</th>
+            <th class="text-end">Chargés</th><th class="text-end">Ramenés</th><th class="text-end">Consommés</th><th class="text-end">Vendus</th>
+            <th class="text-end">Bonus</th><th class="text-end">Manque</th><th class="text-end">Ventes (F)</th></tr></thead>
+          <tbody>
+            <% lignes.forEach(l => { %>
+              <tr>
+                <td class="text-nowrap"><%= dateFR(l.date) %></td>
+                <td><% if (peutRepartir && l.statut !== 'chargee') { %><a href="/sorties-chauffeur/sortie/<%= l.id %>"><%= l.id %></a><% } else { %><%= l.id %><% } %></td>
+                <td><%= l.chauffeur %></td><td class="text-nowrap"><%= l.immatriculation %></td><td class="text-nowrap font-monospace"><%= l.code %></td>
+                <td><span class="badge bg-<%= COULEURS[l.statut] || 'secondary' %>"><%= l.statut_libelle %></span></td>
+                <td class="text-end"><%= fmt(l.charge) %></td><td class="text-end"><%= fmt(l.ramene) %></td><td class="text-end"><%= fmt(l.consomme) %></td>
+                <td class="text-end"><%= fmt(l.vendu) %></td><td class="text-end"><%= fmt(l.bonus) %></td>
+                <td class="text-end <%= l.manque > 0 ? 'text-danger fw-bold' : '' %>"><%= fmt(l.manque) %></td><td class="text-end"><%= fmt(l.montant) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <% } %>
+</div>
+
+<%- include('../partials/footer') %>

@@ -28,6 +28,7 @@ import { computed, onMounted, onUnmounted } from 'vue';
 
 import { ongletsVisibles } from '@/services/onglets';
 import { actualiserCompteur, compteurRevendeurs } from '@/services/revendeurs';
+import { compteurSorties } from '@/services/sorties';
 import { compteurTournees } from '@/services/tournees';
 import { session } from '@/services/session';
 
@@ -41,7 +42,8 @@ const ICONES: Record<string, string> = {
 
 const onglets = computed(() => ongletsVisibles(session.droits));
 // Pastille de l'onglet Livraisons : revendeurs (à charger, retours) + tournées (à charger, à rentrer)
-const compteurLivraisons = computed(() => compteurRevendeurs.value + compteurTournees.value);
+// + sorties chauffeur (à charger, en ville)
+const compteurLivraisons = computed(() => compteurRevendeurs.value + compteurTournees.value + compteurSorties.value);
 
 // Compteur de l'onglet Revendeurs : à l'ouverture de l'application et quand elle revient au premier plan
 let ecoute: PluginListenerHandle | null = null;

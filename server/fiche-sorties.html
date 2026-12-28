@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiche Sorties chauffeur BAMTI</title>
+<!-- Fiche d’une page à imprimer (A4) pour le patron — Sorties chauffeur, fonctionnalité 8 (2026-12-25).
+     Ouvrir dans un navigateur, puis Imprimer (Ctrl+P), format A4. -->
+<style>
+  :root {
+    --bleu: #0a7fc9; --indigo: #2e3192; --texte: #14213d; --doux: #4b5a70; --bord: #d9e2ee;
+    --orange: #a35f00; --orange-fond: #fff4dc; --vert: #13905d; --vert-fond: #e8f6ef;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #eef2f7; color: var(--texte); font: 13px/1.4 "Segoe UI", Arial, sans-serif; }
+  .page { width: 210mm; min-height: 297mm; margin: 12px auto; padding: 12mm 13mm; background: #fff; }
+  header { background: linear-gradient(90deg, var(--indigo), var(--bleu)); color: #fff; border-radius: 12px; padding: 12px 18px; }
+  header h1 { margin: 0; font-size: 24px; }
+  header p { margin: 2px 0 0; font-size: 13px; opacity: .9; }
+  .regle { margin: 12px 0; padding: 10px 14px; border: 3px solid var(--vert); border-radius: 12px; text-align: center;
+           font-size: 18px; font-weight: 800; color: var(--vert); }
+  .grille { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .bloc { border: 1.5px solid var(--bord); border-radius: 12px; padding: 10px 13px; break-inside: avoid; }
+  .bloc h2 { margin: 0 0 6px; font-size: 15px; color: var(--indigo); display: flex; align-items: center; gap: 8px; }
+  .num { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--bleu); color: #fff;
+         display: grid; place-items: center; font-size: 13px; }
+  ol, ul { margin: 0; padding-left: 18px; }
+  li { margin: 2px 0; }
+  .large { grid-column: 1 / -1; }
+  .vert { background: var(--vert-fond); border-color: #b9e3cd; }
+  .orange { background: var(--orange-fond); border-color: #f0d49a; }
+  .orange h2 { color: var(--orange); }
+  table { border-collapse: collapse; margin-top: 6px; width: 100%; }
+  th, td { border: 1px solid var(--bord); padding: 3px 6px; text-align: center; }
+  th { background: #f2f5fa; font-weight: 600; }
+  .petit { color: var(--doux); font-size: 12px; }
+  footer { margin-top: 10px; text-align: center; color: var(--doux); font-size: 12px; }
+  @media print {
+    body { background: #fff; }
+    .page { margin: 0; width: auto; min-height: auto; padding: 0; }
+    header, .num, .vert, .orange, th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+  @page { size: A4; margin: 10mm; }
+  @media screen and (max-width: 800px) {
+    .page { width: auto; min-height: 0; margin: 0; padding: 16px; }
+    .grille { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>BAMTI — Sorties chauffeur</h1>
+    <p>Un chauffeur part vendre en ville sans application : chaque sachet est suivi, du chargement aux ventes</p>
+  </header>
+
+  <div class="regle">Aucun sachet ne sort sans bon. Ce qui n’est ni vendu, ni offert, ni ramené est un manque du chauffeur.</div>
+
+
+  <div class="grille">
+    <div class="bloc large">
+      <h2><span class="num">1</span> Le parcours d'une sortie</h2>
+      <table>
+        <tr><th>Étape</th><th>Qui</th><th>Où</th><th>Ce qui se passe</th></tr>
+        <tr><td>Autoriser</td><td>Vous (admin)</td><td>Stocks → Sachets → Sorties chauffeur</td><td>Quantité, nom du chauffeur, véhicule → un bon. Pas de bonus ici.</td></tr>
+        <tr><td>Imprimer le bon</td><td>La caissière</td><td>Caisse → Sorties à imprimer</td><td>Le chauffeur prend le bon (avec QR) à la caisse.</td></tr>
+        <tr><td>Charger</td><td>L'usine</td><td>Tablette : Livraisons → Sorties</td><td>Tout le bon, le jour même. Jamais une partie.</td></tr>
+        <tr><td>Retour</td><td>L'usine</td><td>Tablette : scan du bon</td><td>Sachets ramenés comptés ; ils rentrent en stock.</td></tr>
+        <tr><td>Répartir</td><td>Le gestionnaire (ou vous)</td><td>Stocks → Sachets → Sorties à répartir</td><td>À qui le chauffeur a vendu : une vente par client, payée, en partie ou à crédit, bonus possible.</td></tr>
+      </table>
+    </div>
+
+    <div class="bloc">
+      <h2><span class="num">2</span> Le calcul</h2>
+      <ul>
+        <li><strong>Consommés</strong> = chargés − ramenés.</li>
+        <li><strong>Manque du chauffeur</strong> = consommés − vendus − bonus.</li>
+        <li>Le manque ne bloque rien : il est noté, à régler avec le chauffeur.</li>
+        <li>On ne peut pas répartir plus que les consommés.</li>
+      </ul>
+      <table>
+        <tr><th>Chargés</th><th>Ramenés</th><th>Vendus</th><th>Bonus</th><th>Manque</th></tr>
+        <tr><td>1 000</td><td>100</td><td>800</td><td>50</td><td><strong>50</strong></td></tr>
+      </table>
+    </div>
+
+    <div class="bloc">
+      <h2><span class="num">3</span> L'argent</h2>
+      <ul>
+        <li>Le chauffeur remet l'argent à la personne qui <strong>répartit</strong> : il entre dans <strong>sa caisse</strong> du jour de la sortie.</li>
+        <li>Le gestionnaire <strong>ne peut pas clôturer</strong> sa journée tant qu'une sortie chargée ce jour-là n'est pas répartie.</li>
+        <li>Une vente non payée devient une <strong>dette du client</strong>, comme d'habitude.</li>
+      </ul>
+    </div>
+
+    <div class="bloc">
+      <h2><span class="num">4</span> Les changements</h2>
+      <ul>
+        <li>Avant le chargement, vous pouvez <strong>modifier la quantité</strong> (même bon) ou <strong>annuler</strong>.</li>
+        <li>Une sortie non chargée le jour prévu ne se charge plus : annulez-la et créez-en une nouvelle.</li>
+        <li>Une vente mal répartie s'annule dans la page des ventes : le manque est recalculé.</li>
+      </ul>
+    </div>
+
+    <div class="bloc">
+      <h2><span class="num">5</span> Les bonus</h2>
+      <ul>
+        <li>Pas de bonus à la sortie : il se donne <strong>à la répartition</strong>, client par client.</li>
+        <li>Mêmes règles qu'à la caisse : à partir de 50 sachets, moins du dixième, jamais pour « Anonyme ».</li>
+        <li>Ils apparaissent dans <strong>Bonus clients</strong>, origine « Sortie chauffeur ».</li>
+      </ul>
+    </div>
+
+    <div class="bloc vert large">
+      <h2><span class="num">6</span> Où suivre (votre compte administrateur)</h2>
+      <ul>
+        <li><strong>Stocks → Sachets → Historique des sorties</strong> : chaque sortie (chargés, ramenés, vendus, bonus, manque, montant des ventes)
+          et le <strong>total des manques par chauffeur</strong>. Période et chauffeur au choix ; <strong>Imprimer / PDF</strong>.</li>
+        <li><strong>Sorties chauffeur</strong> : les sorties du jour et leur état. <strong>Sorties à répartir</strong> : la pastille compte celles qui attendent.</li>
+        <li>Le nom du chauffeur est tapé librement : écrivez-le toujours de la même façon (« Issa » et « Isa » font deux chauffeurs).</li>
+      </ul>
+    </div>
+
+    <div class="bloc orange large">
+      <h2>À regarder chaque semaine</h2>
+      <ul>
+        <li>Un chauffeur dont le <strong>manque</strong> revient souvent ou grossit.</li>
+        <li>Des sorties « pas encore réparties » depuis plusieurs jours.</li>
+        <li>Beaucoup de ventes <strong>à crédit</strong> ou de bonus sur les sorties d'un même chauffeur.</li>
+      </ul>
+    </div>
+  </div>
+
+  <footer>Une question sur une sortie ? Ouvrez « Historique des sorties », choisissez la période et le chauffeur : chaque ligne dit tout.</footer>
+</div>
+</body>
+</html>

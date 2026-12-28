@@ -19,6 +19,7 @@ const LIBELLES_ORIGINE = {
   carte_famille: 'Carte famille',
   carte_prepaye: 'Carte client prépayé',
   revendeur: 'Chargement revendeur',
+  sortie: 'Sortie chauffeur',
 };
 
 // Nombre de jours entre deux dates 'AAAA-MM-JJ'

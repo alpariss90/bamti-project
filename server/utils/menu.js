@@ -136,6 +136,17 @@ async function calculerCompteurs(profil, idUser) {
       .then(n => { compteurs.tourneesEnRetard = n; }));
   }
 
+  // Sorties chauffeur (F3) : sorties autorisées du jour, bon à remettre au chauffeur (caissière, admin)
+  if (aLaPermission(profil, 'sorties.imprimer') && require('../config/stock').bonsActifs) {
+    taches.push(db.SortieChauffeur.count({ where: { statut: 'autorisee', date_sortie: aujourdhui() } })
+      .then(n => { compteurs.sortiesAImprimer = n; }));
+  }
+
+  // Sorties chauffeur (F6) : rentrées, ventes pas encore réparties (admin, gestionnaire)
+  if (aLaPermission(profil, 'sorties.repartir') && require('../config/stock').bonsActifs) {
+    taches.push(db.SortieChauffeur.count({ where: { statut: 'rentree' } }).then(n => { compteurs.sortiesARepartir = n; }));
+  }
+
   if (idUser && aLaPermission(profil, 'caisse.cloturer')) {
     taches.push(caisse.journeesACloturer(idUser).then(j => { compteurs.journeesACloturer = j.length; }));
   }

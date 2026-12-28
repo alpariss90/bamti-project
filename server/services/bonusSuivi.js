@@ -2,6 +2,8 @@
 // Réservé à l'admin (droit « bonus.suivi »). Une ligne par bonus, comptée UNE seule fois, à sa source :
 //   - Vente (caisse) et Carte : la vente (ventes.bonus_origine = 'vente' / 'carte') ; donné par = qui a enregistré
 //     la vente ; une vente annulée est supprimée de « ventes » : elle n'apparaît plus ;
+//   - Sortie chauffeur : la vente de la répartition (bonus_origine = 'sortie') ; donné par = qui a réparti ;
+//     remis en ville par le chauffeur (ses sachets sont sortis avec le bon de la sortie) ;
 //   - Ticket : le ticket (bonus décidé à sa création ; donné par = tickets.id_user) ; ticket annulé : pas compté ;
 //     ticket vendu alors que le client n'a pas tout retiré : seul le bonus réellement retiré compte ;
 //   - Commande : la ligne de la feuille de tournée (bonus décidé à la création de la feuille ; donné par = son
@@ -15,7 +17,7 @@ const { ajouterJours } = require('./rapport/periode');
 
 const { Vente, Ticket, Tournee, TourneeLigne, BonEnlevement, Commande, Client, User } = db;
 
-const ORIGINES = { vente: 'Vente', carte: 'Carte', ticket: 'Ticket', commande: 'Commande' };
+const ORIGINES = { vente: 'Vente', carte: 'Carte', ticket: 'Ticket', commande: 'Commande', sortie: 'Sortie chauffeur' };
 
 const nomClient = c => (c ? `${c.nom || ''} ${c.prenom || ''}`.trim() || '-' : '-');
 
@@ -36,19 +38,19 @@ async function bonsPar(origine_type, ids) {
 
 async function lignesVentes({ du, au }) {
   const ventes = await Vente.findAll({
-    where: { bonus: { [Op.gt]: 0 }, bonus_origine: { [Op.in]: ['vente', 'carte'] }, date_vente: { [Op.between]: [du, au] } },
+    where: { bonus: { [Op.gt]: 0 }, bonus_origine: { [Op.in]: ['vente', 'carte', 'sortie'] }, date_vente: { [Op.between]: [du, au] } },
     order: [['date_vente', 'ASC'], ['id', 'ASC']],
   });
   const bons = await bonsPar('vente', ventes.map(v => v.id));
   return ventes.map(v => ({
     date: String(v.date_vente).slice(0, 10),
     origine: v.bonus_origine,
-    reference: `Vente n° ${v.id}`,
+    reference: v.bonus_origine === 'sortie' ? `Vente n° ${v.id} (sortie n° ${v.id_sortie})` : `Vente n° ${v.id}`,
     id_client: v.id_client,
     quantite: v.quantite,
     bonus: v.bonus,
     id_user: v.user,
-    etat: v.bonus_origine === 'carte' ? 'Chargé sur la carte' : etatDuBon(bons.get(v.id)),
+    etat: { carte: 'Chargé sur la carte', sortie: 'Remis par le chauffeur' }[v.bonus_origine] || etatDuBon(bons.get(v.id)),
   }));
 }
 
@@ -129,7 +131,7 @@ async function lignesCommandes({ du, au }) {
 }
 
 // Détail : { lignes, total: { nb, quantite, bonus } } — filtres du, au (AAAA-MM-JJ), id_user (facultatif),
-// origine (facultative : vente, carte, ticket, commande)
+// origine (facultative : vente, carte, ticket, commande, sortie)
 async function detail({ du, au, id_user = null, origine = null }) {
   let lignes = [
     ...await lignesVentes({ du, au }),
@@ -172,7 +174,7 @@ async function situation({ du, au }) {
     const cle = l.id_user || 0;
     if (!parUser.has(cle)) {
       parUser.set(cle, { id_user: l.id_user || null, nom: l.donne_par, nb: 0, quantite: 0, bonus: 0,
-        parOrigine: { vente: 0, carte: 0, ticket: 0, commande: 0 } });
+        parOrigine: { vente: 0, carte: 0, ticket: 0, commande: 0, sortie: 0 } });
     }
     const u = parUser.get(cle);
     u.nb += 1;

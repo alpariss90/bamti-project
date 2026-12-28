@@ -54,6 +54,7 @@ const CommandePriseModel = require('./commande_prise')(sequelize, DataTypes);
 const EnvoiRefuseModel = require('./envoi_refuse')(sequelize, DataTypes);
 const ServiceUsineModel = require('./service_usine')(sequelize, DataTypes);
 const CarteMouvementModel = require('./carte_mouvement')(sequelize, DataTypes);
+const SortieChauffeurModel = require('./sortie_chauffeur')(sequelize, DataTypes);
 //relations entre les tables
 ClientModel.hasMany(VenteModel, { foreignKey: 'id_client', onDelete: 'CASCADE' });
 VenteModel.belongsTo(ClientModel, { foreignKey: 'id_client' });
@@ -165,6 +166,10 @@ CarteModel.hasMany(CarteMouvementModel, { foreignKey: 'id_carte', as: 'mouvement
 CarteMouvementModel.belongsTo(CarteModel, { foreignKey: 'id_carte', as: 'carte', constraints: false });
 CarteMouvementModel.belongsTo(UserModel, { foreignKey: 'id_user', as: 'auteur', constraints: false });
 
+// Sorties chauffeur (services/sortiesChauffeur.js) : le bon de la sortie, l'admin qui l'a autorisée
+SortieChauffeurModel.belongsTo(BonEnlevementModel, { foreignKey: 'id_bon', as: 'bon', constraints: false });
+SortieChauffeurModel.belongsTo(UserModel, { foreignKey: 'id_user', as: 'auteur', constraints: false });
+
 
 // Synchronisation automatique
 /*sequelize.sync({ alter: true }) 
@@ -226,4 +231,5 @@ module.exports = {
   EnvoiRefuse: EnvoiRefuseModel,
   ServiceUsine: ServiceUsineModel,
   CarteMouvement: CarteMouvementModel,
+  SortieChauffeur: SortieChauffeurModel,
 };

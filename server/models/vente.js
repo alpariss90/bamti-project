@@ -63,9 +63,17 @@ module.exports = (sequelize, DataTypes) => {
     },
     // Bonus clients F6 (suivi) : d'où vient le bonus de cette vente, pour le compter une seule fois et savoir qui
     // l'a décidé — vente (caisse), carte, ticket (décidé à la création du ticket), commande (décidé à la création
-    // de la feuille de tournée). Vide pour les autres ventes (réservations, revendeurs) et les anciennes.
+    // de la feuille de tournée), sortie (répartition d'une sortie chauffeur, 2026-12-25). Vide pour les autres
+    // ventes (réservations, revendeurs) et les anciennes.
     bonus_origine: {
-      type: DataTypes.ENUM('vente', 'carte', 'ticket', 'commande'),
+      type: DataTypes.ENUM('vente', 'carte', 'ticket', 'commande', 'sortie'),
+      allowNull: true,
+      defaultValue: null
+    },
+    // Sortie chauffeur (2026-12-25) : vente de la répartition d'une sortie. Elle n'a pas de bon : ses sachets
+    // (bonus compris) sont sortis avec le bon de la sortie.
+    id_sortie: {
+      type: DataTypes.INTEGER,
       allowNull: true,
       defaultValue: null
     }

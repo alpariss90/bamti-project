@@ -16,8 +16,11 @@ export function alerteDoubleRemise(bon: Pick<Bon, 'dernier_retrait'>, maintenant
 }
 
 // Pourquoi on ne peut pas retirer (bandeau rouge) ; null si le retrait est possible
-export function blocageRetrait(bon: Pick<Bon, 'statut' | 'reste' | 'est_revendeur'>): string | null {
+export function blocageRetrait(bon: Pick<Bon, 'statut' | 'reste' | 'est_revendeur' | 'est_sortie'>): string | null {
   if (bon.est_revendeur) return 'Bon de revendeur : le chargement se fait dans l’onglet Revendeurs, en totalité.';
+  if (bon.est_sortie) {
+    return 'Bon de sortie chauffeur : le chargement et le retour se font dans Livraisons → Sorties, en totalité, avec la connexion.';
+  }
   if (bon.statut === 'annule') return 'Bon annulé (vente annulée) : plus aucun retrait.';
   if (bon.statut === 'cloture') return 'Bon clôturé : plus aucun retrait.';
   if (bon.statut === 'solde' || bon.reste <= 0) return 'Bon soldé : tous les sachets ont déjà été retirés.';
@@ -25,8 +28,9 @@ export function blocageRetrait(bon: Pick<Bon, 'statut' | 'reste' | 'est_revendeu
 }
 
 // Peut-on ramener des sachets sur ce bon ? (déjà retirés, ni clôturé ni de revendeur)
-export const retourPossible = (bon: Pick<Bon, 'statut' | 'quantite_enlevee' | 'est_revendeur'>): boolean =>
-  !bon.est_revendeur && bon.statut !== 'cloture' && bon.quantite_enlevee > 0;
+export const retourPossible = (
+  bon: Pick<Bon, 'statut' | 'quantite_enlevee' | 'est_revendeur' | 'est_sortie'>,
+): boolean => !bon.est_revendeur && !bon.est_sortie && bon.statut !== 'cloture' && bon.quantite_enlevee > 0;
 
 // Quantité saisie : entier entre 1 et max ; renvoie le message d'erreur ou null
 export function erreurQuantite(valeur: unknown, max: number, action: 'retirer' | 'ramener'): string | null {

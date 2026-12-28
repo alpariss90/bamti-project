@@ -9,10 +9,23 @@ async function hashPassword(password) {
   return bcrypt.hash(password, SALT_ROUNDS);
 }
 
+// Fiche revendeur (non supprimée) liée à un compte : ce compte garde le profil « revendeur ».
+// Un revendeur se crée uniquement depuis la page Revendeurs (fiche + compte, controllers/revendeurController.js).
+const ficheRevendeur = idUser => db.Revendeur.findOne({ where: { id_user: idUser, deletedAt: null }, attributes: ['id'] });
+
 //  GET /users/index — Affiche la liste des utilisateurs et le formulaire
 exports.list = async (req, res) => {
   try {
-    const users = await User.findAll();
+    const [comptes, fiches] = await Promise.all([
+      User.findAll(),
+      db.Revendeur.findAll({ where: { deletedAt: null }, attributes: ['id_user'], raw: true })
+    ]);
+    const idsRevendeurs = new Set(fiches.map(f => f.id_user));
+    // revendeurLie : le formulaire ne propose alors que le profil « revendeur » ; le mot de passe ne va pas dans la page
+    const users = comptes.map(u => {
+      const { password, ...donnees } = u.toJSON();
+      return { ...donnees, revendeurLie: idsRevendeurs.has(u.id) };
+    });
     res.render('users/index', {
       users,
       message: req.flash('message')[0] || null,
@@ -65,9 +78,22 @@ exports.createOrUpdate = async (req, res) => {
         return redirectWithMessage(req, res, 'Utilisateur non trouvé.');
       }
 
+      // Compte d'un revendeur : le profil reste « revendeur » ; un autre compte ne peut pas le devenir ici
+      // (sauf s'il l'est déjà : revendeur dont la fiche a été supprimée)
+      const fiche = await ficheRevendeur(user.id);
+      if (fiche && profil !== 'revendeur') {
+        return redirectWithMessage(req, res, 'Ce compte est celui d’un revendeur : son profil reste « revendeur ».');
+      }
+      if (!fiche && profil === 'revendeur' && user.profil !== 'revendeur') {
+        return redirectWithMessage(req, res, 'Un revendeur se crée depuis la page Revendeurs.');
+      }
+
       await user.update({ nom, telephone, login, profil });
       return redirectWithMessage(req, res, 'Utilisateur mis à jour avec succès.');
     } else {
+      if (profil === 'revendeur') {
+        return redirectWithMessage(req, res, 'Un revendeur se crée depuis la page Revendeurs.');
+      }
       const defaultPassword = '1234';
       const hashedPassword = await hashPassword(defaultPassword);
 

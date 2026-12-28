@@ -5,8 +5,10 @@ const crypto = require('crypto');
 const { Op } = require('sequelize');
 const db = require('../models');
 const stockEau = require('../services/stockEau');
+const sortiesChauffeur = require('../services/sortiesChauffeur');
+const { aujourdhui } = require('../services/rapport/periode');
 
-const { MouvementStock, BonEnlevement, User, ChargementRevendeur } = db;
+const { MouvementStock, BonEnlevement, User, ChargementRevendeur, SortieChauffeur } = db;
 const { peut } = require('../middleware/autorise');
 
 const LIBELLES_ORIGINE = {
@@ -17,6 +19,7 @@ const LIBELLES_ORIGINE = {
   carte_famille: 'Carte famille',
   carte_prepaye: 'Carte client prépayé',
   revendeur: 'Chargement revendeur',
+  sortie: 'Sortie chauffeur',
 };
 
 // [classe du badge, libellé]
@@ -25,7 +28,7 @@ const LIBELLES_STATUT = {
   partiel: ['warning text-dark', 'Partiellement retiré'],
   solde: ['success', 'Entièrement retiré'],
   annule: ['secondary', 'Annulé'],
-  cloture: ['dark', 'Clôturé (journée du revendeur terminée)'],
+  cloture: ['dark', 'Clôturé (journée du revendeur ou sortie chauffeur terminée)'],
 };
 
 const estUuid = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || ''));
@@ -48,6 +51,16 @@ function mesOperationsDuJour(idUser) {
   });
 }
 
+// Sorties chauffeur à charger aujourd'hui, ou chargées et pas encore rentrées (même d'un jour passé)
+async function sortiesEnCours() {
+  const sorties = await SortieChauffeur.findAll({
+    where: { [Op.or]: [{ statut: 'autorisee', date_sortie: aujourdhui() }, { statut: 'chargee' }] },
+    include: [{ model: BonEnlevement, as: 'bon', attributes: ['code'] }],
+    order: [['date_sortie', 'ASC'], ['id', 'ASC']],
+  });
+  return sorties.filter(s => s.bon);
+}
+
 // ── GET /retrait/index[?code=…] : saisie du code, détail du bon, formulaires ──────
 exports.index = async (req, res) => {
   const saisie = String(req.query.code || '').trim();
@@ -56,6 +69,7 @@ exports.index = async (req, res) => {
     let mouvements = [];
     let erreur = null;
     let chargementRevendeur = null;
+    let sortie = null;
     if (saisie) {
       bon = await stockEau.trouverBon(saisie);
       if (!bon) {
@@ -63,6 +77,8 @@ exports.index = async (req, res) => {
       } else {
         // Bon d'un revendeur : il se charge en totalité (page « Revendeurs du jour » ou bouton ici)
         if (bon.origine_type === 'revendeur') chargementRevendeur = await ChargementRevendeur.findByPk(bon.origine_id);
+        // Bon d'une sortie chauffeur : chargement en totalité, puis retour (sachets ramenés), ici
+        if (bon.origine_type === 'sortie') sortie = await SortieChauffeur.findByPk(bon.origine_id);
         mouvements = await MouvementStock.findAll({
           where: { id_bon: bon.id },
           include: [{ model: User, as: 'auteur', attributes: ['nom', 'login'] }],
@@ -80,6 +96,14 @@ exports.index = async (req, res) => {
       erreur,
       chargementRevendeur,
       peutChargerRevendeur: peut(req, 'journees_revendeur.charger'),
+      sortie,
+      sortieConsomme: sortie ? sortiesChauffeur.consomme(sortie) : null,
+      sortieDuJour: sortie ? String(sortie.date_sortie) === aujourdhui() : false,
+      peutChargerSortie: peut(req, 'sorties.charger'),
+      peutRetourSortie: peut(req, 'sorties.retour'),
+      // Sorties chauffeur à charger aujourd'hui ou en ville (tous jours) : le chauffeur a peut-être perdu son bon
+      sortiesEnCours: peut(req, 'sorties.charger') ? await sortiesEnCours() : [],
+      uuidSortie: crypto.randomUUID(),
       operations: await mesOperationsDuJour(req.session.user.id),
       // Un identifiant par affichage de formulaire : un double envoi n'est enregistré qu'une fois
       uuidRetrait: crypto.randomUUID(),

@@ -25,11 +25,11 @@ const RETARD_ANOMALIE_MS = 24 * 3600 * 1000;
 
 // Droits utiles à l'application (elle affiche les écrans selon cette liste)
 const DROITS_APPLICATION = ['scan.consulter', 'stock.scanner', 'journees_revendeur.charger', 'journees_revendeur.retour',
-  'stock_sachet.produire', 'stock.perte', 'stock.inventaire'];
+  'stock_sachet.produire', 'stock.perte', 'stock.inventaire', 'sorties.charger', 'sorties.retour'];
 
 const LIBELLES_ORIGINE = {
   vente: 'Vente', commande: 'Commande', reservation: 'Réservation', ticket: 'Ticket',
-  carte_famille: 'Carte famille', carte_prepaye: 'Carte client prépayé', revendeur: 'Chargement revendeur',
+  carte_famille: 'Carte famille', carte_prepaye: 'Carte client prépayé', revendeur: 'Chargement revendeur', sortie: 'Sortie chauffeur',
 };
 
 const estUuid = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || ''));
@@ -141,6 +141,8 @@ async function detailBon(bon) {
     statut: bon.statut,
     // Un bon de revendeur se charge par les routes des revendeurs (en totalité)
     est_revendeur: bon.origine_type === 'revendeur',
+    // Un bon de sortie chauffeur se charge et se rentre par les routes des sorties (en ligne, en totalité)
+    est_sortie: bon.origine_type === 'sortie',
     dernier_retrait: dernierRetrait ? { date: dernierRetrait.date_operation, par: nomAuteur(dernierRetrait.auteur), quantite: -dernierRetrait.quantite } : null,
     historique: mouvements.map(m => ({
       type: m.type, quantite: Math.abs(m.quantite), date: m.date_operation, par: nomAuteur(m.auteur),
@@ -210,6 +212,7 @@ exports.bonsOuverts = async (_req, res) => {
         code: b.code, origine_type: b.origine_type, origine_id: b.origine_id, beneficiaire: b.beneficiaire,
         quantite_due: b.quantite_due, quantite_enlevee: b.quantite_enlevee, reste: stockEau.resteBon(b),
         statut: b.statut, date_bon: b.date_bon, est_revendeur: b.origine_type === 'revendeur',
+        est_sortie: b.origine_type === 'sortie',
       })),
     });
   } catch (err) {

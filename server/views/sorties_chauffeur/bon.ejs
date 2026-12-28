@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bon de sortie chauffeur n° <%= codeAffiche %></title>
+<%# Bon d'une sortie chauffeur (F3), imprimé à la caisse et remis au chauffeur — controllers/sortieChauffeurController.js.
+    Le QR ne contient que le numéro du bon : l'usine le scanne au chargement (toute la quantité) et au retour. %>
+<%
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
+  const dateFR = d => String(d).slice(0, 10).split('-').reverse().join('/');
+  const maintenant = new Date().toLocaleString('fr-FR', { timeZone: 'Africa/Niamey', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+%>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 Arial, Helvetica, sans-serif; color: #111; background: #eef1f5; }
+  .barre { display: flex; gap: 8px; justify-content: center; padding: 10px; }
+  .barre a, .barre button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid #0a7fc9; background: #fff; color: #0a7fc9; text-decoration: none; cursor: pointer; }
+  .barre button { background: #0a7fc9; color: #fff; }
+  .page { width: 148mm; margin: 0 auto 16px; padding: 8mm; background: #fff; }
+  .entete { text-align: center; border-bottom: 2px solid #111; padding-bottom: 6px; margin-bottom: 10px; }
+  .entete h1 { margin: 0; font-size: 18px; letter-spacing: 1px; }
+  .entete .societe { font-size: 12px; color: #444; }
+  .corps { display: flex; gap: 14px; align-items: center; }
+  /* Marge blanche autour du QR : indispensable pour une lecture fiable */
+  .qr { width: 42mm; height: 42mm; flex: none; padding: 3mm; background: #fff; }
+  .qr svg { width: 100%; height: 100%; }
+  .numero { font-family: Consolas, monospace; font-size: 22px; font-weight: 800; letter-spacing: 2px; color: #1f4e8c; }
+  .infos div { margin: 3px 0; }
+  .quantite { margin-top: 8px; font-size: 18px; border: 2px solid #111; border-radius: 6px; padding: 6px 10px; display: inline-block; }
+  .consigne { margin-top: 12px; font-size: 12px; color: #333; }
+  .signatures { display: flex; justify-content: space-between; gap: 10px; margin-top: 22px; font-size: 12px; }
+  .signatures div { flex: 1; border-top: 1px solid #555; padding-top: 4px; }
+  .pied { margin-top: 10px; font-size: 10px; color: #777; text-align: right; }
+  @media print {
+    body { background: #fff; }
+    .barre { display: none; }
+    .page { margin: 0; width: auto; padding: 0; }
+  }
+  @page { size: A5; margin: 8mm; }
+</style>
+</head>
+<body>
+  <div class="barre">
+    <a href="<%= retour %>">← Retour</a>
+    <button type="button" onclick="window.print()">Imprimer</button>
+  </div>
+
+  <div class="page" data-bon="<%= sortie.bon.code %>">
+    <div class="entete">
+      <div class="societe">Entreprise BAMTI — eau en sachets</div>
+      <h1>BON DE SORTIE CHAUFFEUR</h1>
+    </div>
+
+    <div class="corps">
+      <div class="qr"><%- qr %></div>
+      <div class="infos">
+        <div class="numero">N° <%= codeAffiche %></div>
+        <div>Sortie n° <strong><%= sortie.id %></strong> du <strong><%= dateFR(sortie.date_sortie) %></strong></div>
+        <div>Chauffeur : <strong><%= sortie.chauffeur %></strong></div>
+        <div>Véhicule : <strong><%= sortie.immatriculation %></strong></div>
+        <div class="quantite">Sachets à charger : <strong><%= fmt(sortie.quantite) %></strong></div>
+      </div>
+    </div>
+
+    <p class="consigne">
+      À présenter à l'usine <strong>aujourd'hui</strong>. L'usine charge <strong>toute la quantité</strong> (jamais moins).
+      Au retour, présentez de nouveau ce bon à l'usine avec les sachets non vendus.
+    </p>
+
+    <div class="signatures">
+      <div>Chauffeur :</div>
+      <div>Chargement (usine) :</div>
+      <div>Retour (usine) :</div>
+    </div>
+    <div class="pied">Imprimé le <%= maintenant %> par <%= imprimePar %></div>
+  </div>
+
+  <script>
+    // Ouvert depuis « Imprimer le bon » : impression directe (le QR est déjà dans la page)
+    if (new URLSearchParams(location.search).get('imprimer') === '1') window.addEventListener('load', () => window.print());
+  </script>
+</body>
+</html>

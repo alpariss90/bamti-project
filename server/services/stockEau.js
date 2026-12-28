@@ -19,7 +19,7 @@ const { sequelize, User, BonEnlevement, MouvementStock, Inventaire, StockSachetE
 // Erreur à afficher telle quelle à l'utilisateur (web ou application mobile)
 class ErreurStock extends Error {}
 
-const ORIGINES = ['vente', 'commande', 'reservation', 'ticket', 'carte_famille', 'carte_prepaye', 'revendeur'];
+const ORIGINES = ['vente', 'commande', 'reservation', 'ticket', 'carte_famille', 'carte_prepaye', 'revendeur', 'sortie'];
 const STATUTS_OUVERTS = ['ouvert', 'partiel'];
 
 const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
@@ -131,7 +131,8 @@ async function chargerBonVerrouille({ id_bon, code }, t) {
 
 // Mouvement déjà reçu (même uuid) : renvoyé tel quel, jamais compté deux fois
 // Pourquoi un bon est clôturé : journée du revendeur terminée, commande terminée (Étape 3)
-const raisonCloture = bon => (bon.origine_type === 'commande' ? 'commande terminée' : 'journée du revendeur terminée');
+// Sortie chauffeur : retour fait (services/sortiesChauffeur.js)
+const raisonCloture = bon => ({ commande: 'commande terminée', sortie: 'retour de la sortie chauffeur fait' }[bon.origine_type] || 'journée du revendeur terminée');
 
 async function mouvementExistant(uuid, t) {
   return uuid ? MouvementStock.findOne({ where: { uuid }, transaction: t }) : null;
@@ -210,7 +211,8 @@ async function cloturerBon(idBon, transaction) {
 // chargementRevendeur : un bon de revendeur ne se retire que par le chargement (services/journeeRevendeur.js),
 // en totalité : l’usine ne modifie pas la quantité.
 // id_tournee : retrait fait au départ d'une tournée (services/tournees.js)
-async function enlever({ id_bon, code, quantite, id_user, source = 'web', uuid, date_operation, accepterDepassement = false, chargementRevendeur = false, id_tournee = null }, transaction) {
+// parcoursSortie : un bon de sortie chauffeur ne se retire que par le chargement de la sortie (services/sortiesChauffeur.js)
+async function enlever({ id_bon, code, quantite, id_user, source = 'web', uuid, date_operation, accepterDepassement = false, chargementRevendeur = false, id_tournee = null, parcoursSortie = false }, transaction) {
   if (!entierPositif(quantite)) throw new ErreurStock('La quantité à enlever doit être un nombre entier positif.');
   const q = Number(quantite);
 
@@ -224,6 +226,9 @@ async function enlever({ id_bon, code, quantite, id_user, source = 'web', uuid, 
 
     if (bon.origine_type === 'revendeur' && !chargementRevendeur) {
       throw new ErreurStock('Ce bon de revendeur se charge depuis la page « Revendeurs du jour » (chargement en totalité).');
+    }
+    if (bon.origine_type === 'sortie' && !parcoursSortie) {
+      throw new ErreurStock('Ce bon de sortie chauffeur se charge depuis l’écran « Sorties chauffeur » (chargement en totalité).');
     }
     if (chargementRevendeur && q !== reste) {
       throw new ErreurStock(`Un bon de revendeur se charge en totalité : ${fmt(reste)} sachet(s).`);
@@ -269,7 +274,8 @@ async function enlever({ id_bon, code, quantite, id_user, source = 'web', uuid, 
 // Quantité au plus égale à ce qui a été enlevé sur ce bon.
 // retourRevendeur : sur un bon de revendeur, seul le retour du soir (services/journeeRevendeur.js) remet des sachets.
 // id_tournee : retour d'une tournée (services/tournees.js)
-async function retourner({ id_bon, code, quantite, id_user, source = 'web', uuid, date_operation, motif, accepterDepassement = false, retourRevendeur = false, id_tournee = null }, transaction) {
+// parcoursSortie : sur un bon de sortie chauffeur, seul le retour de la sortie remet des sachets (services/sortiesChauffeur.js)
+async function retourner({ id_bon, code, quantite, id_user, source = 'web', uuid, date_operation, motif, accepterDepassement = false, retourRevendeur = false, id_tournee = null, parcoursSortie = false }, transaction) {
   if (!entierPositif(quantite)) throw new ErreurStock('La quantité ramenée doit être un nombre entier positif.');
   const q = Number(quantite);
 
@@ -284,6 +290,9 @@ async function retourner({ id_bon, code, quantite, id_user, source = 'web', uuid
     }
     if (bon.origine_type === 'revendeur' && !retourRevendeur) {
       throw new ErreurStock('Les sachets d’un revendeur se ramènent par le retour du soir (page « Revendeurs du jour »).');
+    }
+    if (bon.origine_type === 'sortie' && !parcoursSortie) {
+      throw new ErreurStock('Les sachets d’une sortie chauffeur se ramènent par le retour de la sortie (écran « Sorties chauffeur »).');
     }
     if (q > bon.quantite_enlevee) {
       if (!accepterDepassement) {
