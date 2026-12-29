@@ -1,0 +1,166 @@
+<%- include('../partials/header') %>
+<%# Sorties chauffeur : autoriser, modifier / annuler avant le chargement, suivre (controllers/sortieChauffeurController.js) %>
+<%
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
+  const heure = d => new Date(d).toLocaleTimeString('fr-FR', { timeZone: 'Africa/Niamey', hour: '2-digit', minute: '2-digit' });
+  const dateFR = d => String(d).split('-').reverse().join('/');
+  const peutGerer = typeof peut === 'function' && peut('sorties.gerer');
+  const peutImprimer = typeof peut === 'function' && peut('sorties.imprimer');
+  const peutRepartir = typeof peut === 'function' && peut('sorties.repartir');
+  const COULEURS = { autorisee: 'primary', chargee: 'warning text-dark', rentree: 'info text-dark', repartie: 'success', annulee: 'secondary' };
+%>
+
+<div class="container-fluid no-margin-top">
+
+  <div class="card shadow-sm mt-0">
+    <div class="card-header text-white d-flex flex-wrap justify-content-between align-items-center gap-2" style="background: #1f5f7a;">
+      <h4 class="mb-0"><i class="bi bi-truck me-1"></i> Sorties chauffeur</h4>
+    </div>
+    <div class="card-body">
+      <p class="text-muted small mb-3">
+        Un chauffeur part vendre en ville avec des sachets. Autorisez la sortie : un bon est créé,
+        le chauffeur le récupère à la caisse puis le présente à l'usine, qui charge toute la quantité.
+        La quantité peut être modifiée, ou la sortie annulée, tant que l'usine n'a pas chargé.
+      </p>
+      <% if (!bonsActifs) { %>
+        <div class="alert alert-warning mb-0">Les sorties chauffeur fonctionnent avec le nouveau suivi du stock (bons d'enlèvement), pas encore activé.</div>
+      <% } else if (peutGerer) { %>
+      <form action="/sorties-chauffeur/create" method="POST" class="row g-2 align-items-end" id="formSortie"
+            onsubmit="if (!confirm('Autoriser la sortie de ' + this.quantite.value + ' sachets pour ' + this.chauffeur.value + ' ?')) return false; this.querySelector('button').disabled = true;">
+        <input type="hidden" name="jeton" value="<%= jeton %>">
+        <div class="col-md-2">
+          <label for="quantite" class="form-label fw-bold">Sachets</label>
+          <input type="number" class="form-control" id="quantite" name="quantite" min="1" step="1" required>
+        </div>
+        <div class="col-md-4">
+          <label for="chauffeur" class="form-label fw-bold">Chauffeur</label>
+          <input type="text" class="form-control" id="chauffeur" name="chauffeur" maxlength="100" required placeholder="Nom du chauffeur">
+        </div>
+        <div class="col-md-3">
+          <label for="immatriculation" class="form-label fw-bold">Immatriculation</label>
+          <input type="text" class="form-control" id="immatriculation" name="immatriculation" maxlength="30" required placeholder="ex. AB 1234 RN">
+        </div>
+        <div class="col-md-3">
+          <button type="submit" class="btn btn-primary w-100"><i class="bi bi-check2-circle"></i> Autoriser la sortie</button>
+        </div>
+        <div class="col-12 small text-muted">Pas de bonus à la sortie : les bonus éventuels seront donnés aux clients lors de la répartition.</div>
+      </form>
+      <% } %>
+    </div>
+  </div>
+
+  <% if (message) { %>
+    <div class="alert alert-<%= message.type %> mt-3 mb-0" role="alert" id="message"><%= message.text %></div>
+  <% } %>
+
+  <div class="card shadow-sm mt-3">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <h5 class="mb-0">Sorties du <%= dateFR(date) %><%= estAujourdhui ? ' (aujourd’hui)' : '' %></h5>
+      <form action="/sorties-chauffeur/index" method="GET" class="d-flex flex-wrap gap-2 align-items-center">
+        <input type="date" class="form-control form-control-sm" name="date" value="<%= date %>" style="width:auto" aria-label="Jour">
+        <select class="form-select form-select-sm" name="statut" style="width:auto" aria-label="État">
+          <option value="">Tous les états</option>
+          <% Object.entries(STATUTS).forEach(([v, l]) => { %><option value="<%= v %>" <%= statut === v ? 'selected' : '' %>><%= l %></option><% }) %>
+        </select>
+        <button class="btn btn-sm btn-outline-primary" type="submit">Afficher</button>
+      </form>
+    </div>
+    <div class="card-body">
+      <div class="row g-3 mb-3" id="resume">
+        <div class="col-md-4"><div class="border rounded p-2 text-center">
+          <div class="text-muted small">À charger à l'usine</div>
+          <div class="fs-5 fw-bold text-primary"><%= resume.aCharger.nb %> sortie(s) · <%= fmt(resume.aCharger.sachets) %> sachets</div>
+        </div></div>
+        <div class="col-md-4"><div class="border rounded p-2 text-center">
+          <div class="text-muted small">En ville (chargées)</div>
+          <div class="fs-5 fw-bold text-warning"><%= resume.enVille.nb %> sortie(s) · <%= fmt(resume.enVille.sachets) %> sachets</div>
+        </div></div>
+        <div class="col-md-4"><div class="border rounded p-2 text-center">
+          <div class="text-muted small">Rentrées (sachets consommés)</div>
+          <div class="fs-5 fw-bold text-success"><%= resume.rentrees.nb %> sortie(s) · <%= fmt(resume.rentrees.sachets) %> sachets</div>
+        </div></div>
+      </div>
+
+      <% if (sorties.length) { %>
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered align-middle" id="tableSorties">
+            <thead class="table-secondary">
+              <tr><th>N°</th><th>Heure</th><th>Chauffeur</th><th>Véhicule</th><th class="text-end">Sachets</th><th>N° du bon</th>
+                  <th>État</th><th class="text-end">Ramenés</th><th class="text-end">Consommés</th><th></th></tr>
+            </thead>
+            <tbody>
+              <% sorties.forEach(s => { %>
+                <tr class="<%= s.statut === 'annulee' ? 'text-muted' : '' %>">
+                  <td><%= s.id %></td>
+                  <td><%= heure(s.cree_le) %></td>
+                  <td><%= s.chauffeur %></td>
+                  <td class="text-nowrap"><%= s.immatriculation %></td>
+                  <td class="text-end fw-bold <%= s.statut === 'annulee' ? 'text-decoration-line-through' : '' %>"><%= fmt(s.quantite) %></td>
+                  <td class="text-nowrap font-monospace"><%= s.code %></td>
+                  <td>
+                    <span class="badge bg-<%= COULEURS[s.statut] %>"><%= STATUTS[s.statut] %></span>
+                    <% if (s.statut === 'annulee' && s.motif_annulation) { %><div class="small fst-italic"><%= s.motif_annulation %></div><% } %>
+                  </td>
+                  <td class="text-end"><%= s.ramene === null ? '-' : fmt(s.ramene) %></td>
+                  <td class="text-end"><%= s.consomme === null ? '-' : fmt(s.consomme) %></td>
+                  <td class="text-nowrap">
+                    <% if (peutImprimer && s.statut === 'autorisee') { %>
+                      <a class="btn btn-sm btn-outline-secondary" href="/sorties-chauffeur/bon/<%= s.id %>?imprimer=1" target="_blank" rel="noopener" title="Imprimer le bon"><i class="bi bi-printer"></i></a>
+                    <% } %>
+                    <% if (peutGerer && s.statut === 'autorisee') { %>
+                      <button type="button" class="btn btn-sm btn-outline-primary" onclick="basculer('modif<%= s.id %>')">Modifier</button>
+                      <button type="button" class="btn btn-sm btn-outline-danger" onclick="basculer('annul<%= s.id %>')">Annuler</button>
+                    <% } %>
+                    <% if (peutRepartir && s.statut === 'rentree') { %>
+                      <a class="btn btn-sm btn-success" href="/sorties-chauffeur/sortie/<%= s.id %>">Répartir</a>
+                    <% } else if (peutRepartir && s.statut === 'repartie') { %>
+                      <a class="btn btn-sm btn-outline-success" href="/sorties-chauffeur/sortie/<%= s.id %>">Voir les ventes</a>
+                    <% } %>
+                  </td>
+                </tr>
+                <% if (peutGerer && s.statut === 'autorisee') { %>
+                  <tr id="modif<%= s.id %>" class="d-none table-light">
+                    <td colspan="10">
+                      <form action="/sorties-chauffeur/modifier/<%= s.id %>" method="POST" class="row g-2 align-items-end"
+                            onsubmit="this.querySelector('button').disabled = true;">
+                        <input type="hidden" name="date" value="<%= date %>">
+                        <div class="col-md-2"><label class="form-label small">Sachets</label>
+                          <input type="number" class="form-control form-control-sm" name="quantite" min="1" step="1" value="<%= s.quantite %>" required></div>
+                        <div class="col-md-4"><label class="form-label small">Chauffeur</label>
+                          <input type="text" class="form-control form-control-sm" name="chauffeur" maxlength="100" value="<%= s.chauffeur %>" required></div>
+                        <div class="col-md-3"><label class="form-label small">Immatriculation</label>
+                          <input type="text" class="form-control form-control-sm" name="immatriculation" maxlength="30" value="<%= s.immatriculation %>" required></div>
+                        <div class="col-md-3"><button class="btn btn-sm btn-primary w-100" type="submit">Enregistrer (même bon)</button></div>
+                      </form>
+                    </td>
+                  </tr>
+                  <tr id="annul<%= s.id %>" class="d-none table-light">
+                    <td colspan="10">
+                      <form action="/sorties-chauffeur/annuler/<%= s.id %>" method="POST" class="d-flex flex-wrap gap-2 align-items-center"
+                            onsubmit="return confirm('Annuler la sortie n° <%= s.id %> ? Son bon ne pourra plus être chargé.');">
+                        <input type="hidden" name="date" value="<%= date %>">
+                        <input type="text" name="motif" class="form-control form-control-sm" style="max-width: 400px" placeholder="Pourquoi ? (facultatif)" maxlength="200">
+                        <button class="btn btn-sm btn-danger" type="submit">Confirmer l'annulation</button>
+                      </form>
+                    </td>
+                  </tr>
+                <% } %>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } else { %>
+        <p class="text-muted mb-0" id="aucuneSortie">Aucune sortie<%= statut ? ' dans cet état' : '' %> ce jour-là.</p>
+      <% } %>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Affiche / cache le formulaire de modification ou d'annulation d'une sortie
+  function basculer(id) {
+    document.getElementById(id).classList.toggle('d-none');
+  }
+</script>
+
+<%- include('../partials/footer') %>

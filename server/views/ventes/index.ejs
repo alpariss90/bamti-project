@@ -160,7 +160,7 @@
       <form id="searchForm" method="GET" action="/ventes/index" class="row g-2 align-items-end">
         <div class="col-md-5">
           <label for="q" class="form-label fw-semibold small mb-1"><i class="bi bi-search me-1 text-primary"></i>Recherche par nom / prénom</label>
-          <input type="text" class="form-control" id="q" name="q" placeholder="Ex : Diallo" value="<%= searchQuery %>">
+          <input type="text" class="form-control" id="q" name="q" placeholder="Ex : Moussa, ou Moussa Ali" value="<%= searchQuery %>">
         </div>
         <div class="col-md-3">
           <label for="date" class="form-label fw-semibold small mb-1"><i class="bi bi-calendar-date me-1 text-primary"></i>Filtrer par date</label>
@@ -217,7 +217,9 @@
         <tr id="vente-<%= vente.id %>" data-recu="<%= JSON.stringify({ id: vente.id, client: vente.Client ? vente.Client.nom + ' ' + (vente.Client.prenom || '') : '-', type_vente: vente.type_vente, type_paiement: vente.type_paiement, quantite: vente.quantite, bonus: vente.bonus || 0, prix_unitaire: vente.prix_unitaire, montantTotal: vente.montantTotal, montantPayes: vente.montantPayes, reste: vente.reste, date_vente: vente.date_vente, heure_vente: vente.createdAt ? new Date(vente.createdAt).toLocaleTimeString('fr-FR', { timeZone: 'Africa/Niamey', hour: '2-digit', minute: '2-digit' }) : '', bon: vente.bon }) %>">
         <% if (peut('ventes.annuler')) { %>
         <th scope="row">
-          <% if (vente.type_vente !== 'carte') { %>
+          <% if (vente.revendeur) { %>
+          <span class="badge bg-secondary" title="Vente d’un revendeur : elle ne peut pas être annulée (sachets déjà partis avec lui)">Revendeur</span>
+          <% } else if (vente.type_vente !== 'carte') { %>
           <button class="btn btn-danger btn-sm"
             data-id="<%= vente.id %>"
             data-client="<%= vente.Client ? vente.Client.nom + ' ' + (vente.Client.prenom || '') : '' %>"
@@ -250,15 +252,9 @@
                   Actions
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end">
-                  <% if (vente.reste > 0) { %>
-                    <li>
-                      <button type="button" class="dropdown-item" onclick="openVersementModal(<%= vente.id %>)">
-                        <i class="bi bi-cash"></i> Faire un versement
-                      </button>
-                    </li>
-                  <% } %>
+                  <%# Versements : seulement sur la liste des redevables (décision du 2026-12-29) %>
                   <li>
-                    <a class="dropdown-item" href="/ventes/versements/<%= vente.id_client %>">
+                    <a class="dropdown-item" href="/ventes/versements/vente/<%= vente.id %>?retour=ventes">
                       <i class="bi bi-info-circle"></i> Détails
                     </a>
                   </li>
@@ -317,55 +313,6 @@
 
 </div>
 
-<!-- Modal Versement -->
-
-<div class="modal fade" id="versementModal" tabindex="-1" aria-labelledby="versementModalLabel" aria-hidden="true">
-  <div class="modal-dialog">
-    <div class="modal-content">
-      <form id="versementForm" action="/ventes/ajouterVersement" method="POST">
-        <div class="modal-header bg-primary text-white">
-          <h5 class="modal-title" id="versementModalLabel">Faire un versement</h5>
-          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-        </div>
-
-        <div class="modal-body">
-          <input type="hidden" id="id_vente" name="id_vente">
-
-          <div class="mb-3">
-            <label for="montant_versement" class="form-label">Montant du versement</label>
-            <input type="number" step="0.01" min="0" class="form-control" id="montant_versement" name="montant" required>
-          </div>
-
-          <div class="mb-3">
-            <label for="date_versement" class="form-label">Date du versement</label>
-            <input type="date" class="form-control" id="date_versement" name="date" required>
-          </div>
-
-          <!--  Champ Observation ajouté ici -->
-          <div class="mb-3">
-            <label for="observation" class="form-label">Observation (optionnelle)</label>
-            <textarea
-              class="form-control"
-              id="observation"
-              name="observation"
-              rows="3"
-              placeholder="Ex : Paiement partiel, acompte, remise, etc."></textarea>
-          </div>
-        </div>
-
-        <div class="modal-footer">
-          <button type="submit" class="btn btn-success">
-            <i class="bi bi-check-circle"></i> Enregistrer
-          </button>
-          <a href="/ventes/index" class="btn btn-secondary">
-            <i class="bi bi-arrow-left-circle"></i> Retour
-          </a>
-        </div>
-      </form>
-    </div>
-  </div>
-</div>
-
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="/js/bonus.js"></script>
@@ -407,7 +354,6 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 
-  const modalVersement = new bootstrap.Modal(document.getElementById('versementModal'));
 
   // Montant temps réel
   function majMontant() {
@@ -461,18 +407,6 @@ document.addEventListener('DOMContentLoaded', function() {
     anonyme: <%= regleBonus.anonyme %>,
   });
 
-  function openVersementModal(idVente) {
- const modalElement = document.getElementById('versementModal');
-        if (modalElement) {
-            const modalVersement = new bootstrap.Modal(modalElement);
-            document.getElementById('id_vente').value = idVente;
-            document.getElementById('montant_versement').value = '';
-            document.getElementById('date_versement').value = new Date().toISOString().split('T')[0];
-            modalVersement.show();
-        }
-    
-   
-  }
 </script>
 
 

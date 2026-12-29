@@ -1,6 +1,7 @@
 const db = require('../models');
 const { Revendeur, User, sequelize } = db;
 const bcrypt = require('bcrypt');
+const gainRevendeur = require('../services/gainRevendeur');
 const SALT_ROUNDS = 10;
 
 function redirectWithMessage(req, res, msg, type = 'success', path = '/revendeurs/index') {
@@ -44,6 +45,8 @@ exports.createOrUpdate = async (req, res) => {
         await t.rollback();
         return redirectWithMessage(req, res, 'Revendeur introuvable.', 'danger');
       }
+      // Historique du taux (2026-12-29) : un nouveau taux vaut à partir d'aujourd'hui, le passé ne change pas
+      await gainRevendeur.changerTaux({ revendeur, taux: gain_par_sachet, id_user: req.session?.user?.id }, t);
       await revendeur.update({ nom, prenom, telephone, adresse, gain_par_sachet }, { transaction: t });
 
       // Mise à jour du nom dans le User lié
@@ -74,10 +77,11 @@ exports.createOrUpdate = async (req, res) => {
       }, { transaction: t });
 
       // 3) Créer le Revendeur lié
-      await Revendeur.create({
+      const nouveau = await Revendeur.create({
         nom, prenom, telephone, adresse, gain_par_sachet,
         id_user: newUser.id
       }, { transaction: t });
+      await gainRevendeur.initialiser({ idRevendeur: nouveau.id, taux: gain_par_sachet, id_user: req.session?.user?.id }, t);
 
       await t.commit();
       return redirectWithMessage(
@@ -104,8 +108,20 @@ exports.detail = async (req, res) => {
     });
     if (!revendeur) return redirectWithMessage(req, res, 'Revendeur introuvable.', 'danger');
 
+    // Historique du gain par sachet, du plus récent au plus ancien, avec le nom de l'auteur
+    const lignes = await gainRevendeur.historique(revendeur.id);
+    const auteurs = await User.findAll({ where: { id: [...new Set(lignes.map(l => l.id_user).filter(Boolean))] }, attributes: ['id', 'nom'] });
+    const nomDe = Object.fromEntries(auteurs.map(u => [u.id, u.nom]));
+    const historiqueTaux = lignes.map(l => ({
+      taux: Number(l.taux),
+      depuis: l.date_debut === gainRevendeur.DATE_ORIGINE ? null : l.date_debut,
+      par: l.id_user ? (nomDe[l.id_user] || '—') : '—',
+      le: l.updatedAt
+    })).reverse();
+
     res.render('revendeurs/detail', {
       revendeur,
+      historiqueTaux,
       message: null,
       pageTitle: `Détail : ${revendeur.prenom} ${revendeur.nom}`
     });

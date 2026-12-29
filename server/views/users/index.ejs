@@ -47,6 +47,8 @@
             <option value="magasinier">Magasinier (matières, matériel)</option>
             <option value="usine">Usine (sachets d'eau : production, sorties, revendeurs)</option>
             <option value="visualisation">Visualisation</option>
+            <%# Revendeur : seulement en modification d'un compte revendeur (création depuis la page Revendeurs) %>
+            <option value="revendeur" id="optionRevendeur" hidden disabled>Revendeur</option>
           </select>
         </div>
 
@@ -144,13 +146,25 @@
   const cancelBtn = document.getElementById('cancelBtn');
   const formStatus = document.getElementById('formStatus');
   const userListContainer = document.getElementById('userListContainer');
+  const optionRevendeur = document.getElementById('optionRevendeur');
+
+  // Profils proposés : un compte lié à une fiche revendeur ne peut être que revendeur ;
+  // « Revendeur » n'est proposé qu'à un compte revendeur (création depuis la page Revendeurs)
+  function reglerProfils(user) {
+    const revendeur = !!user && (user.revendeurLie || user.profil === 'revendeur');
+    optionRevendeur.hidden = optionRevendeur.disabled = !revendeur;
+    for (const option of profilSelect.options) {
+      if (option !== optionRevendeur) option.disabled = !!user && user.revendeurLie;
+    }
+  }
 
   function editUser(user) {
     userIdInput.value = user.id;
     nomInput.value = user.nom;
     telephoneInput.value = user.telephone || '';
     loginInput.value = user.login;
-    profilSelect.value = user.profil;
+    reglerProfils(user);
+    profilSelect.value = user.revendeurLie ? 'revendeur' : user.profil;
 
     loginInput.setAttribute('readonly', true); // Griser le champ login
     loginInput.classList.add('bg-light');      // Style visuel
@@ -168,6 +182,7 @@
 
   cancelBtn.addEventListener('click', () => {
     userForm.reset();
+    reglerProfils(null);
     userIdInput.value = '';
     loginInput.removeAttribute('readonly');
     loginInput.classList.remove('bg-light');

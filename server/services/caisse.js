@@ -41,8 +41,29 @@ async function montantEncaisse(idUser, date, transaction) {
   return arrondi(total || 0);
 }
 
-// Jours (depuis DATE_DEBUT, jusqu'à aujourd'hui) où l'utilisateur a encaissé sans avoir clôturé
-async function journeesACloturer(idUser) {
+// Sorties chauffeur (F7) : l'argent d'une sortie arrive chez le gestionnaire à la répartition. Il ne clôture donc
+// pas le jour J tant qu'une sortie CHARGÉE de ce jour n'est pas répartie (en ville ou rentrée). Une sortie jamais
+// chargée (autorisée, annulée) ne bloque pas. Les autres profils ne sont pas concernés (l'admin ne clôture pas).
+const PROFILS_BLOQUES_PAR_SORTIES = ['gestionnaire'];
+
+async function sortiesNonReparties(profil, jour, transaction) {
+  if (!PROFILS_BLOQUES_PAR_SORTIES.includes(profil)) return [];
+  return db.SortieChauffeur.findAll({
+    attributes: ['id', 'chauffeur', 'statut'],
+    where: { date_sortie: dateISO(jour), statut: { [Op.in]: ['chargee', 'rentree'] } },
+    order: [['id', 'ASC']],
+    transaction
+  });
+}
+
+// « Sortie n° 12 (Issa, en ville), Sortie n° 13 (Ali, rentrée) »
+const listeSorties = sorties => sorties
+  .map(s => `Sortie n° ${s.id} (${s.chauffeur}, ${s.statut === 'chargee' ? 'en ville' : 'rentrée'})`)
+  .join(', ');
+
+// Jours (depuis DATE_DEBUT, jusqu'à aujourd'hui) où l'utilisateur a encaissé sans avoir clôturé.
+// Avec le profil : chaque jour porte aussi ses sorties chauffeur non réparties (clôture bloquée, F7).
+async function journeesACloturer(idUser, profil) {
   const parJour = await Paiement.findAll({
     attributes: ['date', [fn('SUM', col('montant')), 'total']],
     where: { id_user: idUser, date: { [Op.gte]: DATE_DEBUT, [Op.lte]: aujourdhui() } },
@@ -59,9 +80,14 @@ async function journeesACloturer(idUser) {
   });
   const dejaCloturees = new Set(cloturees.map(j => dateISO(j.date)));
 
-  return parJour
+  const jours = parJour
     .map(r => ({ date: dateISO(r.date), montant: arrondi(r.total) }))
     .filter(r => r.montant > 0 && !dejaCloturees.has(r.date));
+  for (const j of jours) {
+    const sorties = await sortiesNonReparties(profil, j.date);
+    j.sortiesNonReparties = sorties.length ? listeSorties(sorties) : '';
+  }
+  return jours;
 }
 
 // Refus d'un paiement sur une journée déjà clôturée par l'encaisseur (null si le paiement est autorisé).
@@ -177,6 +203,12 @@ async function cloturer({ user, date, idDestinataire, montant, commentaire, tran
 
   const total = await montantEncaisse(user.id, jour, transaction);
   if (total <= 0) throw new ErreurCaisse(`Vous n’avez rien encaissé le ${dateFR(jour)}.`);
+
+  const sorties = await sortiesNonReparties(user.profil, jour, transaction);
+  if (sorties.length) {
+    throw new ErreurCaisse(`Clôture impossible : ${listeSorties(sorties)} pas encore répartie(s). `
+      + 'Répartissez d’abord leurs ventes (Stocks → Sachets → « Sorties à répartir »).');
+  }
 
   let journee;
   try {

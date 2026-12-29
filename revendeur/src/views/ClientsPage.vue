@@ -111,19 +111,25 @@
             <ion-input v-model.number="venteForm.prix_unitaire" type="number" label="Prix unitaire" label-placement="stacked" />
           </ion-item>
           <ion-item>
-            <ion-select v-model="venteForm.type_paiement" label="Type de paiement" label-placement="stacked">
+            <!-- « Pas payé » = vente échelonnée sans versement (comme la livraison d'une commande) -->
+            <ion-select v-model="venteForm.paiement" label="Type de paiement" label-placement="stacked">
               <ion-select-option value="total">Total</ion-select-option>
               <ion-select-option value="echellonner">Echelonner</ion-select-option>
+              <ion-select-option value="rien">Pas payé</ion-select-option>
             </ion-select>
           </ion-item>
-          <ion-item v-if="venteForm.type_paiement === 'echellonner'">
+          <p v-if="!decisionCreditVente.permis" class="journee-refus" data-test="credit-refuse">{{ decisionCreditVente.motif }}</p>
+          <ion-item v-if="venteForm.paiement === 'echellonner' && decisionCreditVente.permis">
             <ion-input v-model.number="venteForm.montant_verse" type="number" label="Montant verse" label-placement="stacked" />
           </ion-item>
+          <p v-if="venteForm.paiement === 'rien' && decisionCreditVente.permis" class="journee-reste">
+            <strong>Pas payé :</strong> {{ totalVente }} F restent dus par le client.
+          </p>
           <ion-item>
             <!-- Une vente est toujours du jour (journée du revendeur) -->
             <ion-input :value="venteForm.date_vente" type="date" label="Date vente (aujourd'hui)" label-placement="stacked" readonly />
           </ion-item>
-          <ion-button expand="block" class="ion-margin-top" :disabled="!decisionJournee.permis" @click="saveVente">Enregistrer vente</ion-button>
+          <ion-button expand="block" class="ion-margin-top" :disabled="!decisionJournee.permis || !decisionCreditVente.permis" @click="saveVente">Enregistrer vente</ion-button>
         </ion-content>
       </ion-modal>
     </ion-content>
@@ -160,6 +166,7 @@ import { authStore } from '@/stores/auth';
 import type { LocalClient } from '@/types/data';
 import { dataStore } from '@/stores/dataStore';
 import { dateDuJour, journeeStore } from '@/stores/journeeStore';
+import { decisionCredit } from '@/services/redevables';
 
 function initiales(client: LocalClient): string {
   return `${client.nom.charAt(0)}${client.prenom.charAt(0)}`.toUpperCase();
@@ -190,14 +197,31 @@ const clientForm = ref({
   adresse: '',
 });
 
+// paiement : 'rien' (« Pas payé ») est envoyé comme une vente échelonnée sans versement
+type ChoixPaiement = 'total' | 'echellonner' | 'rien';
 const venteForm = ref({
   type_vente: 'livrer' as 'livrer' | 'usine',
   quantite: 1,
   prix_unitaire: 350,
-  type_paiement: 'total' as 'total' | 'echellonner',
+  paiement: 'total' as ChoixPaiement,
   montant_verse: 0,
   date_vente: dateDuJour(),
 });
+
+// Crédit bloqué pour les redevables (2026-12-28) : « Echelonner » et « Pas payé » refusés au client « Anonyme » et à un
+// client qui doit encore de l'argent (liste reçue du serveur + crédits faits sur ce téléphone). Aucun montant affiché.
+const decisionCreditVente = computed(() =>
+  selectedClient.value
+    ? decisionCredit({
+        idClient: selectedClient.value.id,
+        paiement: venteForm.value.paiement,
+        ventes: dataStore.state.ventes,
+        paiements: dataStore.state.paiements,
+      })
+    : { permis: true, motif: null });
+
+const totalVente = computed(() =>
+  new Intl.NumberFormat('fr-FR').format(Number(venteForm.value.quantite) * Number(venteForm.value.prix_unitaire) || 0));
 
 const filteredClients = computed(() => {
   const query = searchTerm.value.trim().toLowerCase();
@@ -240,7 +264,7 @@ function openVenteModal(client: LocalClient): void {
     type_vente: 'livrer',
     quantite: 1,
     prix_unitaire: 350,
-    type_paiement: 'total',
+    paiement: 'total',
     montant_verse: 0,
     date_vente: dateDuJour(),
   };
@@ -274,12 +298,22 @@ async function saveVente(): Promise<void> {
     window.alert(decision.motif || 'Vente impossible.');
     return;
   }
-  if (venteForm.value.type_paiement === 'echellonner' && venteForm.value.montant_verse <= 0) {
-    window.alert('Veuillez renseigner un montant verse.');
+  const { paiement } = venteForm.value;
+  // Crédit bloqué pour les redevables (le bouton est déjà grisé ; vérifié encore ici)
+  const credit = decisionCredit({
+    idClient: selectedClient.value.id, paiement, ventes: dataStore.state.ventes, paiements: dataStore.state.paiements,
+  });
+  if (!credit.permis) {
+    window.alert(credit.motif || 'Vente à crédit impossible pour ce client.');
+    return;
+  }
+  // « Echelonner » exige un montant (un 0 oublié n'est pas « Pas payé », qui se choisit exprès)
+  if (paiement === 'echellonner' && !(Number(venteForm.value.montant_verse) > 0)) {
+    window.alert('Veuillez renseigner un montant verse (ou choisissez « Pas payé » si le client n’a rien donné).');
     return;
   }
   const total = Number(venteForm.value.quantite) * Number(venteForm.value.prix_unitaire);
-  if (venteForm.value.type_paiement === 'echellonner' && Number(venteForm.value.montant_verse) > total) {
+  if (paiement === 'echellonner' && Number(venteForm.value.montant_verse) > total) {
     window.alert('Le montant verse ne peut pas depasser le total de la vente.');
     return;
   }
@@ -291,9 +325,9 @@ async function saveVente(): Promise<void> {
       type_vente: venteForm.value.type_vente,
       quantite: venteForm.value.quantite,
       prix_unitaire: venteForm.value.prix_unitaire,
-      type_paiement: venteForm.value.type_paiement,
+      type_paiement: paiement === 'total' ? 'total' : 'echellonner',
       date_vente: venteForm.value.date_vente,
-      montant_verse: venteForm.value.montant_verse,
+      montant_verse: paiement === 'rien' ? 0 : venteForm.value.montant_verse,
     });
     closeVenteModal();
     ionRouter.navigate('/ventes', 'forward', 'push');

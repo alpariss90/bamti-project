@@ -177,9 +177,14 @@ Touchez **« Supprimer »** sur sa fiche, puis confirmez. C'est impossible si le
 4. Tapez la **« Quantite »** (nombre entier de sachets) et vérifiez le **« Prix unitaire »**.
 5. Choisissez le **« Type de paiement »** :
    - **« Total »** : le client paie tout maintenant ;
-   - **« Echelonner »** : il paie une partie maintenant (tapez le **« Montant verse »**) et le reste plus tard.
+   - **« Echelonner »** : il paie une partie maintenant (tapez le **« Montant verse »**) et le reste plus tard ;
+   - **« Pas payé »** : le client ne donne rien aujourd'hui. La fenêtre affiche « Pas payé : N F restent dus par le client. » Toute la vente devient sa dette ; il paiera plus tard (voir 3.8, « Encaisser un paiement »).
 6. La date est celle du jour (on ne peut pas la changer).
 7. Touchez **« Enregistrer vente »**.
+
+!> **Pas de crédit pour un client qui doit déjà de l'argent.** Si le client n'a pas encore payé toutes ses anciennes ventes (au bureau, à un autre revendeur ou à vous), le téléphone refuse « Echelonner » et « Pas payé » : un message rouge s'affiche et « Enregistrer vente » reste grisé. Vendez en **« Total »**. Le message ne donne jamais le montant de la dette : cette information reste au bureau. Le client « Anonyme » ne peut acheter qu'en « Total ».
+
+> La liste de ces clients arrive toute seule avec « Ma journée » et à chaque envoi de données (avec Internet). Quand le client a tout payé au bureau, il peut de nouveau acheter à crédit après la mise à jour suivante. Un nouveau client peut acheter à crédit, jusqu'à sa première dette.
 
 !> **Une vente ne se modifie pas et ne se supprime pas.** Vérifiez le client, la quantité et le prix avant d'enregistrer.
 
@@ -196,8 +201,10 @@ Touchez **« Supprimer »** sur sa fiche, puis confirmez. C'est impossible si le
 | « Tout votre chargement est vendu : faites une nouvelle demande de sachets (page « Ma journée »). » | Demandez d'autres sachets (3.4), ou clôturez. |
 | « Tout votre chargement est vendu. Votre demande attend la validation du gestionnaire. » | Attendez la validation, puis le chargement. |
 | « Journée clôturée : plus aucune vente aujourd'hui. » | La journée est finie. |
-| « Veuillez renseigner un montant verse. » | En « Echelonner », tapez ce que le client donne maintenant. |
+| « Veuillez renseigner un montant verse (ou choisissez « Pas payé » si le client n’a rien donné). » | En « Echelonner », tapez ce que le client donne maintenant. S'il ne donne rien, choisissez « Pas payé ». |
 | « Le montant verse ne peut pas depasser le total de la vente. » | Corrigez le montant. |
+| « Ce client a de l'argent qu'il n'a pas encore payé à l'entreprise : vous ne pouvez pas lui vendre à crédit. Vente possible seulement en « Total ». » | Choisissez « Total ». Si le client ne peut pas payer tout, ne faites pas la vente ; il règle d'abord sa dette au bureau. |
+| « Client « Anonyme » : la vente doit être payée en totalité (« Total »). » | Choisissez « Total », ou enregistrez le client avec son nom (3.6). |
 
 ## 3.8 Les ventes et les paiements (dettes des clients)
 
@@ -335,7 +342,7 @@ L'application **envoie toute seule** vos clients, ventes et paiements : quelques
 
 ## 3.13 Les recettes
 
-- Menu → **« Recette du jour »** : total des ventes, encaissé, reste, et votre **gain** (sachets × gain par sachet). Touchez la flèche ronde pour mettre à jour.
+- Menu → **« Recette du jour »** : total des ventes, encaissé, reste, et votre **gain** (sachets vendus × gain par sachet, payés ou non ; chaque vente compte au gain par sachet du jour où elle a été faite). Touchez la flèche ronde pour mettre à jour.
 - Menu → **« Recette par période »** : choisissez **« Date début »** et **« Date fin »**, puis **« Afficher »**.
 
 > Les recettes viennent du serveur : il faut Internet, et une vente encore « Sur le téléphone » n'y figure pas encore.
@@ -351,5 +358,6 @@ L'application **envoie toute seule** vos clients, ventes et paiements : quelques
 | Une vente est « Refusée » (en rouge) | Appelez le gestionnaire : il la force ou la rejette sur le web. Ensuite tout se débloque tout seul. |
 | Mot de passe oublié | L'administrateur le remet à zéro sur le web. Reconnectez-vous avec Internet. |
 | Nouvelle version de l'application | Avant de l'installer, vérifiez que tout est envoyé (« ✓ Tout est envoyé »). |
+| Le téléphone refuse une vente à crédit à un client | Le client doit encore de l'argent : vendez en « Total ». S'il vient de tout payer au bureau, ouvrez « Ma journée » avec Internet pour mettre la liste à jour. |
 | J'ai tout vendu et il est encore tôt | Touchez « Faire une demande de sachets » dans « Ma journée » (3.4). |
 | Je ne peux pas me connecter : « Des ventes … de *Nom* ne sont pas encore envoyés » | La tablette est partagée : ce revendeur doit d'abord se reconnecter avec Internet (3.2). S'il ne peut pas revenir, voyez l'administrateur. |

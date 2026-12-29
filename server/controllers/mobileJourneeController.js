@@ -6,6 +6,7 @@ const jr = require('../services/journeeRevendeur');
 const caisse = require('../services/caisse');
 const stockEau = require('../services/stockEau');
 const { aujourdhui } = require('../services/rapport/periode');
+const { idsRedevables } = require('../services/clientsRedevables');
 
 const { sequelize, User, BonEnlevement, ChargementRevendeur, JourneeRevendeur, CaisseJournee, CaisseRemise, CaisseRemiseLigne } = db;
 
@@ -106,6 +107,9 @@ async function etatDuJour(revendeur, date = aujourdhui()) {
     } : null,
     argent_chez_moi: Boolean(journeeCaisse && journeeCaisse.id_detenteur === revendeur.id),
     destinataires: destinataires.map(d => ({ id: d.id, nom: d.nom, profil: d.profil })),
+    // Numéros des clients qui doivent encore de l'argent (sans montant) : pas de vente à crédit pour eux
+    // (crédit bloqué pour les redevables, 2026-12-28 ; contrôle fait par l'application)
+    clients_redevables: await idsRedevables(),
   };
 }
 

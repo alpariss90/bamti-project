@@ -262,7 +262,7 @@ async function pointsAttention(p) {
 
 const LIBELLES_ORIGINE = {
   vente: 'Vente', commande: 'Commande', reservation: 'Réservation', ticket: 'Ticket',
-  carte_famille: 'Carte famille', carte_prepaye: 'Carte client prépayé', revendeur: 'Chargement revendeur'
+  carte_famille: 'Carte famille', carte_prepaye: 'Carte client prépayé', revendeur: 'Chargement revendeur', sortie: 'Sortie chauffeur'
 };
 const libelleOrigine = o => LIBELLES_ORIGINE[o] || o || '—';
 

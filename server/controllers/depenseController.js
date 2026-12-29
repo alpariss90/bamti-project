@@ -5,9 +5,16 @@ const TypeDepense = db.TypeDepense;
 const Engin = db.Engin;
 const { peut } = require("../middleware/autorise");
 
+// Auteur d'une dépense : par l'identifiant quand il est connu (suit un changement de login), sinon par le login
+function estAuteurDepense(depense, user) {
+  if (!user) return false;
+  if (depense.id_user_creation) return depense.id_user_creation === user.id;
+  return depense.createdBy === user.login;
+}
+
 // L'admin peut toucher à toutes les dépenses non validées ; les autres seulement à celles qu'ils ont saisies
 function peutModifierDepense(req, depense) {
-  return peut(req, "depenses.modifier_toutes") || depense.createdBy === req.session?.user?.login;
+  return peut(req, "depenses.modifier_toutes") || estAuteurDepense(depense, req.session?.user);
 }
 
 // Affichage de la page dépenses + liste
@@ -136,6 +143,7 @@ exports.createOrUpdate = async (req, res) => {
         montant_depense,
         observation,
         updatedBy: createdBy,
+        id_user_modification: req.session?.user?.id || null,
       });
 
       return redirectWithMessage(
@@ -153,6 +161,7 @@ exports.createOrUpdate = async (req, res) => {
         montant_depense,
         observation,
         createdBy,
+        id_user_creation: req.session?.user?.id || null,
         isValid: false,
       });
 
@@ -226,7 +235,13 @@ exports.validate = async (req, res) => {
     if (!depense)
       return redirectWithMessage(req, res, "Dépense introuvable.", "danger");
 
-    await depense.update({ isValid: true });
+    // Déjà validée : on garde la première validation (qui et quand)
+    if (depense.isValid)
+      return redirectWithMessage(req, res, "Cette dépense est déjà validée.", "warning");
+
+    await depense.update({
+      isValid: true, id_user_validation: req.session?.user?.id || null, date_validation: new Date(),
+    });
     return redirectWithMessage(
       req,
       res,
@@ -321,3 +336,5 @@ exports.depensesFiltrees = async (req, res) => {
     );
   }
 };
+
+exports.estAuteurDepense = estAuteurDepense;

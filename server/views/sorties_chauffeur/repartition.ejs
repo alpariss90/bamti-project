@@ -1,0 +1,86 @@
+<%- include('../partials/header') %>
+<%# Sorties chauffeur, répartition (F6) : sorties rentrées à répartir, réparties d'un jour (controllers/sortieChauffeurController.js) %>
+<%
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
+  const dateFR = d => String(d).slice(0, 10).split('-').reverse().join('/');
+%>
+
+<div class="container-fluid no-margin-top">
+
+  <div class="card shadow-sm mt-0">
+    <div class="card-header text-white" style="background: #1f5f7a;">
+      <h4 class="mb-0"><i class="bi bi-diagram-3 me-1"></i> Sorties à répartir</h4>
+    </div>
+    <div class="card-body">
+      <p class="text-muted small mb-3">
+        Le chauffeur est rentré et l'usine a compté les sachets ramenés. Avec lui, enregistrez à qui il a vendu
+        (une ligne par client, bonus éventuel, payé ou non). Ce qui n'est pas réparti devient le manque du chauffeur.
+        Les ventes sont datées du jour de la sortie.
+      </p>
+
+      <% if (message) { %>
+        <div class="alert alert-<%= message.type %>" role="alert" id="message"><%= message.text %></div>
+      <% } %>
+
+      <% if (aRepartir.length) { %>
+        <div class="table-responsive">
+          <table class="table table-bordered align-middle" id="aRepartir">
+            <thead class="table-secondary">
+              <tr><th>N°</th><th>Date</th><th>Chauffeur</th><th>Véhicule</th><th class="text-end">Chargés</th>
+                  <th class="text-end">Ramenés</th><th class="text-end">Consommés</th><th></th></tr>
+            </thead>
+            <tbody>
+              <% aRepartir.forEach(s => { %>
+                <tr>
+                  <td><%= s.id %></td>
+                  <td><%= dateFR(s.date_sortie) %></td>
+                  <td class="fw-bold"><%= s.chauffeur %></td>
+                  <td class="text-nowrap"><%= s.immatriculation %></td>
+                  <td class="text-end"><%= fmt(s.quantite) %></td>
+                  <td class="text-end"><%= fmt(s.ramene) %></td>
+                  <td class="text-end fw-bold"><%= fmt(s.consomme) %></td>
+                  <td><a class="btn btn-sm btn-primary text-nowrap" href="/sorties-chauffeur/sortie/<%= s.id %>">Répartir</a></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } else { %>
+        <p class="text-muted mb-0" id="rienARepartir">Aucune sortie à répartir.</p>
+      <% } %>
+    </div>
+  </div>
+
+  <div class="card shadow-sm mt-3">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <h5 class="mb-0">Sorties réparties du <%= dateFR(date) %></h5>
+      <form action="/sorties-chauffeur/repartition" method="GET" class="d-flex gap-2">
+        <input type="date" class="form-control form-control-sm" name="date" value="<%= date %>" style="width:auto" aria-label="Jour de la sortie">
+        <button class="btn btn-sm btn-outline-primary" type="submit">Afficher</button>
+      </form>
+    </div>
+    <div class="card-body">
+      <% if (reparties.length) { %>
+        <table class="table table-sm table-bordered align-middle mb-0" id="reparties">
+          <thead class="table-light"><tr><th>N°</th><th>Chauffeur</th><th class="text-end">Consommés</th><th class="text-end">Vendus</th>
+            <th class="text-end">Bonus</th><th class="text-end">Manque</th><th></th></tr></thead>
+          <tbody>
+            <% reparties.forEach(s => { %>
+              <tr>
+                <td><%= s.id %></td><td><%= s.chauffeur %> (<%= s.immatriculation %>)</td>
+                <td class="text-end"><%= fmt(s.consomme) %></td><td class="text-end"><%= fmt(s.vendu) %></td>
+                <td class="text-end"><%= fmt(s.bonus) %></td>
+                <td class="text-end <%= s.manque > 0 ? 'text-danger fw-bold' : '' %>"><%= fmt(s.manque) %></td>
+                <td><a href="/sorties-chauffeur/sortie/<%= s.id %>">Voir les ventes</a></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      <% } else { %>
+        <p class="text-muted mb-0">Aucune sortie répartie ce jour-là.</p>
+      <% } %>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/footer') %>

@@ -75,6 +75,7 @@ vi.mock('@/services/mobileDataService', () => ({
 import { dataStore } from '@/stores/dataStore';
 import { authStore } from '@/stores/auth';
 import { alertesStore } from '@/stores/alertesStore';
+import { idsRedevables, oublierRedevables } from '@/services/redevables';
 import { bonusTotal, dateDuJour, decisionDemande, decisionVente, encaisseSurLeTelephone, estCharge, journeeStore, versementPermis, venduSurLeTelephone } from '@/stores/journeeStore';
 
 const USER = 7;
@@ -444,5 +445,33 @@ describe('tablette partagée par plusieurs revendeurs', () => {
     expect(dataStore.avertissementDeconnexion()).toBeNull();
     await vendrePour(USER, 10);
     expect(dataStore.avertissementDeconnexion()).toMatch(/2 vente\(s\) ou versement\(s\) ne sont pas encore envoyés/);
+  });
+});
+
+// Crédit bloqué pour les redevables (F2, 2026-12-28) : la liste arrive avec « Ma journée » et avec chaque envoi
+describe('liste des clients redevables', () => {
+  test('« Ma journée » la met à jour ; un état sans liste (ancien serveur) garde la précédente', async () => {
+    oublierRedevables();
+    faux.etatServeur = etatCharge({ clients_redevables: [12, 45] });
+    await journeeStore.rafraichir('jeton');
+    expect([...idsRedevables()]).toEqual([12, 45]);
+    faux.etatServeur = etatCharge();
+    await journeeStore.rafraichir('jeton');
+    expect([...idsRedevables()]).toEqual([12, 45]);
+  });
+
+  test('la réponse d’un envoi la met à jour', async () => {
+    oublierRedevables();
+    const client = await dataStore.addClientOffline({ nom: 'Issa', prenom: 'Ali' });
+    await dataStore.addVenteOffline({ userId: USER, client, type_vente: 'livrer', quantite: 10, prix_unitaire: 350, type_paiement: 'total', date_vente: JOUR, montant_verse: 0 });
+    faux.reponseSync = (payload: SyncPayload) => ({
+      success: true, message: 'ok', clients_redevables: [77],
+      resultats: {
+        clients: 0, ventes: 0, paiements: 0, deja_recus: 0, erreurs: [],
+        acceptes: { clients: payload.clients.map((c) => c.uuid), ventes: payload.ventes.map((v) => v.uuid), paiements: payload.paiements.map((p) => p.uuid) },
+      },
+    });
+    await dataStore.syncPendingData('jeton');
+    expect([...idsRedevables()]).toEqual([77]);
   });
 });

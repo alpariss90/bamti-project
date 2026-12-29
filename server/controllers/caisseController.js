@@ -36,7 +36,7 @@ exports.index = async (req, res) => {
   try {
     const peutRemettre = caisse.peutCloturer(user.profil);
     const [aCloturer, detenues, destinataires, envoyees] = await Promise.all([
-      peutRemettre ? caisse.journeesACloturer(user.id) : [],
+      peutRemettre ? caisse.journeesACloturer(user.id, user.profil) : [],
       caisse.journeesDetenues(user),
       caisse.destinatairesPossibles(user),
       caisse.remises({ where: { id_expediteur: user.id }, limit: 30 })

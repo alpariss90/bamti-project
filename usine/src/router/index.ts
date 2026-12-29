@@ -29,6 +29,11 @@ const routes: RouteRecordRaw[] = [
         meta: { onglet: 'revendeurs' },
       },
       {
+        path: 'revendeurs/sortie/:code',
+        component: () => import('@/views/SortiePage.vue'),
+        meta: { onglet: 'revendeurs' },
+      },
+      {
         path: 'revendeurs/retour/:journee',
         component: () => import('@/views/RetourRevendeurPage.vue'),
         meta: { onglet: 'revendeurs', droit: 'journees_revendeur.retour' },

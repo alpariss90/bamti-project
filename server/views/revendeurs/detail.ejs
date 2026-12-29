@@ -68,6 +68,35 @@
         </div>
       </div>
 
+      <!-- Historique du gain par sachet (2026-12-29) : un nouveau taux vaut à partir du jour du changement -->
+      <div class="card shadow-sm mt-3" id="historique-taux">
+        <div class="card-header bg-light fw-semibold">
+          <i class="bi bi-clock-history me-2"></i>Historique du gain par sachet
+        </div>
+        <div class="card-body p-0">
+          <table class="table table-sm mb-0 align-middle">
+            <thead class="table-light">
+              <tr><th>À partir du</th><th class="text-end">Gain / sachet</th><th>Modifié par</th></tr>
+            </thead>
+            <tbody>
+              <% if (!historiqueTaux.length) { %>
+                <tr><td colspan="3" class="text-muted text-center">Aucun historique.</td></tr>
+              <% } %>
+              <% historiqueTaux.forEach(h => { %>
+                <tr>
+                  <td><%= h.depuis ? h.depuis.split('-').reverse().join('/') : 'Depuis le début' %></td>
+                  <td class="text-end fw-semibold"><%= h.taux.toLocaleString('fr-FR') %> F</td>
+                  <td><%= h.par %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+        <div class="card-footer small text-muted">
+          Un nouveau gain par sachet compte à partir du jour où il est modifié (ventes de ce jour comprises) ; les ventes d'avant gardent l'ancien.
+        </div>
+      </div>
+
     </div>
   </div>
 </div>

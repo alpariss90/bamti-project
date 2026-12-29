@@ -331,6 +331,11 @@ async function charger() {
       router.replace(`/onglets/revendeurs/charger/${lu.code}`);
       return;
     }
+    // Bon d'une sortie chauffeur : écran de la sortie (chargement ou retour, en ligne)
+    if (lu.est_sortie && !lecture.local) {
+      router.replace(`/onglets/revendeurs/sortie/${lu.code}`);
+      return;
+    }
     bon.value = lu;
   } catch (e) {
     bon.value = null;

@@ -45,7 +45,8 @@
 3. Préparez les **feuilles de tournée** des réservations ; **réimprimez** celles des commandes (elles sont créées par le gestionnaire ou l'administrateur).
 4. Quand la personne d'un **ticket** arrive : vérifiez-la, puis **« Remettre le bon »**.
 5. Servez les **cartes** (famille et clients prépayés).
-6. Le soir : **clôturez votre caisse** et remettez l'argent au gestionnaire ou à l'administrateur.
+6. Quand un **chauffeur** vient pour une sortie autorisée par l'administrateur : imprimez son **bon de sortie**.
+7. Le soir : **clôturez votre caisse** et remettez l'argent au gestionnaire ou à l'administrateur.
 
 ## Les gestes essentiels
 
@@ -60,6 +61,7 @@
 | Feuille abîmée à l'impression | Dans « Feuilles de tournée d'aujourd'hui », **« Réimprimer »** (même QR). Ne refaites pas une nouvelle feuille. |
 | Remettre le bon d'un ticket | **Tickets** → ligne « NON LIVRE » → « Actions » → **« Remettre le bon »**. **Vérifiez le nom de la personne et la voiture** avant de valider. |
 | Servir une carte | **Caisse → Lire une carte** → scannez la carte (voir la fiche « Cartes »). |
+| Bon d'une sortie chauffeur | **Caisse → Sorties à imprimer** (pastille) → **« Imprimer le bon »** → remettez-le au chauffeur. Quantité changée par l'administrateur : réimprimez (même numéro). |
 | Clôturer ma caisse (soir) | **Caisse → Ma caisse** → comptez l'argent → « Montant remis (F) » → « À qui » → **« Clôturer »**. Puis remettez l'argent en main propre. |
 
 ## Les cartes en 4 gestes
@@ -94,7 +96,7 @@
 
 1. **Le matin :** ouvrez le service de chaque personne de l'usine qui arrive (**Stocks → Sachets → Services de l'usine**) ; validez les demandes des revendeurs (**Revendeurs → Revendeurs du jour**).
 2. **Pendant la journée :** aidez la caisse, ouvrez les **tickets**, imprimez les **feuilles de tournée des commandes** (avec le bonus de chacune), suivez les **tournées** et le **stock**.
-3. **Le soir :** recevez les remises d'argent (**Caisse → À recevoir**), validez les **commandes livrées**, faites la **vente des tickets** livrés, clôturez votre propre caisse.
+3. **Le soir :** **répartissez les sorties chauffeur** rentrées, recevez les remises d'argent (**Caisse → À recevoir**), validez les **commandes livrées**, faites la **vente des tickets** livrés, clôturez votre propre caisse.
 
 ## Les gestes essentiels
 
@@ -103,6 +105,7 @@
 |---|---|
 | Valider la demande d'un revendeur | **Revendeurs → Revendeurs du jour** → **« Valider »** → « Sachets à charger » + « Bonus » → valider. Un bon est créé : l'usine pourra charger. |
 | Pas assez de stock pour un revendeur | Même page : **modifiez** le bon (quantité plus petite), puis revalidez. |
+| Changer le gain par sachet d'un revendeur | **Revendeurs → Liste des revendeurs** → crayon → nouveau gain → **« Modifier »**. Il compte à partir d'aujourd'hui ; le passé garde l'ancien (historique sur la fiche, icône œil). |
 | Voir tous les chargements d'un revendeur (il a rechargé dans la journée) | **Revendeurs du jour** → badge « N chargements » → **« Détail »** : un chargement par ligne, total en bas. Une nouvelle demande se valide comme celle du matin. |
 | Revendeur sans téléphone le soir | **Revendeurs du jour** → **« Clôture de secours »** (motif obligatoire). |
 | Recevoir l'argent | **Caisse → À recevoir** → comptez → **« Reçu »** (s'il manque de l'argent : **« Refuser »** + motif). Où est l'argent : **Caisse → Suivi**. |
@@ -115,6 +118,7 @@
 | Suivre les tournées | **Stocks → Sachets → Tournées** (pastille = en retard ; départ et retour **en secours** si la tablette est en panne). |
 | Bons jamais retirés | **Stocks → Sachets → Bons non soldés** (orange après 7 jours, rouge après 30 : appelez le client). |
 | Un revendeur ne peut pas clôturer (« vente refusée ») | **Revendeurs → Envois refusés** → **« Forcer l'acceptation »** (sachets vraiment partis) ou **« Rejeter »** + motif. |
+| Répartir une sortie chauffeur (le chauffeur est rentré) | **Stocks → Sachets → Sorties à répartir** (pastille) → **« Répartir »** → une ligne par client : « Client » (« Anonyme » pour les passants), « Sachets », « Prix », « Bonus » (à partir de 50), « Payé tout / Payé en partie / Pas payé » → **« Valider la répartition »** (une seule fois). L'argent entre dans **votre** caisse ; ce qui manque est noté au chauffeur. **Tant qu'une sortie du jour n'est pas répartie, vous ne pouvez pas clôturer.** |
 | Un revendeur a pris une commande mais ne vient pas | **Commandes du jour** (ou Gestion des commandes) → **« Libérer »** + motif, puis prévenez-le. |
 
 !> **Jamais :** recevoir une remise (« Reçu ») sans avoir compté l'argent ; valider une commande avant le retour de sa tournée. Une commande part et revient **en entier** : pas de livraison à moitié.
@@ -128,8 +132,8 @@
 |~ 32 | 68 |
 | Action | Où cliquer |
 |---|---|
-| Créer un compte, changer un profil, désactiver | **Utilisateurs → Utilisateurs**. Une personne = un compte. |
-| Annuler une vente | **Ventes → Nouvelle vente / liste** → **« Annuler »** sur la ligne (impossible si des sachets ont déjà été retirés : faire d'abord le retour à l'usine). |
+| Créer un compte, changer un profil, désactiver | **Utilisateurs → Utilisateurs**. Une personne = un compte. Un **revendeur** se crée dans **Revendeurs → Liste des revendeurs** ; son compte garde toujours le profil « Revendeur ». |
+| Annuler une vente | **Ventes → Nouvelle vente / liste** → **« Annuler »** sur la ligne (impossible si des sachets ont déjà été retirés : faire d'abord le retour à l'usine). Une vente d'un **revendeur** (badge « Revendeur ») ne s'annule jamais. |
 | Membres de la famille et plafonds | **Paramètres → Membres de la famille** → **« Plafonds »** (jour / semaine / mois). **Sans plafond, la carte est refusée.** |
 | Accorder une exception à un membre | Même page → **« Accorder une exception »** (quantité + motif), ou depuis la fiche de sa carte à la caisse. |
 | Statistiques de la famille | **Paramètres → Statistiques famille** → période → **Imprimer**. |
@@ -138,6 +142,9 @@
 | Vérifier les anomalies | **Revendeurs → À vérifier** : retours avec surplus, clôtures de secours, opérations de l'usine en conflit → **« Marquer vérifiée »**. |
 | Annuler une perte | **Stocks → Sachets → Pertes et casse** → annuler (motif). |
 | Anciennes données des revendeurs | **Revendeurs → Suivi des revendeurs** → « Anciennes données — En attente de validation ». |
+| Autoriser une sortie chauffeur | **Stocks → Sachets → Sorties chauffeur** → « Sachets », « Chauffeur », « Immatriculation » → **« Autoriser la sortie »**. Pas de bonus ici. Modifier ou annuler : tant que l'usine n'a pas chargé. Le chauffeur prend son bon à la caisse. |
+| Suivre les sorties et les manques des chauffeurs | **Stocks → Sachets → Historique des sorties** (période, chauffeur) → **« Imprimer / PDF »**. Écrivez le nom du chauffeur toujours de la même façon. |
+| Voir tout ce qu'une personne a fait un jour | **Système → Rapport journalier d’un utilisateur** → date + personne (caissier, gestionnaire ou revendeur) → **« Voir le rapport »** → **« Télécharger en PDF »**. |
 | Suivre les bonus des clients | **Bonus clients → Détail des bonus** (période, personne, origine) ou **Par utilisateur** (part offerte de chacun) → **« Imprimer / PDF »**. |
 | Paie | **Paie** → Salaires de base, Avances & retenues, Salaires. |
 | Sauvegardes et rapports | **Système → Sauvegardes**, **Système → Rapports d'activité**. |
@@ -148,7 +155,7 @@
 2. **Revendeurs → À vérifier** : regardez les anomalies.
 3. **Revendeurs → Dettes revendeurs** : suivez les dettes en sachets.
 4. Le menu affiche « Disponible » : **en rouge**, on a vendu plus que le stock.
-5. Chaque semaine : demandez un **inventaire** à l'usine, et regardez **Bonus clients → Par utilisateur** (une « part offerte » bien plus haute que les autres mérite une question).
+5. Chaque semaine : demandez un **inventaire** à l'usine, regardez **Bonus clients → Par utilisateur** (une « part offerte » bien plus haute que les autres mérite une question) et **Historique des sorties** (un chauffeur dont le manque revient souvent). La fiche **fiche-sorties.html** (dossier server) résume les sorties chauffeur.
 
 # Direction
 
@@ -175,10 +182,10 @@
 ## Votre journée
 
 1. Demandez au gestionnaire d'**ouvrir votre service**. **Connectez-vous** (Internet obligatoire), déclarez la **production** de la nuit (onglet **Stock** → **Production**).
-2. **Chargez les revendeurs** validés et les **tournées** (onglet **Livraisons**).
+2. **Chargez les revendeurs** validés, les **tournées** et les **sorties chauffeur** (onglet **Livraisons**).
 3. Toute la journée : **scannez les bons** des clients et remettez les sachets.
 4. **Déclarez les pertes** dès qu'elles arrivent.
-5. **Le soir :** retour du soir des revendeurs, retour des tournées. Onglet **Moi** → **« Terminer mon service »** (avec Internet), prévenez le gestionnaire, puis **déconnectez-vous.**
+5. **Le soir :** retour du soir des revendeurs, retour des tournées et des sorties chauffeur. Onglet **Moi** → **« Terminer mon service »** (avec Internet), prévenez le gestionnaire, puis **déconnectez-vous.**
 
 ## Les gestes essentiels
 
@@ -192,6 +199,7 @@
 | Retour du soir d'un revendeur | **Livraisons → Revendeurs → Retours à faire → « Retour »** → comptez d'abord → tapez ce qu'il ramène → **« Enregistrer le retour »**. |
 | Départ d'une tournée | Scannez la feuille → **commande** : « Tout charger (106) » (bonus compris) ou « Ne pas charger » ; **réservation** : baissez une ligne s'il manque du stock → **« Charger N sachets »**. |
 | Retour d'une tournée | Rescannez la feuille → **commande** : « Tout livré » ou « Tout revenu » ; **réservation** : tapez ce qui **revient** (ou « Tout a été livré ») → **« Enregistrer le retour »**. |
+| Sortie chauffeur (Internet obligatoire) | **Livraisons → Sorties** → **« Scanner le bon d'une sortie »** → **« Charger tout »** (le jour même, jamais moins). Le soir : rescannez → « Sachets ramenés par le chauffeur » → **« Enregistrer le retour »**. |
 | Production / pertes / inventaire | Onglet **Stock** → la tuile correspondante. |
 | Écran « Votre service n'est pas ouvert » | Demandez au gestionnaire de l'ouvrir → **« Vérifier »**. |
 | Finir ma journée | Onglet **Moi** → **« Terminer mon service »** → **« Terminer »**. Trop tôt ? **« Annuler la fin de mon service »** (tant que le gestionnaire n'a pas confirmé). |
@@ -201,7 +209,7 @@
 ## Sans réseau
 
 - **Possible :** servir un bon déjà connu de la tablette, ramener, production, pertes. Un bandeau orange compte ce qui attend : tout part tout seul quand le réseau revient.
-- **Impossible :** se connecter, revendeurs, tournées, inventaire. Attendez le réseau.
+- **Impossible :** se connecter, revendeurs, tournées, sorties chauffeur, inventaire. Attendez le réseau.
 - **« Attention, double remise ? »** : vérifiez avant de donner. Écran **« Réglez la date et l'heure »** : Paramètres → Date et heure → **Réglage automatique**.
 
 # Revendeur
@@ -230,6 +238,8 @@
 |---|---|
 | Ajouter un client | **« Liste des clients »** → cherchez-le d'abord → **« Ajouter un client »** → Nom, Prénom → **« Enregistrer »**. |
 | Paiement en plusieurs fois | À la vente : **« Echelonner »** + « Montant verse ». |
+| Le client ne paie rien aujourd'hui | À la vente : **« Pas payé »**. Toute la vente devient sa dette ; il paiera plus tard (« Ajouter un paiement »). |
+| Le téléphone refuse le crédit (message rouge) | Le client doit déjà de l'argent : seulement **« Total »**. Même règle pour le client « Anonyme ». |
 | Un client paie sa dette | **« Liste des ventes »** → **« Voir paiements »** → **« Ajouter un paiement »**. |
 | Envoyer maintenant | Menu → **« Synchroniser »**. Vérifiez « ✓ Tout est envoyé ». |
 | Ma remise est refusée | **« Ma journée »** → **« Renvoyer l'argent »**. |

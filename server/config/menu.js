@@ -46,6 +46,8 @@ module.exports = [
     { lien: 'Suivi', href: '/caisse/suivi', perm: 'caisse' },
     // Étape 4 F2 : lire une carte client ou famille
     { lien: 'Lire une carte', href: '/caisse-cartes/lire', perm: 'cartes.lire' },
+    // Sorties chauffeur (F3) : bons à remettre aux chauffeurs ; pastille = sorties autorisées du jour pas encore chargées
+    { lien: 'Sorties à imprimer', href: '/sorties-chauffeur/caisse', perm: 'sorties.imprimer', compteur: 'sortiesAImprimer', si: () => require('./stock').bonsActifs },
   ] },
   // Suivi des bonus clients (F6, 2026-12-17) : admin seulement
   { groupe: 'Bonus clients', icone: 'ri-gift-line', liens: [
@@ -81,6 +83,12 @@ module.exports = [
     // Services de l'usine (2026-12-12) : pastille = fins de service à confirmer
     { lien: 'Services de l’usine', href: '/services-usine/index', perm: 'services_usine', compteur: 'servicesAConfirmer' },
     { lien: 'Tournées', href: '/tournees/index', perm: 'tournees.suivi', compteur: 'tourneesEnRetard', si: () => require('./stock').bonsActifs },
+    // Sorties chauffeur (2026-12-25) : vente en ville sans application
+    { lien: 'Sorties chauffeur', href: '/sorties-chauffeur/index', perm: 'sorties', si: () => require('./stock').bonsActifs },
+    // Sorties rentrées à répartir en ventes (F6) : pastille = rentrées pas encore réparties
+    { lien: 'Sorties à répartir', href: '/sorties-chauffeur/repartition', perm: 'sorties.repartir', compteur: 'sortiesARepartir', si: () => require('./stock').bonsActifs },
+    // Historique des sorties et manques par chauffeur (F8)
+    { lien: 'Historique des sorties', href: '/sorties-chauffeur/historique', perm: 'sorties.historique', si: () => require('./stock').bonsActifs },
     // Même page que Revendeurs → À vérifier (une seule page, une seule pastille) : anomalies de l'application
     { lien: 'À vérifier', href: '/revendeurs/verifier', perm: 'revendeurs.verifier', compteur: 'aVerifier', si: () => require('./stock').bonsActifs },
   ] },
@@ -133,5 +141,6 @@ module.exports = [
   { groupe: 'Système', icone: 'ri-database-2-line', liens: [
     { lien: 'Sauvegardes', href: '/backup/liste', perm: 'backup' },
     { lien: "Rapports d'activité", href: '/rapports/index', perm: 'rapports' },
+    { lien: 'Rapport journalier d’un utilisateur', href: '/rapport-utilisateur/index', perm: 'rapports.utilisateur' },
   ] },
 ];

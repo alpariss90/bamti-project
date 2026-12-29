@@ -125,7 +125,10 @@ exports.createOrUpdate = async (req, res) => {
           if (commande.statut !== 'en attente') throw new commandesBons.ErreurCommande('Cette commande est terminée ou annulée : elle ne peut plus être modifiée.');
           await commandesBons.verifierModifiable(bon, t);
         }
-        await commande.update({ id_client, quantite, date_commande, telephone }, { transaction: t });
+        await commande.update({
+          id_client, quantite, date_commande, telephone,
+          id_user_modification: req.session?.user?.id || null, date_modification: new Date(),
+        }, { transaction: t });
         if (bon) {
           await stockEau.modifierQuantiteBon(bon.id, quantite, t);
           await bon.update({ id_client, beneficiaire: await commandesBons.nomClient(id_client, t) }, { transaction: t });
@@ -137,7 +140,10 @@ exports.createOrUpdate = async (req, res) => {
       const statut = 'en attente';
       let texteBon = '';
       await sequelize.transaction(async t => {
-        const commande = await Commande.create({ id_client, quantite, statut, prix_unitaire, date_commande, telephone }, { transaction: t });
+        const commande = await Commande.create({
+          id_client, quantite, statut, prix_unitaire, date_commande, telephone,
+          id_user_creation: req.session?.user?.id || null,
+        }, { transaction: t });
         if (STOCK.bonsActifs) {
           const bon = await commandesBons.creerBonCommande(commande, req.session?.user?.id, t);
           texteBon = ` Bon d’enlèvement n° ${stockEau.formaterCode(bon.code)}.`;
@@ -169,7 +175,9 @@ exports.delete = async (req, res) => {
       if (!bon) return false;
       if (commande.statut !== 'en attente') throw new commandesBons.ErreurCommande('Cette commande est déjà terminée ou annulée.');
       await commandesBons.verifierModifiable(bon, t);
-      await commande.update({ statut: 'annulée' }, { transaction: t });
+      await commande.update({
+        statut: 'annulée', id_user_annulation: req.session?.user?.id || null, date_annulation: new Date(),
+      }, { transaction: t });
       await stockEau.annulerBon(bon.id, t);
       return true;
     });

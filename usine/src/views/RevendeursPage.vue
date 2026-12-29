@@ -15,6 +15,9 @@
           <ion-segment-button value="tournees" data-test="partie-tournees">
             <ion-label>Tournées</ion-label>
           </ion-segment-button>
+          <ion-segment-button value="sorties" data-test="partie-sorties">
+            <ion-label>Sorties</ion-label>
+          </ion-segment-button>
         </ion-segment>
       </div>
 
@@ -39,6 +42,96 @@
           </div>
         </div>
         <liste-tournees ref="listeTournees" />
+      </template>
+
+      <!-- Sorties chauffeur (F5) : à charger aujourd'hui, en ville (retour à faire) -->
+      <template v-else-if="partie === 'sorties'">
+        <div class="bandeau">
+          <h2>Sorties chauffeur</h2>
+          <p>Autorisées par l'admin : chargement en totalité, puis retour des sachets non vendus.</p>
+          <ion-button
+            v-if="peutSorties"
+            class="bouton-scan"
+            data-test="scanner-sortie"
+            @click="router.push({ path: '/onglets/scanner', query: { camera: '1' } })"
+          >
+            <ion-icon slot="start" :icon="scanOutline" />
+            Scanner le bon d'une sortie
+          </ion-button>
+        </div>
+        <div v-if="!peutSorties" class="marge">
+          <div class="message info">
+            <ion-icon :icon="eyeOutline" />
+            <span>Consultation seule : le chargement et le retour sont faits par l'usine.</span>
+          </div>
+        </div>
+        <div v-if="erreur" class="marge">
+          <div class="message erreur" data-test="erreur-sorties">
+            <ion-icon :icon="cloudOfflineOutline" />
+            <span>{{ erreur }}</span>
+          </div>
+          <ion-button expand="block" fill="outline" class="bouton-secondaire" @click="charger">Réessayer</ion-button>
+        </div>
+        <template v-if="sorties">
+          <div class="carte" data-test="sorties-a-charger">
+            <div class="carte-titre">
+              <ion-icon :icon="arrowUpCircleOutline" />
+              À charger
+              <span class="compte bleu">{{ sorties.a_charger.length }}</span>
+            </div>
+            <p v-if="!sorties.a_charger.length" class="vide">Aucune sortie à charger aujourd'hui.</p>
+            <ul v-else class="lignes">
+              <li v-for="s in sorties.a_charger" :key="s.id" :data-test="`sortie-a-charger-${s.id}`">
+                <span class="avatar bleu">{{ initiales(s.chauffeur) }}</span>
+                <div class="texte">
+                  <span class="nom">{{ s.chauffeur }}</span>
+                  <span class="detail">{{ s.immatriculation }} · bon {{ s.code_affiche }}</span>
+                </div>
+                <div class="droite">
+                  <span class="total">{{ s.quantite }}</span>
+                  <ion-button
+                    v-if="s.code"
+                    size="small"
+                    class="bouton-principal petit"
+                    :data-test="`ouvrir-sortie-${s.id}`"
+                    @click="router.push(`/onglets/revendeurs/sortie/${s.code}`)"
+                    >{{ peutSorties ? 'Charger' : 'Voir' }}</ion-button
+                  >
+                </div>
+              </li>
+            </ul>
+          </div>
+          <div class="carte" data-test="sorties-en-ville">
+            <div class="carte-titre">
+              <ion-icon :icon="arrowDownCircleOutline" />
+              En ville (retour à faire)
+              <span class="compte orange">{{ sorties.en_ville.length }}</span>
+            </div>
+            <p v-if="!sorties.en_ville.length" class="vide">Aucune sortie en ville.</p>
+            <ul v-else class="lignes">
+              <li v-for="s in sorties.en_ville" :key="s.id" :data-test="`sortie-en-ville-${s.id}`">
+                <span class="avatar orange">{{ initiales(s.chauffeur) }}</span>
+                <div class="texte">
+                  <span class="nom">{{ s.chauffeur }}</span>
+                  <span class="detail">{{ s.immatriculation }} · {{ s.quantite }} chargés</span>
+                  <span v-if="retardRetour(s.date_sortie, sorties.date)" class="retard">
+                    En retard ({{ retardRetour(s.date_sortie, sorties.date) }})
+                  </span>
+                </div>
+                <div class="droite">
+                  <ion-button
+                    v-if="s.code"
+                    size="small"
+                    class="bouton-principal petit"
+                    :data-test="`retour-sortie-${s.id}`"
+                    @click="router.push(`/onglets/revendeurs/sortie/${s.code}`)"
+                    >{{ peutSorties ? 'Retour' : 'Voir' }}</ion-button
+                  >
+                </div>
+              </li>
+            </ul>
+          </div>
+        </template>
       </template>
 
       <template v-else>
@@ -206,11 +299,14 @@ import ListeTournees from '@/components/ListeTournees.vue';
 import { messageErreur } from '@/services/http';
 import { retardRetour } from '@/services/regles';
 import { listeDuJour, type Charge, type ListeDuJour } from '@/services/revendeurs';
+import { listeSorties, type ListeSorties } from '@/services/sorties';
 import { aLeDroit } from '@/services/session';
 
 const router = useRouter();
 const route = useRoute();
-const partie = ref<'revendeurs' | 'tournees'>('revendeurs');
+const partie = ref<'revendeurs' | 'tournees' | 'sorties'>('revendeurs');
+const sorties = ref<ListeSorties | null>(null);
+const peutSorties = computed(() => aLeDroit('sorties.charger') || aLeDroit('sorties.retour'));
 const listeTournees = ref<InstanceType<typeof ListeTournees> | null>(null);
 const peutTournees = computed(() => aLeDroit('stock.scanner'));
 const liste = ref<ListeDuJour | null>(null);
@@ -245,6 +341,16 @@ async function charger() {
   }
   chargement.value = true;
   erreur.value = '';
+  if (partie.value === 'sorties') {
+    try {
+      sorties.value = await listeSorties();
+    } catch (e) {
+      erreur.value = messageErreur(e);
+    } finally {
+      chargement.value = false;
+    }
+    return;
+  }
   try {
     liste.value = await listeDuJour();
   } catch (e) {
@@ -262,6 +368,7 @@ async function rafraichir(evenement: CustomEvent) {
 onIonViewWillEnter(() => {
   // ?partie=tournees (retour de l'écran d'une tournée) : ouvre directement les tournées
   if (route.query.partie === 'tournees') partie.value = 'tournees';
+  if (route.query.partie === 'sorties') partie.value = 'sorties';
   charger();
 });
 </script>

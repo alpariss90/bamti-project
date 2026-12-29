@@ -9,9 +9,10 @@ Le site de gestion est l'outil du bureau, de la caisse et de la direction. Il se
 - lire les cartes (carte famille orange, carte client bleue) ;
 - clôturer la caisse chaque soir et remettre l'argent ;
 - valider les demandes des revendeurs et suivre leurs journées ;
+- autoriser les **sorties chauffeur** (vente en ville sans application) et répartir leurs ventes ;
 - suivre le stock d'eau, les bons non soldés, les pertes et les inventaires ;
 - gérer les matières, le matériel, les dépenses, le personnel, les congés et la paie ;
-- gérer les comptes des utilisateurs, les sauvegardes et les rapports.
+- gérer les comptes des utilisateurs, les sauvegardes et les rapports (dont le rapport journalier de chaque personne).
 
 #### Ouvrir le site
 
@@ -67,11 +68,11 @@ Depuis la mise en service des bons d'enlèvement, **la caisse ne fait plus sorti
 |~ 20 | 45 | 35 |
 | Profil | Ce qu'il fait sur le site | Sections à lire |
 |---|---|---|
-| **Admin** | Presque tout (sauf le tableau de bord) : valide, annule, règle les plafonds, reçoit l'argent, gère les comptes et la paie, suit les bonus des clients. Il consulte le stock d'eau mais ne fait ni production, ni retrait, ni perte, ni inventaire | Tout le chapitre |
-| **Gestionnaire** | Gestion courante : ventes, commandes, tickets, caisse, revendeurs, cartes, dépenses, personnel, congés ; saisies de secours pour l'usine | 1.2 à 1.16, 1.18 (sauf membres de la famille), 1.19 (logs), 1.20 (sauvegardes) |
-| **Caissier** | Ventes du jour, commandes, réservations, tickets (« Remettre le bon »), cartes, clôture de sa caisse | 1.2, 1.3 (ventes du caissier), 1.4 à 1.8 |
+| **Admin** | Presque tout (sauf le tableau de bord) : valide, annule, règle les plafonds, reçoit l'argent, gère les comptes et la paie, suit les bonus des clients, autorise les sorties chauffeur, lit le rapport journalier de chaque personne. Il consulte le stock d'eau mais ne fait ni production, ni retrait, ni perte, ni inventaire | Tout le chapitre |
+| **Gestionnaire** | Gestion courante : ventes, commandes, tickets, caisse, revendeurs, cartes, dépenses, personnel, congés ; répartition des sorties chauffeur ; saisies de secours pour l'usine | 1.2 à 1.16, 1.18 (sauf membres de la famille), 1.19 (logs), 1.20 (sauvegardes) |
+| **Caissier** | Ventes du jour, commandes, réservations, tickets (« Remettre le bon »), cartes, bons des sorties chauffeur, clôture de sa caisse | 1.2, 1.3 (ventes du caissier), 1.4 à 1.8 |
 | **Magasinier** | Matières premières (rouleaux, emballage) et matériel | 1.2, 1.12, 1.13 |
-| **Usine** | Production, retrait de secours, pertes, inventaire, tournées, chargement et retour du soir des revendeurs (surtout dans « BAMTI Usine ») | 1.2, 1.10 (revendeurs du jour), 1.11 |
+| **Usine** | Production, retrait de secours, pertes, inventaire, tournées, chargement et retour du soir des revendeurs et des sorties chauffeur (surtout dans « BAMTI Usine ») | 1.2, 1.10 (revendeurs du jour), 1.11 |
 | **Visualisation** (patron) | Le tableau de bord, en lecture seule ; lui seul y a accès | 1.2 |
 | **Revendeur** | **Aucun accès au site web** : il utilise seulement son application (chapitre 3) | Chapitre 3 |
 
@@ -282,11 +283,11 @@ Avec un bonus, le reçu ajoute la ligne **« + 6 bonus offert »** à 0 FCFA et 
 
 **Qui :** admin, gestionnaire. **Où :** Ventes → « Nouvelle vente / liste », bas de la page.
 
-- Pour chercher : **« Recherche par nom / prénom »** (ex. « Diallo ») et/ou **« Filtrer par date »**, puis **« Rechercher »**. **« Réinitialiser »** revient à la liste complète.
+- Pour chercher : **« Recherche par nom / prénom »** (ex. « Moussa », ou nom et prénom ensemble « Moussa Ali », dans n'importe quel ordre) et/ou **« Filtrer par date »**, puis **« Rechercher »**. **« Réinitialiser »** revient à la liste complète.
 - La liste « Liste des ventes » affiche 15 ventes par page (« Précédent », « Suivant »). Colonnes : « Client », « Type vente », « Livreur », « Quantité », « Prix unitaire », « Montant total », « Type paiement », « Montant payé », « Reste à payer », « Date vente », « Heure vente », « Actions ».
 - Une vente de carte client porte le badge **« Chargement carte »** : elle s'annule seulement depuis la carte (voir 1.8).
 - Vente au comptant : le bouton **« print »** réimprime le reçu.
-- Vente échelonnée : menu **« Actions »** → **« Faire un versement »** (s'il reste à payer), **« Détails »**, **« Imprimer »**.
+- Vente échelonnée : menu **« Actions »** → **« Détails »** (cette vente et ses versements), **« Imprimer »**. Les versements ne se font plus ici : voir « Faire un versement » (Redevables).
 
 Le reçu porte : « Reçu N° REC-… », le client, le type de vente, le paiement (Comptant ou Échelonné), la quantité, le prix, le montant, et le cadre **« Bon d'enlèvement »** (QR, numéro, « Sachets à retirer : N », ou « Retirés : … — Reste : … », ou « ENTIÈREMENT RETIRÉ »), puis « Montant total », « Montant payé », « Reste à payer » (« SOLDÉ »). Un bon annulé n'a plus de cadre. Une vente avec bonus montre en plus « + N bonus offert » et « Sachets à retirer à l’usine : Q + N = total ».
 
@@ -294,25 +295,25 @@ Le reçu porte : « Reçu N° REC-… », le client, le type de vente, le paieme
 
 **Qui :** admin, gestionnaire.
 
-**Où :** Ventes → « Nouvelle vente / liste » (ou Redevables → « Liste des redevables ») → ligne de la vente → **« Actions »** → **« Faire un versement »**.
+**Où :** **Redevables → « Liste des redevables »** → ligne de la vente → **« Actions »** → **« Faire un versement »** ; ou, dans le détail de la vente (**« Détails »**), le bouton vert **« Faire un versement »**. C'est le seul endroit où l'on encaisse une dette.
 
 **Avant :** la vente a été faite en paiement « Échelonner » et il reste à payer.
 
-1. La fenêtre « Faire un versement » s'ouvre.
-2. Tapez le **« Montant du versement »** (au plus le reste à payer).
+1. La fenêtre « Faire un versement » s'ouvre ; elle rappelle le client et son **« Reste à payer »** pour cette vente.
+2. Tapez le **« Montant du versement (F) »** : il s'affiche avec un espace entre les milliers (« 25 000 »). **« Mettre tout le reste »** remplit le reste en un clic.
 3. Vérifiez la **« Date du versement »** (aujourd'hui).
 4. Ajoutez une **« Observation (optionnelle) »** si besoin.
 5. Cliquez sur **« Enregistrer »** et encaissez l'argent.
 
-> **Après :** le versement entre dans **votre** caisse à la date saisie. Le site revient toujours sur la liste des ventes, même si vous êtes parti des redevables.
+> **Après :** le versement entre dans **votre** caisse à la date saisie. Vous **restez sur la liste des redevables** (ou sur le détail de la vente) : vous pouvez enchaîner les versements de plusieurs clients. Une vente soldée disparaît de la liste.
 
 |~ 45 | 55 |
 | Message | Ce qu'il faut faire |
 |---|---|
-| « Versement ajouté avec succès. » | C'est fait. |
-| « Tous les champs obligatoires sont requis. » | Tapez le montant et la date. |
+| « Versement de N F enregistré pour Client. Reste : R F. » (ou « La vente est soldée. ») | C'est fait. |
+| « Tapez un montant et une date de versement. » | Tapez le montant et la date. |
 | « Vente déjà payée. » | Il ne reste rien à payer sur cette vente. |
-| « Le montant dépasse le reste à payer (N) » | Baissez le montant à N au plus. |
+| « Le montant dépasse le reste à payer (N F). » | Baissez le montant à N au plus. |
 | « Votre journée du … est déjà clôturée : … » | Changez la date ou faites enregistrer par un collègue non clôturé. |
 | « Vente introuvable. » / « Erreur lors de l’ajout du versement. » | Rechargez la page et réessayez ; sinon prévenez l'administrateur. |
 
@@ -321,6 +322,8 @@ Le reçu porte : « Reçu N° REC-… », le client, le type de vente, le paieme
 **Qui :** admin seulement.
 
 **Où :** Ventes → « Nouvelle vente / liste » → ligne de la vente → bouton **« Annuler »**.
+
+!> **Une vente d'un revendeur ne s'annule jamais.** Ses sachets sont déjà partis avec lui. Dans la liste, ces ventes portent un badge gris **« Revendeur »** à la place du bouton « Annuler ». Si on force, le site répond : « Vente d’un revendeur : les sachets sont déjà partis avec lui, cette vente ne peut pas être annulée. »
 
 **Avant :** si le client a déjà retiré des sachets à l'usine, l'**usine** doit d'abord enregistrer le **retour** de ces sachets sur le bon (dans « BAMTI Usine », ou en secours sur l'écran « Retrait de sachets », voir 1.11).
 
@@ -362,10 +365,12 @@ La liste montre chaque vente annulée : « Client », « Type vente », « Qté 
 **Qui :** admin, gestionnaire. **Où :** menu → **Redevables** → **« Liste des redevables »** ou **« Imprimer les redevables »**.
 
 - « Liste des redevables » montre les ventes échelonnées dont il reste à payer. Filtre **« Date début »** / **« Date fin »** → **« Filtrer »** (**« Réinitialiser »** pour tout revoir). Actions : **« Faire un versement »**, **« Détails »**, **« Imprimer »**.
-- **« Détails »** ouvre les versements du client : « Total ventes », « Total payé », chaque vente « Non soldée » ou « Soldée », et ses versements (« Date », « Montant (F) », « Encaissé par », « Observation »). Boutons **« Imprimer »** et **« Retour »**.
+- **« Détails »** ouvre **seulement la vente cliquée** : client, numéro et date de la vente, vendeur, « Quantité × prix », « Total de la vente », « Déjà payé », « Reste à payer », badge « Non soldée » ou « Soldée », puis **« Versements de cette vente »** (« Date », « Montant (F) », « Encaissé par », « Observation », « Total versé »). Une ligne rappelle ce que le client doit au total sur toutes ses ventes non soldées. Boutons **« Faire un versement »**, **« Imprimer »** (cette vente seulement) et **« Retour aux redevables »**. Les boutons « Détails » de la liste des ventes et de la page du caissier ouvrent la même page (sans versement).
 - « Imprimer les redevables » affiche la même liste avec le bouton **« Imprimer les redevable »**.
 
 ✓> Imprimez la liste des redevables chaque semaine pour relancer les clients.
+
+> **Revendeurs :** un client qui doit encore de l'argent (toutes ventes confondues : caisse, commandes, tickets, sorties, revendeurs) ne peut plus acheter à crédit auprès d'un revendeur : son téléphone n'accepte que « Total ». Le revendeur ne voit jamais le montant de la dette. Rien à faire de votre côté : la liste part toute seule vers les téléphones. Dès que le client a tout payé (versement à la caisse), il peut de nouveau acheter à crédit, après la mise à jour suivante du téléphone. La caisse du bureau et la livraison des commandes ne sont pas concernées.
 
 ### Suivi des bonus (admin)
 
@@ -382,6 +387,7 @@ Chaque bonus est compté **une seule fois**, là où il a été décidé, avec *
 | Carte | Qui a chargé la carte | Date du chargement |
 | Ticket | Qui a créé le ticket | Jour de création du ticket |
 | Commande | Qui a créé la feuille de tournée | Date de la feuille |
+| Sortie chauffeur | Qui a réparti la sortie (voir 1.11, « Sorties chauffeur ») | Jour de la sortie |
 
 Ne sont **pas comptés** : les ventes annulées, les chargements de carte annulés, les tickets annulés, les feuilles de tournée annulées, les commandes laissées à l'usine au départ et les commandes **revenues en entier**. Quand un ticket est vendu alors que le client n'a pas tout retiré, seul le bonus vraiment retiré compte (« Remis en partie (3 sur 7) »).
 
@@ -576,7 +582,7 @@ Une **réservation** est payée **en totalité le jour où on la crée**, puis l
 
 **Où :** menu → **Réservations** → **« Faire une réservation »**.
 
-1. Dans « Nouvelle réservation », tapez **« Nom & Prénom »** (obligatoire, ex. « Mamadou Diallo »), **« Téléphone »**, **« Adresse »**.
+1. Dans « Nouvelle réservation », tapez **« Nom & Prénom »** (obligatoire, ex. « Ali Moussa »), **« Téléphone »**, **« Adresse »**.
 2. **« Prix unitaire (F) »** (350 par défaut) et **« Quantité »** (obligatoires).
 3. **« Date de livraison »** (obligatoire).
 4. Cliquez sur **« Ajouter »**. La fenêtre « Récapitulatif de la réservation » s'affiche avec le **« Montant total »**.
@@ -789,11 +795,13 @@ Une **journée de caisse** = tout ce qu'une personne a encaissé un jour donné 
 | « Vous n’avez rien encaissé le JJ/MM/AAAA. » | Rien à clôturer ce jour-là. |
 | « Impossible de clôturer une journée future. » / « La clôture n’est possible qu’à partir du 25/10/2026. » | Vérifiez la date. |
 | « Votre profil ne clôture pas de journée. » | L'administrateur ne clôture pas. |
+| (gestionnaire) « Clôture impossible : Sortie n° … (Issa, rentrée) pas encore répartie(s). Répartissez d’abord leurs ventes (Stocks → Sachets → « Sorties à répartir »). » | Répartissez la sortie (voir 1.11, « Sorties chauffeur »), puis clôturez. |
 | « Erreur lors de l’enregistrement. Réessayez. » | Rien n'a été enregistré : réessayez. |
 
 - « Aucune journée à clôturer. » : vous n'avez rien encaissé, ou tout est déjà clôturé.
 - Encadré jaune « Aucun destinataire disponible (gestionnaire ou admin actif) : impossible de remettre l’argent pour l’instant. » : le bouton est grisé. Prévenez l'administrateur.
 - Une vente échelonnée sans acompte (0 F payé) ne crée pas de journée à clôturer.
+- **Gestionnaire et sorties chauffeur** : l'argent d'une sortie chauffeur entre dans la caisse du jour de la sortie au moment de la répartition. Tant qu'une sortie **chargée** ce jour-là n'est pas répartie, le bouton « Clôturer » est grisé et la ligne indique en rouge « Pas encore répartie(s) : … » avec un lien **« Répartir »**.
 
 ### Renvoyer une remise refusée ou annulée, remettre l'argent reçu
 
@@ -1255,7 +1263,9 @@ Une fois le revendeur chargé, plus rien ne se modifie jusqu'au retour du soir.
 4. Donnez le login et le mot de passe 1234 au revendeur pour son application. Il change son mot de passe à la première connexion.
 
 - **Modifier** : icône crayon → « Mode modification — {nom} » → **« Modifier »** (ou **« Annuler »**). Message : « Revendeur mis à jour avec succès. »
-- **Détail** : icône œil (nom, téléphone, adresse, gain, login, statut du compte).
+- **Détail** : icône œil (nom, téléphone, adresse, gain, login, statut du compte) et le tableau **« Historique du gain par sachet »** (« À partir du », gain, « Modifié par » ; la première ligne dit « Depuis le début »).
+
+!> **Changer le gain par sachet ne touche pas le passé.** Le nouveau gain compte à partir du jour où vous le modifiez, ventes de ce jour comprises. Les ventes d'avant gardent l'ancien gain. Si vous le changez deux fois le même jour, c'est le dernier qui compte.
 - **Supprimer** : icône corbeille → « Supprimer ce revendeur ? Son compte sera désactivé. ». Message : « Revendeur "Prénom Nom" supprimé. » Il ne peut plus se connecter à l'application.
 
 |~ 45 | 55 |
@@ -1277,6 +1287,8 @@ Une fois le revendeur chargé, plus rien ne se modifie jusqu'au retour du soir.
 2. Cliquez sur **« Afficher »**.
 
 La page montre « Total Ventes », « Total Encaissé », « Reste à Encaisser », le gain du revendeur, et chaque vente (client, quantité, prix, montant, encaissé, reste, type de paiement). « Aucune vente enregistrée aujourd'hui pour ce revendeur. » si rien.
+
+> **Le gain du revendeur** = sachets **vendus** × gain par sachet, que la vente soit payée, échelonnée ou « Pas payé ». L'argent encaissé ne change pas le gain. Chaque vente compte au gain par sachet du jour où elle a été faite : si le gain a changé pendant la période, le détail s'affiche, par exemple « Gain revendeur (60 sachets × 5 F + 10 sachets × 7 F) ».
 
 ### Suivi des revendeurs (et anciennes données)
 
@@ -1618,6 +1630,105 @@ Le bouton **« Rapport »** ouvre le rapport du service : la personne, les heure
 | (personne de l'usine, sur le site) « Votre service n'est pas ouvert : demandez au gestionnaire ou à l'administrateur de l'ouvrir. » | Ouvrez son service sur cette page. |
 
 !> Tablette cassée ou personne partie sans terminer son service : le service reste ouvert (pas de fermeture de secours pour l'instant). Prévenez l'administrateur.
+
+### Sorties chauffeur (vente en ville sans application)
+
+Un **chauffeur** part vendre des sachets en ville avec un véhicule. Il n'a **pas d'application** (ce n'est ni un revendeur, ni une tournée). La règle d'or reste la même : la sortie passe par **un bon d'enlèvement**.
+
+|~ 18 | 22 | 30 | 30 |
+| Étape | Qui | Où | Ce qui se passe |
+|---|---|---|---|
+| **1. Autoriser** | Admin | Sachets → « Sorties chauffeur » | Quantité, nom du chauffeur, véhicule → un bon. Pas de bonus ici |
+| **2. Imprimer le bon** | Caissière (ou admin) | Caisse → « Sorties à imprimer » | Le chauffeur prend le bon (avec QR) à la caisse |
+| **3. Charger** | Usine | « BAMTI Usine » : Livraisons → Sorties (secours : « Retrait de sachets » sur le site) | **Tout** le bon, **le jour même**. Jamais une partie |
+| **4. Retour** | Usine | Même endroit : on scanne de nouveau le bon | Les sachets ramenés sont comptés et rentrent en stock |
+| **5. Répartir** | Gestionnaire ou admin | Sachets → « Sorties à répartir » | À qui le chauffeur a vendu : une vente par client |
+
+**Le calcul :** consommés = chargés − ramenés. **Manque du chauffeur** = consommés − vendus − bonus. Le manque ne bloque rien : il est noté, à régler avec le chauffeur. On ne peut pas répartir plus que les consommés.
+
+|~ 20 | 20 | 20 | 20 | 20 |
+| Chargés | Ramenés | Vendus | Bonus | Manque |
+|---|---|---|---|---|
+| 1 000 | 100 | 800 | 50 | 50 |
+
+> Les sorties chauffeur marchent avec le suivi du stock par bons d'enlèvement. Tant qu'il n'est pas activé, les pages affichent « Les sorties chauffeur fonctionnent avec le nouveau suivi du stock (bons d’enlèvement), pas encore activé. »
+
+#### Autoriser une sortie (admin)
+
+**Où :** Sachets → **« Sorties chauffeur »**.
+
+1. Tapez **« Sachets »** (la quantité), **« Chauffeur »** (son nom) et **« Immatriculation »**.
+2. Cliquez sur **« Autoriser la sortie »**.
+
+Message : « Sortie n° 12 autorisée : 1 000 sachets pour Issa (AB 1234). Bon n° … : le chauffeur le récupère à la caisse. »
+
+> **Pas de bonus à la sortie** : les bonus éventuels sont donnés aux clients lors de la répartition.
+
+✓> Le nom du chauffeur est tapé librement : écrivez-le **toujours de la même façon** (« Issa » et « Isa » font deux chauffeurs dans l'historique).
+
+Le tableau **« Sorties du … »** montre les sorties du jour choisi (ou d'un autre jour : changez la date, l'état, puis **« Afficher »**), avec trois totaux : « À charger à l'usine », « En ville (chargées) », « Rentrées (sachets consommés) ». Les états : « Autorisée (à charger) », « Chargée (en ville) », « Rentrée (à répartir) », « Répartie », « Annulée ».
+
+Tant que l'usine n'a **pas chargé** :
+- **« Modifier »** : changez la quantité, le chauffeur ou le véhicule, puis **« Enregistrer (même bon) »**. Message : « … Le numéro du bon ne change pas ; faites réimprimer le bon à la caisse si la quantité a changé. »
+- **« Annuler »** : tapez la raison si vous voulez (« Pourquoi ? (facultatif) »), puis **« Confirmer l'annulation »**. Message : « Sortie n° 12 annulée : son bon ne peut plus être chargé à l’usine. »
+
+!> Une sortie **non chargée le jour prévu** ne se charge plus : annulez-la et créez-en une nouvelle.
+
+#### Imprimer le bon (caissière)
+
+**Où :** Caisse → **« Sorties à imprimer »** (la pastille compte les sorties autorisées du jour pas encore chargées).
+
+1. Sur la ligne de la sortie, cliquez sur **« Imprimer le bon »**.
+2. Remettez le bon au chauffeur : il le présente à l'usine aujourd'hui.
+
+Le « BON DE SORTIE CHAUFFEUR » (format A5) porte le QR, le numéro, le chauffeur, le véhicule, les « Sachets à charger » et trois cases de signature (chauffeur, chargement, retour). Si l'admin change la quantité, **réimprimez** le bon : le numéro ne change pas.
+
+#### Charger et faire le retour sur le site (usine, en secours)
+
+Le chargement et le retour se font normalement sur la tablette (voir chapitre 2). En secours, sur le site : Sachets → **« Retrait de sachets »**, tapez ou scannez le numéro du bon. Le tableau **« Sorties chauffeur à charger ou en ville »**, en bas de la page, rappelle les bons attendus.
+
+- **Charger** : le cadre indique « À charger en totalité : 1 000 sachets (jamais moins) ». Cliquez sur **« Charger tout (1 000) »** et confirmez. Message : « Sortie n° 12 chargée : 1 000 sachets remis à Issa (AB 1234). Au retour, scannez de nouveau ce bon pour saisir les sachets ramenés. »
+- **Retour** : comptez les sachets ramenés, tapez-les (0 s'il a tout vendu), ajoutez un commentaire si besoin (« ex. sachets abîmés, rentré tard »), puis **« Enregistrer le retour »**. Message : « Retour de la sortie n° 12 enregistré : 100 sachet(s) ramené(s), remis en stock. Consommés en ville : 900. Le bureau va maintenant répartir les ventes. »
+
+#### Répartir les ventes (gestionnaire ou admin)
+
+**Où :** Sachets → **« Sorties à répartir »** (la pastille compte les sorties rentrées qui attendent).
+
+**Avant :** l'usine a fait le retour. Le chauffeur est là, avec l'argent et la liste de ses clients.
+
+1. Sur la ligne de la sortie, cliquez sur **« Répartir »**. La fiche montre les chargés, les ramenés et les **« Consommés en ville »**.
+2. Dans « Répartition : à qui le chauffeur a-t-il vendu ? », mettez **une ligne par client** (client « Anonyme » accepté pour les passants) ; **« Ajouter un client »** ajoute une ligne.
+3. Pour chaque ligne : **« Client »**, **« Sachets »**, **« Prix (F) »**, le **« Bonus »** s'il y en a (mêmes règles qu'à la caisse : à partir de 50 sachets, moins du dixième, jamais pour « Anonyme », voir 1.3), et le **« Paiement »** : « Payé tout », « Payé en partie » (tapez alors le **« Montant reçu (F) »**) ou « Pas payé ».
+4. Le bas du tableau calcule les totaux et le manque pendant la saisie. Vérifiez, puis cliquez sur **« Valider la répartition »**. **Une seule validation** : relisez avant.
+
+> **Après :** une vente « Livrée » est créée par client, **datée du jour de la sortie** (même si vous répartissez plus tard). Ces ventes ne créent pas de bon : les sachets sont déjà sortis. L'argent payé entre dans **votre** caisse de ce jour-là ; une vente non payée devient une **dette du client**, comme d'habitude. Le bonus apparaît dans « Bonus clients », origine « Sortie chauffeur ».
+
+La fiche d'une sortie répartie montre ses ventes (« Ventes de la sortie »), les vendus, les bonus et le manque. **Une vente mal répartie s'annule dans la page des ventes** (voir 1.3) : le manque du chauffeur est alors recalculé.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Sortie n° 12 répartie : 800 sachet(s) vendu(s), 50 de bonus. Manque du chauffeur : 50 sachet(s). » (ou « Aucun manque. ») | C'est fait. Réglez le manque avec le chauffeur. |
+| « Vous répartissez N sachets (bonus compris), mais le chauffeur n’en a consommé que M. … » | Vous avez mis trop de sachets : corrigez les lignes. |
+| « Ligne N : choisissez le client. » / « … saisissez le prix d’un sachet. » / « … indiquez le paiement (payé tout, payé en partie ou pas payé). » | Complétez la ligne. |
+| « Ligne N : montant reçu à 0 — choisissez « Pas payé ». » | Choisissez « Pas payé ». |
+| « … Demandez à l’admin de faire cette répartition. » | Votre caisse de ce jour est déjà clôturée : l'admin doit répartir. |
+| « Le formulaire n’est pas arrivé complet (lignes manquantes). » | Rechargez la page et refaites la saisie. |
+
+Tant que la répartition n'est pas faite, rien n'est enregistré : après une erreur, ce que vous avez tapé est remis dans le formulaire (« Rien n’a été enregistré : corrigez et validez de nouveau. »).
+
+!> Le **gestionnaire** ne peut pas clôturer sa caisse du jour J tant qu'une sortie chargée ce jour-là n'est pas répartie (voir 1.7).
+
+#### Historique des sorties (admin, gestionnaire)
+
+**Où :** Sachets → **« Historique des sorties »**.
+
+1. Choisissez **« Du »**, **« Au »** et, si besoin, le **« Chauffeur »**, puis **« Afficher »**.
+2. **« Par chauffeur »** : nombre de sorties, chargés, ramenés, vendus, bonus, **manque** et montant des ventes (« pas encore répartie(s) » quand le manque n'est pas encore connu).
+3. **« Détail des sorties »** : une ligne par sortie.
+4. **« Imprimer / PDF »** pour garder la page.
+
+✓> Chaque semaine, regardez les chauffeurs dont le manque revient souvent ou grossit, les sorties pas encore réparties depuis plusieurs jours, et les ventes à crédit ou les bonus nombreux sur les sorties d'un même chauffeur. La fiche du patron **« fiche-sorties.html »** (dossier server) résume tout cela sur une page.
 
 ## 1.12 Matières
 
@@ -2091,7 +2202,9 @@ Messages : « Type de dépense ajouté avec succès. » ; « Type de dépense mo
 3. Cliquez sur **« Ajouter »**.
 4. Donnez le login à la personne : son mot de passe de départ est **1234**. Elle le change à la première connexion.
 
-> **Une personne = un compte.** Ne créez jamais un compte partagé : chaque opération porte le nom de la personne connectée. Les comptes **revendeur** se créent dans Revendeurs → « Liste des revendeurs » (voir 1.10), pas ici.
+> **Une personne = un compte.** Ne créez jamais un compte partagé : chaque opération porte le nom de la personne connectée. Les comptes **revendeur** se créent dans Revendeurs → « Liste des revendeurs » (voir 1.10), pas ici : le profil « Revendeur » n'est pas proposé dans cette page.
+
+**Le compte d'un revendeur est protégé.** Quand vous modifiez un compte lié à une fiche de revendeur, son profil reste **« Revendeur »** (les autres profils sont grisés) : vous pouvez changer son nom, son téléphone ou son login, le désactiver ou réinitialiser son mot de passe. Un compte passé par erreur à un autre profil peut redevenir « Revendeur ».
 
 #### Modifier, désactiver, réinitialiser le mot de passe
 
@@ -2109,6 +2222,8 @@ Menu ▾ de la ligne :
 | « Mot de passe réinitialisé à "1234" pour {nom}. » | Prévenez la personne. |
 | « Tous les champs obligatoires doivent être remplis. » | Remplissez tout. |
 | « Login déjà utilisé. » | Choisissez un autre login. |
+| « Ce compte est celui d’un revendeur : son profil reste « revendeur ». » | Laissez le profil « Revendeur ». Pour arrêter un revendeur, désactivez son compte. |
+| « Un revendeur se crée depuis la page Revendeurs. » | Créez-le dans Revendeurs → « Liste des revendeurs » (voir 1.10). |
 
 ### Profils (les postes du personnel)
 
@@ -2170,6 +2285,37 @@ En haut, « Envoi automatique : activé / désactivé » indique si le rapport p
 | « Erreur lors de l'envoi du rapport : … » | L'envoi par email n'est pas réglé : prévenez l'informaticien. Utilisez « Aperçu PDF » en attendant. |
 | « Erreur lors de la génération du rapport : … » | Prévenez l'informaticien. |
 
+### Rapport journalier d'un utilisateur
+
+**Qui :** admin seulement.
+
+**Où :** Système → **« Rapport journalier d’un utilisateur »**.
+
+Ce rapport montre **tout ce qu'une personne a fait un jour donné**, une ligne par opération, avec les chiffres importants en haut. Il existe pour les **caissiers**, les **gestionnaires** et les **revendeurs**. (Pour l'usine, utilisez le rapport de son service, voir 1.11 « Services de l'usine ».)
+
+1. Choisissez la **date** (aujourd'hui par défaut ; pas de date future).
+2. Choisissez la **personne** : la liste donne son profil ; un compte désactivé est marqué « — désactivé ».
+3. Cliquez sur **« Voir le rapport »** : il s'ouvre dans un nouvel onglet.
+4. Pour le garder : **« Télécharger en PDF »**, puis l'imprimante **« Enregistrer au format PDF »**. Le lien **« ← Choisir une autre journée ou une autre personne »** ramène au choix.
+
+|~ 20 | 80 |
+| Profil | Ce que contient le rapport |
+|---|---|
+| **Caissier** | Connexions (première et dernière heure) ; ses **ventes** (client, origine, sachets et bonus, montant, payé ce jour-là, reste, n° du bon) ; l'**argent encaissé** (ventes du jour et anciennes dettes) ; les ventes qu'il a **annulées** ; les **bons de ticket remis** ; les opérations sur les **cartes** ; les **réservations** prises ; sa **caisse** (clôturée ou non, à qui il a remis, écart) |
+| **Gestionnaire** | Tout ce que contient le rapport du caissier, et ses opérations de gestion : **commandes** créées, modifiées, annulées ou libérées ; **dépenses** saisies ou modifiées ; **revendeurs** (demandes validées, demandes et clôtures de secours) ; **envois refusés** décidés ; **argent reçu** des autres (remises, écarts) ; **tournées** ; **sorties chauffeur** réparties ; **tickets** créés ; **services de l'usine** ouverts ou fermés ; saisies de secours pour l'usine (production, pertes, inventaire) |
+| **Revendeur** | Sa **journée** (ouverte ou clôturée, clôture de secours) ; ses **chargements** (demande, validation avec les sachets offerts, n° du bon, chargement) ; ses **ventes** et l'**argent encaissé** envoyés par son téléphone ; ses **commandes** ; ses **envois refusés** ; le **retour du soir** (ramené, sachets manquants, dette) ; sa **caisse** |
+
+Les rubriques vides ne sont pas affichées : une phrase les résume (« Ce jour-là : aucune vente annulée… »). En bas : deux cases de signature (la personne et l'administrateur) et « Rapport établi le … par … ».
+
+> Les commandes et les dépenses portent le nom de qui les a créées, modifiées, annulées ou validées **depuis cette mise à jour** : les plus anciennes n'apparaissent pas dans le rapport du gestionnaire. Pour un revendeur, les ventes « pas encore validées » sont celles de sa journée pas encore clôturée.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Choisissez une date. » / « Choisissez une personne. » | Remplissez les deux champs. |
+| « Cette date est dans le futur : il n’y a rien à rapporter. » | Choisissez aujourd'hui ou un jour passé. |
+| « Cette personne n’a pas de rapport journalier. » | Le rapport existe seulement pour les caissiers, les gestionnaires et les revendeurs. |
+
 ## 1.21 En résumé : qui fait quoi
 
 #### La journée type
@@ -2178,9 +2324,9 @@ En haut, « Envoi automatique : activé / désactivé » indique si le rapport p
 | Qui | Le matin | Dans la journée | Le soir |
 |---|---|---|---|
 | **Caisse** | Se connecte avec **son** compte | Ventes et reçus (copie client avec QR, bonus à partir de 50 sachets) ; réservations ; cartes (charger, retirer, doter) ; « Remettre le bon » des tickets ; feuilles de tournée des réservations ; réimpression des feuilles de commandes | « Valider » les commandes livrées ; **clôture** sa caisse et remet l'argent ; se déconnecte |
-| **Gestionnaire** | **Valide** les demandes des revendeurs (+ bonus) | Crée commandes et tickets (bonus du ticket) ; imprime les feuilles de tournée des commandes (bonus de chaque commande) ; corrige un chargement si l'usine manque de stock ; saisit les dépenses ; renfort caisse et cartes | **Reçoit** les remises (« À recevoir ») ; « Effectuer vente » des tickets ; clôture sa propre caisse ; remet l'argent à l'admin |
-| **Admin** | Lit les pastilles (« À vérifier », « Non validées ») | Ouvre les tickets ; règle les plafonds et exceptions famille ; annule les ventes et chargements erronés ; valide les dépenses | Reçoit l'argent ; contrôle « Suivi » de la caisse, « Dettes revendeurs », « Bons non soldés », « Bonus clients » ; vérifie les anomalies |
-| **Usine** | Charge les revendeurs et les tournées (« BAMTI Usine ») | Scanne les bons des clients ; production ; pertes | Retours du soir des revendeurs ; retours des tournées ; inventaire chaque semaine |
+| **Gestionnaire** | **Valide** les demandes des revendeurs (+ bonus) | Crée commandes et tickets (bonus du ticket) ; imprime les feuilles de tournée des commandes (bonus de chaque commande) ; corrige un chargement si l'usine manque de stock ; saisit les dépenses ; renfort caisse et cartes | **Répartit** les sorties chauffeur rentrées ; **reçoit** les remises (« À recevoir ») ; « Effectuer vente » des tickets ; clôture sa propre caisse ; remet l'argent à l'admin |
+| **Admin** | Lit les pastilles (« À vérifier », « Non validées ») ; **autorise** les sorties chauffeur | Ouvre les tickets ; règle les plafonds et exceptions famille ; annule les ventes et chargements erronés ; valide les dépenses | Reçoit l'argent ; contrôle « Suivi » de la caisse, « Dettes revendeurs », « Bons non soldés », « Bonus clients », « Historique des sorties » ; vérifie les anomalies ; au besoin, lit le **rapport journalier** d'une personne |
+| **Usine** | Charge les revendeurs, les tournées et les sorties chauffeur (« BAMTI Usine ») | Scanne les bons des clients ; production ; pertes | Retours du soir des revendeurs ; retours des tournées et des sorties chauffeur ; inventaire chaque semaine |
 | **Revendeur** | Fait sa demande dans son application | Vend (après le chargement) | Clôture sa journée et remet l'argent ; ramène les sachets |
 
 #### Qui doit agir après qui
@@ -2190,10 +2336,12 @@ En haut, « Envoi automatique : activé / désactivé » indique si le rapport p
 |---|---|---|
 | La caisse fait une vente | L'usine scanne le reçu et remet les sachets | Rien (bons jamais retirés : « Bons non soldés ») |
 | L'admin veut annuler une vente déjà retirée | L'usine enregistre d'abord le retour des sachets | L'admin annule, la caisse rend l'argent |
+| On veut annuler une vente d'un revendeur | Impossible : ses sachets sont déjà partis | Rien (en parler avec le revendeur) |
 | Le revendeur fait sa demande | Le gestionnaire ou l'admin valide (+ bonus) | L'usine charge, le revendeur vend |
 | Le revendeur clôture | Le destinataire clique « Reçu » ; l'usine fait le retour du soir | L'admin vérifie dettes et anomalies |
 | Le patron ouvre un ticket | La caissière vérifie et « Remettre le bon » ; l'usine scanne | Le soir, admin ou gestionnaire : « Effectuer vente » |
 | L'admin ou le gestionnaire imprime une feuille de commandes (avec les bonus) ; la caisse imprime celle des réservations | L'usine scanne au départ et au retour (commandes : tout ou rien) | Commandes : « Valider » ; réservations : livrées toutes seules |
+| L'admin autorise une sortie chauffeur | La caissière imprime le bon ; l'usine charge tout, le jour même | Au retour, l'usine compte les ramenés ; le gestionnaire (ou l'admin) répartit les ventes, le manque est noté |
 | Quelqu'un donne un bonus (vente, carte, ticket, feuille de commandes) | Le bon porte la quantité + le bonus ; l'usine remet le tout | L'admin le voit dans « Bonus clients », avec le nom de qui l'a donné |
 | L'admin crée un membre de la famille | L'admin imprime sa carte et règle ses plafonds | La caisse dote ; l'usine scanne le bon |
 | Le gestionnaire crée un client et sa carte | La caisse charge la carte (encaisse) | La caisse imprime les bons de retrait ; l'usine scanne |
@@ -2201,4 +2349,4 @@ En haut, « Envoi automatique : activé / désactivé » indique si le rapport p
 | Le gestionnaire saisit une dépense | L'admin la valide | Elle compte dans le filtrage et le tableau de bord |
 | Le magasinier saisit un mouvement de matière | Le gestionnaire ou l'admin le valide | Il compte dans le stock des matières |
 
-✓> Deux fiches d'une page, à imprimer et à afficher, résument les gestes de la caisse : **« fiche-caisse.html »** (ventes, feuilles de tournée, tickets, bonus des clients) et **« fiche-cartes.html »** (lecture des cartes, dotation famille, chargement et retrait sur carte client). Pour le patron, **« fiche-bonus.html »** résume la règle du bonus et le suivi. Elles se trouvent dans le dossier server du projet ; ouvrez-les dans le navigateur et imprimez-les.
+✓> Deux fiches d'une page, à imprimer et à afficher, résument les gestes de la caisse : **« fiche-caisse.html »** (ventes, feuilles de tournée, tickets, bonus des clients) et **« fiche-cartes.html »** (lecture des cartes, dotation famille, chargement et retrait sur carte client). Pour le patron, **« fiche-bonus.html »** résume la règle du bonus et le suivi, et **« fiche-sorties.html »** les sorties chauffeur. Elles se trouvent dans le dossier server du projet ; ouvrez-les dans le navigateur et imprimez-les.

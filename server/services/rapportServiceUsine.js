@@ -17,7 +17,7 @@ const TOLERANCE_MS = 5 * 60 * 1000;
 
 const ORIGINE = {
   vente: 'vente', commande: 'commande', reservation: 'réservation', ticket: 'ticket',
-  carte_famille: 'carte famille', carte_prepaye: 'carte prépayée', revendeur: 'revendeur',
+  carte_famille: 'carte famille', carte_prepaye: 'carte prépayée', revendeur: 'revendeur', sortie: 'sortie chauffeur',
 };
 
 // Libellé d'un mouvement (hors tournée)

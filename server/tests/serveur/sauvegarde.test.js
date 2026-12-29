@@ -13,17 +13,21 @@ const { envoyerMail } = require('../../services/rapport/mail');
 
 const { RapportEnvoye } = db;
 const ENV = { ...process.env };
-const XAMPP = 'C:/xampp8/mysql/bin/mysqldump.exe';
+// mysqldump du serveur MySQL 8 local (port 3307, décembre 2026), sinon l'ancien XAMPP, sinon celui du PATH
+const MYSQLDUMP = ['C:/xampp8/mysql8/bin/mysqldump.exe', 'C:/xampp8/mysql/bin/mysqldump.exe'].find(p => fs.existsSync(p));
+// Mêmes réglages que la connexion des tests (config/db.js) : jamais une autre base que bamti_test
+const CONNEXION = db.sequelize.config;
 let dossier;
 
 beforeEach(async () => {
   await viderBase();
   dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'bamti_sauv_'));
   Object.assign(process.env, {
-    BACKUP_DIR: dossier, DB_HOST: 'localhost', DB_PORT: '3306', DB_USER: 'root', DB_PASSWORD: '', DB_NAME: 'bamti_test',
+    BACKUP_DIR: dossier, DB_HOST: CONNEXION.host, DB_PORT: String(CONNEXION.port), DB_USER: CONNEXION.username,
+    DB_PASSWORD: CONNEXION.password || '', DB_NAME: 'bamti_test',
     SAUVEGARDE_ACTIF: 'true', SAUVEGARDE_GARDER_JOURS: '30',
   });
-  if (fs.existsSync(XAMPP)) process.env.SAUVEGARDE_MYSQLDUMP = XAMPP;
+  if (MYSQLDUMP) process.env.SAUVEGARDE_MYSQLDUMP = MYSQLDUMP;
   envoyerMail.mockReset();
   envoyerMail.mockResolvedValue(['patron@exemple.ne']);
 });

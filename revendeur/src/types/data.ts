@@ -146,6 +146,8 @@ export interface SyncResponse {
     // Correction G1 : état de chaque vente / versement refusé (absent sur un ancien serveur)
     refuses?: RefusEnvoi[];
   };
+  // Liste à jour des clients redevables, numéros seulement (absente sur un ancien serveur)
+  clients_redevables?: number[];
 }
 
 export interface RefusEnvoi {
@@ -225,6 +227,8 @@ export interface EtatJournee {
   } | null;
   argent_chez_moi: boolean;
   destinataires: { id: number; nom: string; profil: string }[];
+  // Numéros des clients qui doivent encore de l'argent (crédit bloqué pour les redevables ; absent sur un ancien serveur)
+  clients_redevables?: number[];
 }
 
 // ── Commandes livrées par les revendeurs : réponse de GET /api/mobile/commandes (et prendre / renoncer) ──

@@ -44,6 +44,25 @@ module.exports = (sequelize, DataTypes) => {
     updatedBy: {
       type: DataTypes.STRING,
       allowNull: true
+    },
+    // Qui a fait quoi, par l'identifiant de la personne (rapport journalier d'un utilisateur, F1, 2026-12-28) :
+    // createdBy / updatedBy gardent le login (texte), qui ne suit pas un changement de login.
+    // Anciennes dépenses : retrouvées par le login (SQL de commandes.txt).
+    id_user_creation: {
+      type: DataTypes.INTEGER,
+      allowNull: true
+    },
+    id_user_modification: {   // dernière modification (date : updatedAt)
+      type: DataTypes.INTEGER,
+      allowNull: true
+    },
+    id_user_validation: {     // l'admin qui a validé
+      type: DataTypes.INTEGER,
+      allowNull: true
+    },
+    date_validation: {
+      type: DataTypes.DATE,
+      allowNull: true
     }
   }, {
     tableName: 'depenses',

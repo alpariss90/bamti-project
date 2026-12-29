@@ -127,7 +127,8 @@
                   <% } %>
                 </td>
                 <td class="text-end">
-                  <% const modifiable = peut('depenses.modifier_toutes') || d.createdBy === currentUser.login; %>
+                  <%# Auteur : par l'identifiant quand il est connu (suit un changement de login), sinon par le login %>
+                  <% const modifiable = peut('depenses.modifier_toutes') || (d.id_user_creation ? d.id_user_creation === currentUser.id : d.createdBy === currentUser.login); %>
                   <% const validable = peut('depenses.valider'); %>
                   <% if (!d.isValid && (modifiable || validable)) { %>
                     <div class="dropdown">

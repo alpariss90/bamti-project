@@ -1,0 +1,107 @@
+<%#
+  Fenêtre « Faire un versement » (décision du 2026-12-29 : les versements se font seulement depuis les redevables).
+  Paramètres : retour ('redevable' : rester sur la liste des redevables ; 'detail' : revenir au détail de la vente),
+               dateDuJour ('AAAA-MM-JJ', jour de Niamey).
+  Le montant s'affiche avec un espace entre les milliers (« 50 000 ») ; le champ caché « montant » porte le nombre.
+  Ouverture : ouvrirVersement(idVente, 'Nom du client', reste).
+%>
+<div class="modal fade" id="versementModal" tabindex="-1" aria-labelledby="versementModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form id="versementForm" action="/ventes/ajouterVersement" method="POST">
+        <div class="modal-header bg-primary text-white">
+          <h5 class="modal-title text-white" id="versementModalLabel"><i class="bi bi-cash me-1"></i>Faire un versement</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+
+        <div class="modal-body">
+          <input type="hidden" id="id_vente" name="id_vente">
+          <input type="hidden" name="retour" value="<%= retour %>">
+          <input type="hidden" id="montant_versement" name="montant">
+
+          <div class="alert alert-light border py-2 mb-3">
+            <div><span class="text-muted">Client :</span> <strong class="text-dark" id="versementClient">—</strong></div>
+            <div><span class="text-muted">Reste à payer :</span> <strong class="text-danger" id="versementReste">—</strong></div>
+          </div>
+
+          <div class="mb-3">
+            <label for="montant_affiche" class="form-label">Montant du versement (F)</label>
+            <input type="text" inputmode="numeric" autocomplete="off" class="form-control form-control-lg text-end fw-semibold"
+              id="montant_affiche" placeholder="0" required>
+            <div class="invalid-feedback" id="montantErreur">Tapez un montant.</div>
+            <button type="button" class="btn btn-link btn-sm px-0" id="versementToutReste">Mettre tout le reste</button>
+          </div>
+
+          <div class="mb-3">
+            <label for="date_versement" class="form-label">Date du versement</label>
+            <input type="date" class="form-control" id="date_versement" name="date" value="<%= dateDuJour %>" required>
+          </div>
+
+          <div class="mb-3">
+            <label for="observation_versement" class="form-label">Observation (optionnelle)</label>
+            <textarea class="form-control" id="observation_versement" name="observation" rows="2"
+              placeholder="Ex : Paiement partiel, acompte, remise, etc."></textarea>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="submit" class="btn btn-success">
+            <i class="bi bi-check-circle"></i> Enregistrer
+          </button>
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const affiche = document.getElementById('montant_affiche');
+    const cache = document.getElementById('montant_versement');
+    const erreur = document.getElementById('montantErreur');
+    let resteVente = 0;
+    const milliers = n => Number(n).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ');
+
+    // Chiffres seulement, regroupés par trois : « 50000 » → « 50 000 »
+    function formater() {
+      const chiffres = affiche.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+      cache.value = chiffres;
+      affiche.value = chiffres ? milliers(chiffres) : '';
+      affiche.classList.remove('is-invalid');
+    }
+    affiche.addEventListener('input', formater);
+
+    document.getElementById('versementToutReste').addEventListener('click', () => {
+      affiche.value = String(Math.round(resteVente));
+      formater();
+    });
+
+    document.getElementById('versementForm').addEventListener('submit', e => {
+      formater();
+      const montant = Number(cache.value);
+      let message = '';
+      if (!(montant > 0)) message = 'Tapez un montant.';
+      else if (montant > resteVente + 0.01) message = `Le montant dépasse le reste à payer (${milliers(resteVente)} F).`;
+      if (message) {
+        e.preventDefault();
+        erreur.textContent = message;
+        affiche.classList.add('is-invalid');
+        affiche.focus();
+      }
+    });
+
+    window.ouvrirVersement = function (idVente, client, reste) {
+      resteVente = Number(reste) || 0;
+      document.getElementById('id_vente').value = idVente;
+      document.getElementById('versementClient').textContent = client || '—';
+      document.getElementById('versementReste').textContent = `${milliers(resteVente)} F`;
+      affiche.value = '';
+      cache.value = '';
+      affiche.classList.remove('is-invalid');
+      document.getElementById('observation_versement').value = '';
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('versementModal')).show();
+      setTimeout(() => affiche.focus(), 400);
+    };
+  })();
+</script>

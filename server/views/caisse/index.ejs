@@ -62,8 +62,15 @@
                     <form id="<%= f %>" method="POST" action="/caisse/cloturer"
                           onsubmit="return confirm('Clôturer la journée du <%= fmtDate(j.date) %> ? Vous ne pourrez plus encaisser à cette date.')">
                       <input type="hidden" name="date" value="<%= j.date %>">
-                      <button class="btn btn-sm btn-primary" <%= destinataires.length ? '' : 'disabled' %>><i class="ri-lock-line me-1"></i>Clôturer</button>
+                      <button class="btn btn-sm btn-primary" <%= destinataires.length && !j.sortiesNonReparties ? '' : 'disabled' %>><i class="ri-lock-line me-1"></i>Clôturer</button>
                     </form>
+                    <% if (j.sortiesNonReparties) { %>
+                      <%# Sorties chauffeur (F7) : clôture bloquée tant qu'une sortie chargée du jour n'est pas répartie %>
+                      <div class="small text-danger mt-1 sorties-bloquantes" style="max-width:260px">
+                        Pas encore répartie(s) : <%= j.sortiesNonReparties %>.
+                        <a href="/sorties-chauffeur/repartition">Répartir</a>
+                      </div>
+                    <% } %>
                   </td>
                 </tr>
               <% }) %>

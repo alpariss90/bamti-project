@@ -13,7 +13,7 @@ module.exports = (sequelize, DataTypes) => {
       unique: true
     },
     origine_type: {
-      type: DataTypes.ENUM('vente', 'commande', 'reservation', 'ticket', 'carte_famille', 'carte_prepaye', 'revendeur'),
+      type: DataTypes.ENUM('vente', 'commande', 'reservation', 'ticket', 'carte_famille', 'carte_prepaye', 'revendeur', 'sortie'),
       allowNull: false
     },
     // Référence libre vers la table d'origine (pas de contrainte FK)
