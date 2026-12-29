@@ -45,6 +45,8 @@ module.exports = {
   backup:             ['admin', 'gestionnaire'],
   reservations:       ['admin', 'gestionnaire', 'caissier'],
   rapports:           ['admin'],
+  // Rapport journalier d'un utilisateur (2026-12-28) : une date + une personne → tout ce qu'elle a fait ce jour-là
+  'rapports.utilisateur': ['admin'],
   logs:               ['admin', 'gestionnaire'],
   caisse:             ['admin', 'gestionnaire', 'caissier'],
   // Cartes à code-barres des clients : générer, imprimer, remplacer (services/cartes.js)

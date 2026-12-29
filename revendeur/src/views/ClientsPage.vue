@@ -118,17 +118,18 @@
               <ion-select-option value="rien">Pas payé</ion-select-option>
             </ion-select>
           </ion-item>
-          <ion-item v-if="venteForm.paiement === 'echellonner'">
+          <p v-if="!decisionCreditVente.permis" class="journee-refus" data-test="credit-refuse">{{ decisionCreditVente.motif }}</p>
+          <ion-item v-if="venteForm.paiement === 'echellonner' && decisionCreditVente.permis">
             <ion-input v-model.number="venteForm.montant_verse" type="number" label="Montant verse" label-placement="stacked" />
           </ion-item>
-          <p v-if="venteForm.paiement === 'rien'" class="journee-reste">
+          <p v-if="venteForm.paiement === 'rien' && decisionCreditVente.permis" class="journee-reste">
             <strong>Pas payé :</strong> {{ totalVente }} F restent dus par le client.
           </p>
           <ion-item>
             <!-- Une vente est toujours du jour (journée du revendeur) -->
             <ion-input :value="venteForm.date_vente" type="date" label="Date vente (aujourd'hui)" label-placement="stacked" readonly />
           </ion-item>
-          <ion-button expand="block" class="ion-margin-top" :disabled="!decisionJournee.permis" @click="saveVente">Enregistrer vente</ion-button>
+          <ion-button expand="block" class="ion-margin-top" :disabled="!decisionJournee.permis || !decisionCreditVente.permis" @click="saveVente">Enregistrer vente</ion-button>
         </ion-content>
       </ion-modal>
     </ion-content>
@@ -165,6 +166,7 @@ import { authStore } from '@/stores/auth';
 import type { LocalClient } from '@/types/data';
 import { dataStore } from '@/stores/dataStore';
 import { dateDuJour, journeeStore } from '@/stores/journeeStore';
+import { decisionCredit } from '@/services/redevables';
 
 function initiales(client: LocalClient): string {
   return `${client.nom.charAt(0)}${client.prenom.charAt(0)}`.toUpperCase();
@@ -205,6 +207,18 @@ const venteForm = ref({
   montant_verse: 0,
   date_vente: dateDuJour(),
 });
+
+// Crédit bloqué pour les redevables (2026-12-28) : « Echelonner » et « Pas payé » refusés au client « Anonyme » et à un
+// client qui doit encore de l'argent (liste reçue du serveur + crédits faits sur ce téléphone). Aucun montant affiché.
+const decisionCreditVente = computed(() =>
+  selectedClient.value
+    ? decisionCredit({
+        idClient: selectedClient.value.id,
+        paiement: venteForm.value.paiement,
+        ventes: dataStore.state.ventes,
+        paiements: dataStore.state.paiements,
+      })
+    : { permis: true, motif: null });
 
 const totalVente = computed(() =>
   new Intl.NumberFormat('fr-FR').format(Number(venteForm.value.quantite) * Number(venteForm.value.prix_unitaire) || 0));
@@ -285,6 +299,14 @@ async function saveVente(): Promise<void> {
     return;
   }
   const { paiement } = venteForm.value;
+  // Crédit bloqué pour les redevables (le bouton est déjà grisé ; vérifié encore ici)
+  const credit = decisionCredit({
+    idClient: selectedClient.value.id, paiement, ventes: dataStore.state.ventes, paiements: dataStore.state.paiements,
+  });
+  if (!credit.permis) {
+    window.alert(credit.motif || 'Vente à crédit impossible pour ce client.');
+    return;
+  }
   // « Echelonner » exige un montant (un 0 oublié n'est pas « Pas payé », qui se choisit exprès)
   if (paiement === 'echellonner' && !(Number(venteForm.value.montant_verse) > 0)) {
     window.alert('Veuillez renseigner un montant verse (ou choisissez « Pas payé » si le client n’a rien donné).');

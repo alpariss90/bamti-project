@@ -7,6 +7,8 @@ const { Client, Vente, Paiement, Revendeur, ClientTmp, VenteTmp, PaiementTmp, Cl
 const journeeRevendeur = require('../services/journeeRevendeur');
 const commandesRevendeur = require('../services/commandesRevendeur');
 const envoisRefuses = require('../services/envoisRefuses');
+const { idsRedevables } = require('../services/clientsRedevables');
+const gainRevendeur = require('../services/gainRevendeur');
 const { Op } = require('sequelize');
 const { aujourdhui } = require('../services/rapport/periode'); // date du jour à Niamey ('AAAA-MM-JJ')
 
@@ -642,7 +644,15 @@ exports.sync = async (req, res) => {
     }
 
     await t.commit();
-    return res.json({ success: true, message: 'Synchronisation réussie.', resultats });
+    // Liste à jour des clients redevables (numéros seulement), lue après l'enregistrement de cet envoi
+    // (crédit bloqué pour les redevables, 2026-12-28). Un échec ici ne doit pas faire croire que l'envoi a échoué.
+    let clientsRedevables;
+    try {
+      clientsRedevables = await idsRedevables();
+    } catch (e) {
+      console.error('[Mobile] sync, liste des redevables :', e);
+    }
+    return res.json({ success: true, message: 'Synchronisation réussie.', resultats, clients_redevables: clientsRedevables });
   } catch (err) {
     await t.rollback();
     console.error('[Mobile] sync :', err);
@@ -667,7 +677,7 @@ exports.recetteJour = async (req, res) => {
       order: [['createdAt', 'DESC']]
     });
 
-    const data = _buildRecetteData(ventes, revendeur?.gain_par_sachet || 0);
+    const data = await _buildRecetteData(ventes, revendeur);
     return res.json({ success: true, ...data });
   } catch (err) {
     console.error('[Mobile] recetteJour :', err);
@@ -699,7 +709,7 @@ exports.recettePeriode = async (req, res) => {
       order: [['date_vente', 'DESC']]
     });
 
-    const data = _buildRecetteData(ventes, revendeur?.gain_par_sachet || 0);
+    const data = await _buildRecetteData(ventes, revendeur);
     return res.json({ success: true, ...data });
   } catch (err) {
     console.error('[Mobile] recettePeriode :', err);
@@ -708,10 +718,13 @@ exports.recettePeriode = async (req, res) => {
 };
 
 // ─── Helper calcul recette ────────────────────────────────────────────────────
-function _buildRecetteData(ventes, gainParSachet) {
+// Gain (2026-12-29) : sachets vendus × taux en vigueur à la date de chaque vente (services/gainRevendeur.js)
+async function _buildRecetteData(ventes, revendeur) {
+  const lignes = await gainRevendeur.historique(revendeur?.id);
+  const { gains, total, detail } = gainRevendeur.calculer(ventes, lignes, revendeur?.gain_par_sachet);
   let totalVente = 0, totalEncaisse = 0, totalReste = 0, totalQte = 0;
 
-  const ventesData = ventes.map(v => {
+  const ventesData = ventes.map((v, i) => {
     const montantTotal  = v.quantite * v.prix_unitaire;
     const montantPayes  = v.Paiements?.reduce((s, p) => s + p.montant, 0) || 0;
     const reste         = montantTotal - montantPayes;
@@ -719,14 +732,12 @@ function _buildRecetteData(ventes, gainParSachet) {
     totalEncaisse  += montantPayes;
     totalReste     += reste;
     totalQte       += v.quantite;
-    return { ...v.toJSON(), montantTotal, montantPayes, reste };
+    return { ...v.toJSON(), montantTotal, montantPayes, reste, gain: gains[i].gain, taux: gains[i].taux };
   });
-
-  const gainRevendeur = totalQte * Number(gainParSachet);
 
   return {
     ventes: ventesData,
-    totaux: { totalVente, totalEncaisse, totalReste, totalQte, gainRevendeur }
+    totaux: { totalVente, totalEncaisse, totalReste, totalQte, gainRevendeur: total, detailGain: detail }
   };
 }
 

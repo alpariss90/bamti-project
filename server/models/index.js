@@ -33,6 +33,7 @@ const MvtMatiereModel = require('./mvt_matiere')(sequelize, DataTypes);
 const CommandeModel = require('./commande')(sequelize, DataTypes);
 const TicketModel = require('./ticket')(sequelize, DataTypes);
 const RevendeurModel = require('./revendeur')(sequelize, DataTypes);
+const RevendeurTauxGainModel = require('./revendeur_taux_gain')(sequelize, DataTypes);
 const ClientClientTmpModel = require('./client_client_tmp')(sequelize, DataTypes);
 const ReservationModel = require('./reservation')(sequelize, DataTypes);
 const RapportEnvoyeModel = require('./rapport_envoye')(sequelize, DataTypes);
@@ -210,6 +211,7 @@ module.exports = {
   Commande:CommandeModel,
   Ticket: TicketModel,
   Revendeur: RevendeurModel,
+  RevendeurTauxGain: RevendeurTauxGainModel,
   ClientClientTmp: ClientClientTmpModel,
   Reservation: ReservationModel,
   RapportEnvoye: RapportEnvoyeModel,

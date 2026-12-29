@@ -884,16 +884,24 @@ ORDER BY vt.date_vente;
 -- Ne jamais la créer sur le serveur de production : elle ne sert qu'en local.
 -- ════════════════════════════════════════════════════════════════════════════
 --
--- CRÉATION / RÉINITIALISATION (Git Bash, dossier C:\xampp8\mysql\bin) :
---   ./mysql -uroot -e "DROP DATABASE IF EXISTS bamti_test; CREATE DATABASE bamti_test CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;"
---   T=$(./mysql -uroot -N -e "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='bamti_gestion' AND TABLE_TYPE='BASE TABLE'" | tr -d '\r' | tr '\n' ' ')
---   ./mysqldump -uroot --no-data --skip-lock-tables --skip-triggers bamti_gestion $T | ./mysql -uroot bamti_test
---   Puis créer la vue situation_detail_vente (section « Vue situation_detail_vente » plus bas),
---   et recréer les autres vues (même définition que dans bamti_gestion) :
---   for v in paiement_retard situation_detail_depense situation_general tendant_client_10 vpersonnel_avance vsalaires situation_depense_vente_30; do
---     d=$(./mysql -uroot -N -e "SELECT VIEW_DEFINITION FROM information_schema.VIEWS WHERE TABLE_SCHEMA='bamti_gestion' AND TABLE_NAME='$v'")
---     echo "CREATE OR REPLACE VIEW \`$v\` AS ${d//bamti_gestion/bamti_test};" | ./mysql -uroot bamti_test
+-- SERVEUR LOCAL (depuis décembre 2026) : MySQL 8.0, service Windows « MySQL8 », PORT 3307,
+--   outils dans C:\xampp8\mysql8\bin, root AVEC mot de passe (celui de server/config/db.js).
+--   L'ancienne MariaDB XAMPP (port 3306, C:\xampp8\mysql\bin) tourne encore mais l'application ne l'utilise
+--   plus : ne rien lancer dessus. Le client MariaDB ne se connecte pas au 3307 (erreur caching_sha2_password) :
+--   toujours prendre les outils de C:\xampp8\mysql8\bin.
+--
+-- CRÉATION / RÉINITIALISATION (Git Bash, dossier C:\xampp8\mysql8\bin) (bamti_test recréée sur le 3307 le 2026-12-21 : 59 tables, 8 vues) :
+--   export MYSQL_PWD='<mot de passe de config/db.js>'
+--   M="./mysql -h127.0.0.1 -P3307 -uroot"
+--   $M -e "DROP DATABASE IF EXISTS bamti_test; CREATE DATABASE bamti_test CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;"
+--   T=$($M -N -e "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='bamti_gestion' AND TABLE_TYPE='BASE TABLE'" | tr -d '\r' | tr '\n' ' ')
+--   ./mysqldump -h127.0.0.1 -P3307 -uroot --no-data --skip-lock-tables --skip-triggers bamti_gestion $T | $M bamti_test
+--   Puis recréer les vues avec la même définition que dans bamti_gestion. Utiliser SHOW CREATE VIEW
+--   (information_schema.VIEWS renvoie rollup_group_item() pour les vues avec WITH ROLLUP, inutilisable) :
+--   for v in $($M -N -e "SELECT TABLE_NAME FROM information_schema.VIEWS WHERE TABLE_SCHEMA='bamti_gestion'" | tr -d '\r'); do
+--     $M -N -r -e "SHOW CREATE VIEW bamti_gestion.\`$v\`" | cut -f2 | sed 's/bamti_gestion/bamti_test/g; s/DEFINER=[^ ]* //' | $M bamti_test
 --   done
+--   (Si une vue manque aussi dans bamti_gestion : section « Vue situation_detail_vente » plus bas.)
 --
 -- MISE À JOUR : chaque nouveau SQL de ce fichier (ALTER / CREATE) s'exécute AUSSI sur bamti_test.
 --
@@ -1207,6 +1215,8 @@ ALTER TABLE `journees_revendeur`
 --      z1. « Sorties chauffeur, fonctionnalité 1 : base et règles »    (sorties_chauffeur ; ventes.id_sortie, ventes_annuler.id_sortie ;
 --                                                                      bons_enlevement.origine_type + sortie)
 --      z2. « Sorties chauffeur, fonctionnalité 8 : bonus des sorties »  (ventes.bonus_origine + sortie)
+--      z3. « Rapport journalier d'un utilisateur, fonctionnalité 1 »   (commandes.id_user_creation…, depenses.id_user_creation…)
+--      z4. « Gain des revendeurs, fonctionnalité 2 : historique du taux » (table revendeur_taux_gain + une ligne par revendeur)
 --    Puis relancer « node scripts/verifierBase.js » : il doit répondre « Tout est en place ».
 --    Créer ensuite, sur le web (Utilisateurs), les comptes du profil « usine » (une personne = un compte : chaque
 --    opération porte le nom de son auteur).
@@ -1229,10 +1239,15 @@ ALTER TABLE `journees_revendeur`
 --    VÉRIFIER server/config/usine.js : servicesActifs: false tant que la nouvelle APK « BAMTI Usine » n'est pas sur
 --    TOUTES les tablettes et que les services des personnes présentes ne sont pas ouverts (voir la section
 --    « Services de l'usine : mise en service » à la fin de ce fichier).
---    BONUS CLIENTS (2026-12-17) : SQL v, w, x, y (production : tout est dans server/maj_prod_20261217.sql, points d à z),
+--    BONUS CLIENTS (2026-12-17) : SQL v, w, x, y (production : tout est dans server/maj_prod_20261217.sql, points d à z4),
 --    puis serveur ET nouvelle APK « BAMTI Usine » LE MÊME JOUR (voir « Bonus clients : mise en service » à la fin).
 --    SORTIES CHAUFFEUR (2026-12-25) : SQL z1 et z2, puis serveur ET nouvelle APK « BAMTI Usine » LE MÊME JOUR
 --    (voir « Sorties chauffeur : mise en service » à la fin).
+--    RAPPORT JOURNALIER D'UN UTILISATEUR (2026-12-28) : SQL z3 AVANT le code (les pages commandes et dépenses
+--    lisent les nouvelles colonnes) ; aucune autre action (voir « Rapport journalier d'un utilisateur : mise en service »).
+--    CRÉDIT BLOQUÉ POUR LES REDEVABLES (2026-12-28) : aucun SQL ; code du serveur ET APK revendeur fabriquée APRÈS ce
+--    code (point 5) ; voir « Crédit bloqué pour les redevables : mise en service » à la fin.
+--    GAIN DES REVENDEURS (2026-12-29) : SQL z4 AVANT le code (les recettes lisent la nouvelle table) ; aucune APK.
 --    SAUVEGARDE AUTOMATIQUE (2026-12-17) : SQL z (aussi dans maj_prod_20261217.sql) ; .env : SAUVEGARDE_ACTIF=true
 --    (+ RAPPORT_ACTIF=true, SMTP_…, DB_… déjà là) ; voir « Sauvegarde de la base jointe au rapport journalier » à la fin.
 --    LE JOUR DE LA BASCULE (après l'inventaire initial et bonsActifs: true), une seule fois, depuis server/ :
@@ -1836,7 +1851,7 @@ ALTER TABLE `tickets`
 -- ════════════════════════════════════════════════════════════════════════════
 -- ── Bonus clients : fonctionnalité 7, MISE EN SERVICE (2026-12-17) ──
 -- AUCUN SQL de plus (points v, w, x, y ci-dessus). Pour la production (base bamti_new) : server/maj_prod_20261217.sql
--- (UN SEUL fichier : points d à z, avec les contrôles et le retour arrière des bonus).
+-- (UN SEUL fichier : points d à z4, avec les contrôles et le retour arrière des bonus et des sorties chauffeur).
 -- Documents : server/fiche-bonus.html (le patron : les règles, qui fait quoi, où voir le suivi) ;
 -- server/fiche-caisse.html (champ Bonus à la vente et à la carte ; feuilles de commandes créées par le gestionnaire
 -- ou le patron, la caissière réimprime) ; usine/fiche-usine.html (commande : tout ou rien) ; fiche-deploiement.html.
@@ -1972,6 +1987,7 @@ ALTER TABLE `ventes`
 -- 1. Exige le stock réel (config/stock.js, bonsActifs: true) : sans lui, les menus « Sorties » sont cachés et
 --    l'autorisation est refusée.
 -- 2. SAUVEGARDE de la base, puis SQL z1 (« Sorties chauffeur, fonctionnalité 1 ») et z2 (« … fonctionnalité 8 »)
+--    (production : déjà dans server/maj_prod_20261217.sql, points z1 et z2)
 --    AVANT de déployer le code (le modèle Vente lit ventes.id_sortie : toutes les pages des ventes échoueraient sans).
 --    Contrôle : node scripts/verifierBase.js → « Tout est en place ».
 -- 3. Déployer server/ et redémarrer (pm2 restart …). Aucune nouvelle dépendance, aucun réglage du .env.
@@ -1989,3 +2005,133 @@ ALTER TABLE `ventes`
 --        bloquée tant qu'une sortie chargée ce jour-là n'est pas répartie ;
 --      - admin : Historique des sorties (manque du chauffeur) et Suivi des bonus (origine « Sortie chauffeur »).
 -- 7. Retour arrière : voir la fin des sections z1 et z2 (seulement si aucune sortie n'a été créée).
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- ── Rapport journalier d'un utilisateur, fonctionnalité 1 : auteur des commandes et des dépenses (2026-12-28) ──
+-- Qui a créé / modifié / annulé une commande, qui a créé / modifié / validé une dépense (par l'identifiant de la
+-- personne ; depenses.createdBy / updatedBy gardent le login). Sert au rapport journalier (admin).
+-- Les commandes d'avant restent sans auteur ; les anciennes dépenses le retrouvent par le login (UPDATE ci-dessous,
+-- sans risque : il ne remplit que des colonnes vides).
+-- Déjà exécuté sur bamti_test. À EXÉCUTER SUR bamti_gestion, puis en production (maj_prod_20261217.sql, point z3),
+-- AVANT de déployer le code (les modèles Commande et Depense lisent ces colonnes).
+-- ════════════════════════════════════════════════════════════════════════════
+ALTER TABLE `commandes`
+  ADD COLUMN `id_user_creation` int(11) DEFAULT NULL,
+  ADD COLUMN `id_user_modification` int(11) DEFAULT NULL,
+  ADD COLUMN `date_modification` datetime DEFAULT NULL,
+  ADD COLUMN `id_user_annulation` int(11) DEFAULT NULL,
+  ADD COLUMN `date_annulation` datetime DEFAULT NULL,
+  ADD KEY `idx_commande_creation` (`id_user_creation`);
+
+ALTER TABLE `depenses`
+  ADD COLUMN `id_user_creation` int(11) DEFAULT NULL,
+  ADD COLUMN `id_user_modification` int(11) DEFAULT NULL,
+  ADD COLUMN `id_user_validation` int(11) DEFAULT NULL,
+  ADD COLUMN `date_validation` datetime DEFAULT NULL,
+  ADD KEY `idx_depense_creation` (`id_user_creation`);
+
+-- Anciennes dépenses : auteur retrouvé par le login enregistré (createdBy / updatedBy)
+UPDATE `depenses` d JOIN `users` u ON u.login = d.createdBy
+  SET d.id_user_creation = u.id WHERE d.id_user_creation IS NULL;
+UPDATE `depenses` d JOIN `users` u ON u.login = d.updatedBy
+  SET d.id_user_modification = u.id WHERE d.id_user_modification IS NULL AND d.updatedBy IS NOT NULL;
+
+-- Contrôle : node scripts/verifierBase.js → « Tout est en place » ;
+--   SELECT COUNT(*) AS sans_auteur FROM depenses WHERE id_user_creation IS NULL;  (logins disparus : normal)
+-- Retour arrière (les colonnes peuvent rester, l'ancien code les ignore) :
+--   ALTER TABLE `commandes` DROP KEY `idx_commande_creation`, DROP COLUMN `id_user_creation`, DROP COLUMN `id_user_modification`,
+--     DROP COLUMN `date_modification`, DROP COLUMN `id_user_annulation`, DROP COLUMN `date_annulation`;
+--   ALTER TABLE `depenses` DROP KEY `idx_depense_creation`, DROP COLUMN `id_user_creation`, DROP COLUMN `id_user_modification`,
+--     DROP COLUMN `id_user_validation`, DROP COLUMN `date_validation`;
+
+-- ── Rapport journalier d'un utilisateur : mise en service (2026-12-28, fonctionnalités 1 à 5) ──
+-- L'admin choisit une date et une personne (caissier, gestionnaire, revendeur) : tout ce qu'elle a fait ce jour-là,
+-- une ligne par opération, imprimable en PDF. Menu : Système → « Rapport journalier d’un utilisateur » (admin seul).
+-- ════════════════════════════════════════════════════════════════════════════
+-- 1. SAUVEGARDE de la base, puis SQL z3 (section « Rapport journalier d'un utilisateur, fonctionnalité 1 » ci-dessus ;
+--    production : déjà dans server/maj_prod_20261217.sql) ; node scripts/verifierBase.js → « Tout est en place ».
+-- 2. Code du serveur, redémarrage (pm2 restart …). Aucune APK, aucun réglage, aucun .env.
+-- 3. Contrôle (compte admin) : Système → « Rapport journalier d’un utilisateur » → aujourd'hui + une caissière →
+--    « Voir le rapport » (nouvel onglet) : ses ventes et sa caisse ; « Télécharger en PDF » ; puis un gestionnaire
+--    (commandes, dépenses, revendeurs…) et un revendeur (chargements, ventes du téléphone, retour du soir).
+--    Un gestionnaire ou une caissière qui ouvre l'adresse est renvoyé à l'accueil.
+-- 4. À savoir : les commandes créées avant la mise à jour n'ont pas d'auteur (absentes du rapport du gestionnaire) ;
+--    les anciennes dépenses retrouvent le leur par le login.
+-- Retour arrière : ancien code (les colonnes z3 peuvent rester, l'ancien code les ignore).
+
+-- ── Crédit bloqué pour les redevables : mise en service (2026-12-28, fonctionnalités 1 à 3) ──
+-- Application revendeur : « Echelonner » et « Pas payé » refusés pour un client qui doit encore au moins 1 F
+-- (toutes ventes confondues) et pour le client « Anonyme » ; « Total » toujours permis. Le serveur envoie seulement
+-- les identifiants des clients (GET /api/mobile/journee et réponse de POST /api/mobile/sync), jamais de montant.
+-- Pas concernés : livraison d'une commande, caisse du site. Le serveur ne refuse pas ces ventes à l'arrivée.
+-- ════════════════════════════════════════════════════════════════════════════
+-- 1. Aucun SQL, aucun réglage, aucun .env.
+-- 2. Code du serveur, redémarrage (pm2 restart …). L'ancienne application ignore le nouveau champ : sans danger.
+-- 3. APK revendeur : la fabriquer APRÈS avoir récupéré ce code (revendeur/ : npm run apk, point 5 de la procédure
+--    globale) et l'installer sur TOUS les téléphones revendeurs (avant : « ✓ Tout est envoyé » sur chaque téléphone).
+--    Il n'existe pas de version minimale imposée par le serveur : un téléphone resté sur l'ancienne APK continue de
+--    vendre à crédit. Vérifier la version installée sur chaque téléphone (Paramètres → Applications → BAMTI Revendeur).
+-- 4. Contrôle : sur le site, choisir un client de « Redevables → Liste des redevables » ; sur un téléphone revendeur,
+--    « Ma journée » avec Internet, puis « Vente » sur ce client → « Echelonner » : message rouge sans montant,
+--    bouton grisé ; « Total » passe. Même essai avec « Anonyme ». Un client sans dette peut prendre « Pas payé ».
+-- Retour arrière : ancien code du serveur et ancienne APK (aucune donnée à remettre en état).
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- ── Gain des revendeurs, fonctionnalité 2 : historique du gain par sachet (2026-12-29) ──
+-- Une ligne par taux, valable à partir de date_debut. Un nouveau taux vaut à partir du jour où il est modifié
+-- (ventes de ce jour comprises) ; chaque vente prend le taux en vigueur à sa date de vente : changer le taux
+-- ne modifie plus le passé. Chaque revendeur reçoit une ligne « depuis le début » (2000-01-01) avec son taux
+-- actuel : les gains passés restent ceux affichés avant la mise à jour. revendeurs.gain_par_sachet garde le taux actuel.
+-- Déjà exécuté sur bamti_test. À EXÉCUTER SUR bamti_gestion, puis en production (maj_prod_20261217.sql, point z4),
+-- AVANT de déployer le code (les recettes et la fiche du revendeur lisent cette table).
+-- (F1 du même projet, interdiction d'annuler une vente de revendeur : aucun SQL.)
+-- ════════════════════════════════════════════════════════════════════════════
+CREATE TABLE `revendeur_taux_gain` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `id_revendeur` int NOT NULL,
+  `taux` float NOT NULL,
+  `date_debut` date NOT NULL,
+  `id_user` int DEFAULT NULL,
+  `createdAt` datetime NOT NULL,
+  `updatedAt` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_taux_revendeur_jour` (`id_revendeur`, `date_debut`),
+  CONSTRAINT `fk_taux_gain_revendeur` FOREIGN KEY (`id_revendeur`) REFERENCES `revendeurs` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO `revendeur_taux_gain` (`id_revendeur`, `taux`, `date_debut`, `id_user`, `createdAt`, `updatedAt`)
+SELECT r.id, r.gain_par_sachet, '2000-01-01', NULL, NOW(), NOW()
+FROM `revendeurs` r
+WHERE NOT EXISTS (SELECT 1 FROM `revendeur_taux_gain` h WHERE h.id_revendeur = r.id);
+
+-- Contrôle : node scripts/verifierBase.js → « Tout est en place » ;
+--   SELECT COUNT(*) FROM revendeurs r WHERE NOT EXISTS (SELECT 1 FROM revendeur_taux_gain h WHERE h.id_revendeur = r.id);  → 0
+-- Retour arrière (ancien code ; la table peut rester, l'ancien code l'ignore) :
+--   DROP TABLE `revendeur_taux_gain`;
+
+-- ── Gain des revendeurs : mise en service (2026-12-29, fonctionnalités 1 à 3) ──
+-- 1) Une vente d'un revendeur ne s'annule plus sur le web (badge « Revendeur » à la place du bouton « Annuler ») :
+--    ses sachets sont partis avec lui ; l'annulation remettait des sachets fictifs en stock.
+-- 2) Historique du gain par sachet : un nouveau gain compte à partir du jour du changement ; le passé ne change plus.
+--    Gain = sachets vendus × gain par sachet du jour de la vente (payée ou non).
+-- ════════════════════════════════════════════════════════════════════════════
+-- 1. SAUVEGARDE de la base, puis SQL z4 (section « Gain des revendeurs, fonctionnalité 2 » ci-dessus ;
+--    production : déjà dans server/maj_prod_20261217.sql) ; node scripts/verifierBase.js → « Tout est en place ».
+-- 2. Code du serveur, redémarrage (pm2 restart …). Aucune APK, aucun réglage, aucun .env.
+-- 3. Contrôle (compte admin) :
+--    - Ventes → « Nouvelle vente / liste » : les ventes des revendeurs portent le badge « Revendeur », sans bouton
+--      « Annuler » ; une vente de la caisse garde son bouton.
+--    - Revendeurs → Liste des revendeurs → œil : tableau « Historique du gain par sachet » avec « Depuis le début ».
+--    - Noter la « Recette par période » d'un revendeur sur le mois passé, changer son gain par sachet (crayon),
+--      réafficher la même période : le gain du passé est INCHANGÉ ; une nouvelle ligne « aujourd'hui » apparaît
+--      dans l'historique. Remettre le gain voulu (le même jour, la ligne du jour est simplement remplacée).
+-- 4. À savoir (lecture seule, pour le patron) : ventes de revendeur déjà annulées avant la mise à jour
+--    (elles ont pu ajouter des sachets fictifs au stock ; un inventaire physique corrige le stock) :
+--    (ventes_annuler.user = la personne qui a ANNULÉ ; le revendeur se retrouve par la copie du téléphone)
+--    SELECT va.id, va.date_vente, va.quantite, va.createdAt AS annulee_le, r.nom AS revendeur, a.nom AS annulee_par
+--    FROM ventes_annuler va
+--    JOIN ventes_tmp vt ON vt.id_vente_officielle = va.id
+--    JOIN users r ON r.id = vt.user
+--    LEFT JOIN users a ON a.id = va.user
+--    ORDER BY va.createdAt;
+-- Retour arrière : ancien code (la table revendeur_taux_gain peut rester, l'ancien code l'ignore).

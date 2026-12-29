@@ -5,6 +5,7 @@ import { genererUuid } from '@/services/uuid';
 import { alertesStore } from '@/stores/alertesStore';
 import { authStore } from '@/stores/auth';
 import { localAuthStorage } from '@/services/localAuthStorage';
+import { enregistrerRedevables } from '@/services/redevables';
 import type {
   RefusEnvoi,
   LocalClient,
@@ -344,6 +345,8 @@ async function envoyerFile(
   }
 
   const response = await mobileDataService.sync(token, payload);
+  // Crédit bloqué pour les redevables : liste à jour des clients qui doivent encore de l'argent
+  enregistrerRedevables(response.clients_redevables);
   const { acceptes } = response.resultats;
   const uuidsAcceptes = new Set([...acceptes.clients, ...acceptes.ventes, ...acceptes.paiements]);
 

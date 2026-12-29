@@ -166,6 +166,8 @@ app.use('/caisse-cartes', autorise('cartes.lire'), require('./routes/carteCaisse
 app.use('/services-usine', autorise('services_usine'), require('./routes/serviceUsine'));
 // Sorties chauffeur (2026-12-25) : chaque page a son droit (routes/sortiesChauffeur.js) — admin, caissière…
 app.use('/sorties-chauffeur', require('./routes/sortiesChauffeur'));
+// Rapport journalier d'un utilisateur (2026-12-28) : admin seulement
+app.use('/rapport-utilisateur', autorise('rapports.utilisateur'), require('./routes/rapportUtilisateur'));
 
 // catch 404 and forward to error handler
 /*app.use(function(req, res, next) {

@@ -64,6 +64,28 @@ module.exports = (sequelize, DataTypes) => {
     id_vente_tmp: {
       type: DataTypes.INTEGER,
       allowNull: true
+    },
+    // Qui a fait quoi (rapport journalier d'un utilisateur, F1, 2026-12-28). Vides pour les commandes d'avant.
+    // La validation est tracée par la vente qu'elle crée (ventes.user).
+    id_user_creation: {
+      type: DataTypes.INTEGER,
+      allowNull: true
+    },
+    id_user_modification: {   // dernière modification
+      type: DataTypes.INTEGER,
+      allowNull: true
+    },
+    date_modification: {
+      type: DataTypes.DATE,
+      allowNull: true
+    },
+    id_user_annulation: {
+      type: DataTypes.INTEGER,
+      allowNull: true
+    },
+    date_annulation: {
+      type: DataTypes.DATE,
+      allowNull: true
     }
   }, {
     tableName: 'commandes',

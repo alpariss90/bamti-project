@@ -9,6 +9,7 @@ import { dataStore } from '@/stores/dataStore';
 import { authStore } from '@/stores/auth';
 import { commandesStore } from '@/stores/commandesStore';
 import { genererUuid } from '@/services/uuid';
+import { enregistrerRedevables } from '@/services/redevables';
 import type { EtatJournee } from '@/types/data';
 
 const CLE_CACHE = 'bamti_journee_etat';
@@ -57,6 +58,8 @@ function ecrireCache(): void {
 
 function noter(etat: EtatJournee): EtatJournee {
   etatJournee.etat = etat;
+  // Crédit bloqué pour les redevables : la liste arrive avec « Ma journée »
+  enregistrerRedevables(etat.clients_redevables);
   etatJournee.majLe = new Date().toISOString();
   ecrireCache();
   return etat;

@@ -1,0 +1,55 @@
+<%- include('../partials/header') %>
+<%# Rapport journalier d'un utilisateur (fonctionnalité 2, 2026-12-28) : controllers/rapportUtilisateurController.js.
+    Admin seulement : une date + une personne → « Voir le rapport » (nouvel onglet, page imprimable / PDF). %>
+
+<div class="container-fluid no-margin-top">
+
+  <div class="card shadow-sm mt-0">
+    <div class="card-header text-white" style="background:#1e3a5f;">
+      <h4 class="mb-0"><i class="ri-file-user-line me-1"></i> Rapport journalier d’un utilisateur</h4>
+    </div>
+    <div class="card-body py-2 small">
+      Choisissez <strong>une journée</strong> et <strong>une personne</strong> : le rapport montre tout ce qu’elle a fait
+      ce jour-là (ventes, versements, annulations, cartes, caisse…), opération par opération, avec les totaux.
+      Il s’imprime ou s’enregistre en PDF.
+    </div>
+  </div>
+
+  <% if (message) { %>
+    <div class="alert alert-<%= message.type %> mt-3 mb-0" role="alert"><%= message.text %></div>
+  <% } %>
+
+  <div class="card shadow-sm mt-3">
+    <div class="card-body">
+      <form method="GET" action="/rapport-utilisateur/voir" target="_blank" class="row g-3 align-items-end" id="formRapport">
+        <div class="col-md-3">
+          <label for="date" class="form-label">Journée</label>
+          <input type="date" class="form-control" id="date" name="date" value="<%= date %>" max="<%= aujourdhui %>" required>
+        </div>
+        <div class="col-md-5">
+          <label for="user" class="form-label">Personne</label>
+          <select class="form-select" id="user" name="user" required>
+            <option value="">— Choisir —</option>
+            <% personnes.forEach(p => { %>
+              <option value="<%= p.id %>" <%= p.id === idUser ? 'selected' : '' %>>
+                <%= p.nom %> (<%= libelleProfil[p.profil] || p.profil %>)<%= p.isActive ? '' : ' — désactivé' %>
+              </option>
+            <% }) %>
+          </select>
+        </div>
+        <div class="col-md-4">
+          <button type="submit" class="btn btn-primary"><i class="ri-eye-line me-1"></i> Voir le rapport</button>
+        </div>
+      </form>
+      <% if (!personnes.length) { %>
+        <div class="alert alert-info mt-3 mb-0">Aucune personne n’a de rapport journalier pour l’instant.</div>
+      <% } %>
+      <p class="text-muted small mt-3 mb-0">
+        Profils concernés : caissier, gestionnaire, revendeur. L’administrateur n’a pas de rapport ; l’usine a le rapport de chaque service
+        (Stocks → Sachets → Services de l’usine).
+      </p>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/footer') %>

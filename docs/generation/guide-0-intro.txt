@@ -51,12 +51,14 @@ Grâce à cette règle, le stock du logiciel correspond au stock réel de l'usin
 | Matin | Usine | Se connecte à « BAMTI Usine », déclare la production de la nuit. |
 | Matin | Revendeur | Demande des sachets dans son application. |
 | Matin | Gestionnaire | Valide la demande du revendeur sur le web (quantité + bonus). |
-| Matin | Usine | Charge le revendeur (scan de son bon). Charge les tournées des livreurs (scan de la feuille). |
+| Matin | Administrateur | Autorise les sorties chauffeur du jour (web) ; la caissière imprime le bon du chauffeur. |
+| Matin | Usine | Charge le revendeur (scan de son bon). Charge les tournées des livreurs (scan de la feuille) et les sorties chauffeur (scan du bon). |
 | Journée | Caissière | Vend, encaisse, imprime les bons ; prépare les feuilles de tournée ; remet les bons des tickets ; lit les cartes. |
 | Journée | Usine | Remet les sachets aux clients qui présentent un bon. |
 | Journée | Revendeur | Vend en ville et encaisse. |
 | Soir | Revendeur | Arrivé à l'usine, clôture sa journée et remet l'argent. |
-| Soir | Usine | Retour du soir des revendeurs ; retour des tournées. Touche « Terminer mon service » avant de partir ; le gestionnaire confirme la fermeture. |
+| Soir | Usine | Retour du soir des revendeurs ; retour des tournées et des sorties chauffeur. Touche « Terminer mon service » avant de partir ; le gestionnaire confirme la fermeture. |
+| Soir | Gestionnaire | Répartit les ventes des sorties chauffeur rentrées (web). |
 | Soir | Caissière, gestionnaire | Clôturent leur caisse et remettent l'argent. Valident les commandes livrées et les tickets livrés. |
 | Soir | Administrateur, gestionnaire | Reçoivent les remises d'argent (« À recevoir »). L'administrateur regarde la page « À vérifier ». |
 
@@ -76,13 +78,16 @@ Grâce à cette règle, le stock du logiciel correspond au stock réel de l'usin
 | **Bon d'enlèvement** | Papier avec un QR code et un numéro de 10 chiffres. Il donne le droit de retirer des sachets à l'usine. |
 | **Retrait** | Remise de sachets à l'usine sur un bon (le stock baisse). |
 | **Bon soldé** | Bon dont tous les sachets ont été retirés. |
-| **Bonus** | Sachets gratuits ajoutés par le gestionnaire au chargement d'un revendeur. |
+| **Bonus** | Sachets offerts : à un client qui achète au moins 50 sachets (vente, carte, ticket, commande, sortie chauffeur), ou au revendeur à son chargement. |
 | **Journée du revendeur** | Demande → validation → chargement → ventes → clôture → retour du soir. |
 | **Remise** | Argent remis par une caissière, un gestionnaire ou un revendeur à un gestionnaire ou à l'administrateur, qui le confirme avec « Reçu ». |
+| **Sortie chauffeur** | Un chauffeur part vendre en ville sans application, avec un bon de sortie autorisé par l'administrateur. Au retour, ses ventes sont réparties sur le web. |
+| **Manque du chauffeur** | Sachets d'une sortie ni vendus, ni offerts, ni ramenés : à régler avec le chauffeur. |
 | **Tournée** | Feuille de livraison d'un livreur (commandes ou réservations), avec un QR scanné au départ et au retour. |
 | **Carte famille** | Carte orange d'un membre de la famille : il prend des sachets dans la limite de ses plafonds, sans payer. |
 | **Carte client** | Carte bleue prépayée : le client paie d'avance des sachets, puis les retire en plusieurs fois. |
 | **Plafond** | Nombre de sachets qu'un membre de la famille peut prendre par jour, par semaine ou par mois. |
 | **Hors ligne** | Sans réseau. Les applications gardent les opérations et les envoient quand le réseau revient. |
 | **Anomalie** | Opération reçue mais à vérifier par l'administrateur (page « À vérifier »). |
+| **Rapport journalier** | Page de l'administrateur qui montre tout ce qu'une personne (caissier, gestionnaire, revendeur) a fait un jour donné. |
 | **Service** | Temps de travail d'une personne de l'usine : ouvert par le gestionnaire, terminé sur la tablette, fermeture confirmée par le gestionnaire. Sans service ouvert, elle ne peut rien saisir. |

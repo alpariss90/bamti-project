@@ -141,5 +141,6 @@ module.exports = [
   { groupe: 'Système', icone: 'ri-database-2-line', liens: [
     { lien: 'Sauvegardes', href: '/backup/liste', perm: 'backup' },
     { lien: "Rapports d'activité", href: '/rapports/index', perm: 'rapports' },
+    { lien: 'Rapport journalier d’un utilisateur', href: '/rapport-utilisateur/index', perm: 'rapports.utilisateur' },
   ] },
 ];

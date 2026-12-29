@@ -33,7 +33,7 @@ Avec cette application, l'usine :
 |---|---|
 | **Accueil** | Le stock du moment, les actions rapides, vos opérations du jour |
 | **Scanner** | Lire le QR d'un bon (ou d'une feuille de tournée), ou taper son numéro |
-| **Livraisons** | Deux parties : **Revendeurs** (chargement, retour du soir) et **Tournées** (départ, retour). Une pastille rouge compte ce qui reste à faire |
+| **Livraisons** | Trois parties : **Revendeurs** (chargement, retour du soir), **Tournées** (départ, retour) et **Sorties** (sorties chauffeur : chargement, retour). Une pastille rouge compte ce qui reste à faire |
 | **Stock** | Production, pertes, inventaire |
 | **Moi** | Votre compte : votre service (« Terminer mon service »), mot de passe, déconnexion |
 
@@ -242,7 +242,7 @@ Sans cette validation, le revendeur n'apparaît pas dans « À charger ».
 | « Le revendeur n'a pas encore clôturé sa journée : le retour n'est pas encore possible. » | Le revendeur doit d'abord clôturer dans son application (ou le gestionnaire en secours sur le web). |
 | « Le retour de cette journée a déjà été enregistré. » | Un collègue l'a déjà fait. |
 
-## 2.9 Les tournées des livreurs (commandes et réservations)
+## 2.9 Les tournées des livreurs et les sorties chauffeur
 
 **Qui :** usine. Le gestionnaire voit en lecture seule.
 
@@ -287,6 +287,41 @@ Sans cette validation, le revendeur n'apparaît pas dans « À charger ».
 | « Cette tournée n'est pas encore partie. » | Faites d'abord le départ. |
 
 ✓> Tablette en panne ? Le départ et le retour d'une tournée peuvent être faits **en secours sur le web** (page « Tournées »).
+
+### Les sorties chauffeur
+
+Un **chauffeur** part vendre des sachets en ville, **sans application**. L'admin a autorisé la sortie et la caissière lui a imprimé un **« BON DE SORTIE CHAUFFEUR »** avec un QR. Vous le chargez le matin et vous faites son retour le soir.
+
+!> **Internet obligatoire** pour les sorties chauffeur : sans réseau, l'écran le dit et rien n'est enregistré. Réessayez quand le réseau revient, ou faites-le en secours sur le web.
+
+**Où :** onglet **« Livraisons »** → **« Sorties »**. Deux cartes : **« À charger »** (sorties autorisées aujourd'hui) et **« En ville (retour à faire) »** (sorties chargées, « En retard » si elles sont parties un jour précédent). Touchez **« Scanner le bon d'une sortie »**, ou le bouton **« Charger »** d'une ligne si le QR est abîmé. Scanner le bon dans l'onglet Scanner ouvre aussi le bon écran.
+
+#### Le chargement (le matin)
+
+1. L'écran montre le chauffeur, le véhicule et le nombre de sachets. **Comptez tous les sachets** : le chargement se fait **en totalité**, jamais moins.
+2. Touchez **« Charger tout (1000) »**, puis **« Charger »** dans la fenêtre « Confirmer le chargement ».
+
+> **Après :** les sachets sortent du stock et la sortie passe dans « En ville ». Une sortie se charge **seulement le jour prévu** : sinon l'écran le dit (« Cette sortie était prévue le … : elle ne se charge plus. L’admin doit l’annuler et en créer une nouvelle. »).
+
+#### Le retour (le soir)
+
+1. Rescannez le bon, ou touchez la sortie dans **« En ville (retour à faire) »**.
+2. Comptez les sachets que le chauffeur ramène et tapez-les dans **« Sachets ramenés par le chauffeur »** (0 s'il a tout vendu). L'écran calcule « Consommés en ville ».
+3. Ajoutez un commentaire si besoin (sachets abîmés, retour tardif…).
+4. Touchez **« Enregistrer le retour »**, puis **« Enregistrer »**. Le retour ne se modifie plus.
+
+> **Après :** les sachets ramenés rentrent en stock. Le bureau répartit ensuite les ventes du chauffeur sur le web : ce qui n'est ni vendu, ni offert, ni ramené devient un **manque du chauffeur**.
+
+|~ 45 | 55 |
+| Message | Ce qu'il faut faire |
+|---|---|
+| « Bon de sortie chauffeur introuvable. Vérifiez le numéro. » | Retapez le numéro, ou demandez au bureau. |
+| « Cette sortie a déjà été chargée. » | Déjà fait : faites le retour le soir. |
+| « Impossible de charger cette sortie : … » | La sortie a été annulée, ou elle est déjà rentrée : ne chargez rien. |
+| « Le chauffeur a chargé N sachet(s) : il ne peut pas en ramener M. » | Recomptez : il ne peut pas ramener plus que chargé. |
+| « Tapez le nombre de sachets ramenés (0 s’il n’en ramène aucun). » | Tapez un nombre entier. |
+
+> Le gestionnaire voit les sorties en lecture seule (« Consultation seule : le chargement et le retour sont faits par l'usine. »).
 
 ## 2.10 L'onglet Stock
 
@@ -422,6 +457,7 @@ Tant que le gestionnaire n'a pas confirmé, touchez **« Annuler la fin de mon s
 | Le revendeur fait sa demande ; le gestionnaire la valide sur le web | Charge en totalité | Le revendeur peut vendre dans son application |
 | Le revendeur clôture sa journée et remet l'argent (ou clôture de secours du gestionnaire) | Retour du soir | Dette ou anomalie suivies sur le web par l'administrateur |
 | L'admin ou le gestionnaire imprime la feuille des commandes (avec les bonus) ; la caissière celle des réservations | Départ, puis retour (commandes : tout ou rien) | Commandes à valider sur le web ; réservations « livrées » toutes seules |
+| L'admin autorise une sortie chauffeur ; la caissière imprime le bon | Charge tout le jour même, puis fait le retour le soir | Le gestionnaire (ou l'admin) répartit les ventes sur le web ; le manque du chauffeur est noté |
 | — | Production, pertes, inventaire | Annulation d'une perte : administrateur (web) |
 | Le gestionnaire ouvre votre service (web) | Travaille, puis « Terminer mon service » | Le gestionnaire confirme la fermeture et peut imprimer le rapport (web) |
 

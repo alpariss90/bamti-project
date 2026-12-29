@@ -19,6 +19,9 @@ router.post('/createOrUpdateCaissier', venteController.createOrUpdateCaissier);
 router.post('/AjouterVersement', venteController.ajouterVersement);
 
 // Voir tous les versements d’un client
+// Détail d'une vente et de ses versements (bouton « Détails » des redevables, des ventes et du caissier)
+router.get('/versements/vente/:id', venteController.versementsVente);
+// Ancienne page : tous les versements d'un client (plus de lien depuis le 2026-12-29)
 router.get('/versements/:id_client', venteController.versementsClient);
 router.get('/filtre', venteController.ventesFiltrees);
 

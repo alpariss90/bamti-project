@@ -1,9 +1,12 @@
 -- ════════════════════════════════════════════════════════════════════════════
 -- Mise à jour de la base de PRODUCTION (bamti_new, anciennement bamti_online) — préparé le 2026-12-17
--- UN SEUL FICHIER : points d à z du « DÉPLOIEMENT GLOBAL » de commandes.txt (a, b, c déjà en production).
+-- UN SEUL FICHIER : points d à z4 du « DÉPLOIEMENT GLOBAL » de commandes.txt (a, b, c déjà en production).
 --   d à u : revendeur (uuid, journée, commandes, envois refusés), cartes, stock réel, tournées, tickets, usine ;
 --   v à y : bonus clients (ventes, tickets, tournées de commandes, suivi) ;
---   z : sauvegarde de la base jointe au rapport journalier (.env : SAUVEGARDE_ACTIF=true).
+--   z : sauvegarde de la base jointe au rapport journalier (.env : SAUVEGARDE_ACTIF=true) ;
+--   z1, z2 : sorties chauffeur (ajoutés le 2026-12-28 ; préparés le 2026-12-25) ;
+--   z3 : auteur des commandes et des dépenses (rapport journalier d'un utilisateur, 2026-12-28) ;
+--   z4 : historique du gain par sachet des revendeurs (2026-12-29).
 -- D'après « node scripts/verifierBase.js » sur le VPS le 2026-12-17 : 11 tables, 24 colonnes, 4 listes de valeurs.
 -- Remplace maj_prod_20261212.sql et maj_prod_bonus_20261217.sql (fusionnés ici).
 -- ════════════════════════════════════════════════════════════════════════════
@@ -17,14 +20,15 @@
 -- EXÉCUTION (depuis le dossier qui contient ce fichier) :
 --   mysql -u UTILISATEUR -p --default-character-set=utf8mb4 bamti_new < maj_prod_20261217.sql
 --   Le script s'arrête à la première erreur : NE PAS le relancer en entier, noter le message et le point
---   (d, e, f… z) où il s'est arrêté (les points d'avant sont passés).
+--   (d, e, f… z, z1, z2, z3, z4) où il s'est arrêté (les points d'avant sont passés).
 --
 -- APRÈS :
 --   node scripts/verifierBase.js  → doit répondre « Tout est en place »
 --   (l'avertissement sur le fuseau MySQL UTC+0 est normal en production : db.js SANS timezone).
 --   Puis vérifier config/stock.js (bonsActifs) et config/usine.js (servicesActifs), déployer le code, npm install,
 --   redémarrer, et installer la nouvelle « BAMTI Usine » sur toutes les tablettes LE MÊME JOUR
---   (voir commandes.txt, points 4 et suivants, et la section « Bonus clients : mise en service »).
+--   (voir commandes.txt, points 4 et suivants, et les sections « Bonus clients : mise en service » et
+--   « Sorties chauffeur : mise en service »).
 --
 -- Tout est AJOUT (nouvelles tables, colonnes vides ou à 0 par défaut, listes de valeurs élargies) : l'ancien code
 -- continue de fonctionner sur la base mise à jour.
@@ -429,6 +433,102 @@ ALTER TABLE `rapports_envoyes`
   ADD COLUMN `sauvegarde_erreur` varchar(500) DEFAULT NULL AFTER `sauvegarde_taille`;
 
 
+-- ── z1. Sorties chauffeur, fonctionnalité 1 : base et règles ──
+-- Un chauffeur part vendre en ville sans application : bon d'enlèvement d'origine « sortie », chargé en totalité par
+-- l'usine, retour du ramené, répartition en ventes par client (sans bon). Le modèle Vente lit ventes.id_sortie :
+-- ce point doit passer AVANT de déployer le code, sinon toutes les pages des ventes échouent.
+ALTER TABLE `bons_enlevement`
+  MODIFY `origine_type` enum('vente','commande','reservation','ticket','carte_famille','carte_prepaye','revendeur','sortie') NOT NULL;
+
+-- autorisee → chargee → rentree → repartie ; ou annulee (avant chargement)
+CREATE TABLE IF NOT EXISTS `sorties_chauffeur` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `date_sortie` date NOT NULL,
+  `chauffeur` varchar(100) NOT NULL,
+  `immatriculation` varchar(30) NOT NULL,
+  `quantite` int(11) NOT NULL,
+  `statut` enum('autorisee','chargee','rentree','repartie','annulee') NOT NULL DEFAULT 'autorisee',
+  `id_bon` int(11) DEFAULT NULL,
+  `ramene` int(11) DEFAULT NULL,
+  `commentaire_retour` varchar(500) DEFAULT NULL,
+  `vendu` int(11) DEFAULT NULL,
+  `bonus` int(11) DEFAULT NULL,
+  `manque` int(11) DEFAULT NULL,
+  `id_user` int(11) NOT NULL,
+  `id_user_chargement` int(11) DEFAULT NULL,
+  `date_chargement` datetime DEFAULT NULL,
+  `id_user_retour` int(11) DEFAULT NULL,
+  `date_retour` datetime DEFAULT NULL,
+  `id_user_repartition` int(11) DEFAULT NULL,
+  `date_repartition` datetime DEFAULT NULL,
+  `id_user_annulation` int(11) DEFAULT NULL,
+  `motif_annulation` varchar(255) DEFAULT NULL,
+  `createdAt` datetime NOT NULL,
+  `updatedAt` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_sortie_date` (`date_sortie`),
+  KEY `idx_sortie_statut` (`statut`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+ALTER TABLE `ventes`
+  ADD COLUMN `id_sortie` int(11) DEFAULT NULL AFTER `bonus_origine`,
+  ADD KEY `idx_vente_sortie` (`id_sortie`);
+ALTER TABLE `ventes_annuler`
+  ADD COLUMN `id_sortie` int(11) DEFAULT NULL;
+
+
+-- ── z2. Sorties chauffeur, fonctionnalité 8 : bonus des sorties dans le suivi des bonus ──
+-- Les ventes de la répartition d'une sortie portent bonus_origine = 'sortie' (élargit la liste créée au point y).
+ALTER TABLE `ventes`
+  MODIFY `bonus_origine` enum('vente','carte','ticket','commande','sortie') DEFAULT NULL;
+
+
+-- ── z3. Rapport journalier d'un utilisateur, fonctionnalité 1 : auteur des commandes et des dépenses ──
+-- Qui a créé / modifié / annulé une commande, qui a créé / modifié / validé une dépense. Les anciennes dépenses
+-- retrouvent leur auteur par le login (createdBy / updatedBy) ; les anciennes commandes restent sans auteur.
+ALTER TABLE `commandes`
+  ADD COLUMN `id_user_creation` int(11) DEFAULT NULL,
+  ADD COLUMN `id_user_modification` int(11) DEFAULT NULL,
+  ADD COLUMN `date_modification` datetime DEFAULT NULL,
+  ADD COLUMN `id_user_annulation` int(11) DEFAULT NULL,
+  ADD COLUMN `date_annulation` datetime DEFAULT NULL,
+  ADD KEY `idx_commande_creation` (`id_user_creation`);
+
+ALTER TABLE `depenses`
+  ADD COLUMN `id_user_creation` int(11) DEFAULT NULL,
+  ADD COLUMN `id_user_modification` int(11) DEFAULT NULL,
+  ADD COLUMN `id_user_validation` int(11) DEFAULT NULL,
+  ADD COLUMN `date_validation` datetime DEFAULT NULL,
+  ADD KEY `idx_depense_creation` (`id_user_creation`);
+
+-- Anciennes dépenses : auteur retrouvé par le login enregistré (createdBy / updatedBy)
+UPDATE `depenses` d JOIN `users` u ON u.login = d.createdBy
+  SET d.id_user_creation = u.id WHERE d.id_user_creation IS NULL;
+UPDATE `depenses` d JOIN `users` u ON u.login = d.updatedBy
+  SET d.id_user_modification = u.id WHERE d.id_user_modification IS NULL AND d.updatedBy IS NOT NULL;
+
+
+-- ── z4. Gain des revendeurs, fonctionnalité 2 : historique du gain par sachet ──
+-- Une ligne par taux ; chaque revendeur reçoit son taux actuel « depuis le début » (le passé ne change pas).
+CREATE TABLE `revendeur_taux_gain` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `id_revendeur` int NOT NULL,
+  `taux` float NOT NULL,
+  `date_debut` date NOT NULL,
+  `id_user` int DEFAULT NULL,
+  `createdAt` datetime NOT NULL,
+  `updatedAt` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_taux_revendeur_jour` (`id_revendeur`, `date_debut`),
+  CONSTRAINT `fk_taux_gain_revendeur` FOREIGN KEY (`id_revendeur`) REFERENCES `revendeurs` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO `revendeur_taux_gain` (`id_revendeur`, `taux`, `date_debut`, `id_user`, `createdAt`, `updatedAt`)
+SELECT r.id, r.gain_par_sachet, '2000-01-01', NULL, NOW(), NOW()
+FROM `revendeurs` r
+WHERE NOT EXISTS (SELECT 1 FROM `revendeur_taux_gain` h WHERE h.id_revendeur = r.id);
+
+
 -- ── Contrôles (lecture seule) : point d, ÉTAPE 3 ──
 -- Versements en attente alors que leur vente est déjà validée (resteront « en attente » : à traiter à la main) :
 SELECT pt.id, pt.montant, pt.date, vt.id AS id_vente_tmp, vt.user, vt.date_vente
@@ -460,3 +560,19 @@ SHOW COLUMNS FROM `rapports_envoyes` LIKE 'sauvegarde%';
 -- ALTER TABLE `tickets` DROP COLUMN `id_user`, DROP COLUMN `bonus`;
 -- ALTER TABLE `bons_enlevement` DROP COLUMN `bonus`;
 -- ALTER TABLE `tournee_lignes` DROP COLUMN `bonus`;
+
+
+-- ── Retour arrière des sorties chauffeur, points z2 puis z1 (NE PAS exécuter sauf décision ;
+--    seulement si aucune sortie n'a été créée et aucune vente n'a bonus_origine = 'sortie') ──
+-- ALTER TABLE `ventes` MODIFY `bonus_origine` enum('vente','carte','ticket','commande') DEFAULT NULL;
+-- ALTER TABLE `ventes_annuler` DROP COLUMN `id_sortie`;
+-- ALTER TABLE `ventes` DROP KEY `idx_vente_sortie`, DROP COLUMN `id_sortie`;
+-- DROP TABLE `sorties_chauffeur`;
+-- ALTER TABLE `bons_enlevement` MODIFY `origine_type` enum('vente','commande','reservation','ticket','carte_famille','carte_prepaye','revendeur') NOT NULL;
+
+-- ── Retour arrière du point z4 (NE PAS exécuter sauf décision ; la table peut rester) ──
+-- DROP TABLE `revendeur_taux_gain`;
+
+-- ── Retour arrière du point z3 (NE PAS exécuter sauf décision ; les colonnes peuvent rester) ──
+-- ALTER TABLE `commandes` DROP KEY `idx_commande_creation`, DROP COLUMN `id_user_creation`, DROP COLUMN `id_user_modification`, DROP COLUMN `date_modification`, DROP COLUMN `id_user_annulation`, DROP COLUMN `date_annulation`;
+-- ALTER TABLE `depenses` DROP KEY `idx_depense_creation`, DROP COLUMN `id_user_creation`, DROP COLUMN `id_user_modification`, DROP COLUMN `id_user_validation`, DROP COLUMN `date_validation`;

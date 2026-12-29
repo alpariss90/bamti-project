@@ -63,14 +63,32 @@ async function bonsParVente(idsVentes) {
 
 // Ventes de la page + montants + bon (null si la vente n'en a pas : ancien système)
 async function ventesAvecMontantsEtBon(ventes) {
-  const bons = await bonsParVente(ventes.map(v => v.id));
+  const ids = ventes.map(v => v.id);
+  const bons = await bonsParVente(ids);
+  const deRevendeur = await ventesDeRevendeur(ids);
   return ventes.map(v => {
     const montantTotal = v.quantite * v.prix_unitaire;
     const montantPayes = v.Paiements?.reduce((s, p) => s + p.montant, 0) || 0;
     const reste = v.type_paiement === 'total' ? 0 : montantTotal - montantPayes;
-    return { ...v.toJSON(), montantTotal, montantPayes, reste, bon: bons[v.id] || null };
+    return { ...v.toJSON(), montantTotal, montantPayes, reste, bon: bons[v.id] || null, revendeur: deRevendeur.has(v.id) };
   });
 }
+
+// Ventes d'un revendeur (décision du 2026-12-29) : venues du téléphone (ventes_tmp.id_vente_officielle) ou
+// enregistrées au nom d'un compte revendeur. Elles ne s'annulent jamais : leurs sachets sont partis avec le
+// revendeur (bon de son chargement, pas de bon propre), l'annulation remettrait des sachets fictifs en stock.
+async function ventesDeRevendeur(ids, transaction) {
+  if (!ids.length) return new Set();
+  const lignes = await sequelize.query(`
+    SELECT v.id FROM ventes v
+    LEFT JOIN users u ON u.id = v.user
+    WHERE v.id IN (:ids)
+      AND (u.profil = 'revendeur' OR EXISTS (SELECT 1 FROM ventes_tmp vt WHERE vt.id_vente_officielle = v.id))`,
+  { replacements: { ids }, type: sequelize.QueryTypes.SELECT, transaction });
+  return new Set(lignes.map(l => l.id));
+}
+
+const MESSAGE_VENTE_REVENDEUR = 'Vente d’un revendeur : les sachets sont déjà partis avec lui, cette vente ne peut pas être annulée.';
 
 // Confirmation d'une vente : avec un bon, le message propose d'imprimer tout de suite le reçu (QR du bon)
 function confirmerVente(req, res, vente, texteBon, path) {
@@ -123,13 +141,19 @@ exports.list = async (req, res) => {
     const where = {};
     if (date) where.date_vente = date;
 
+    // Recherche (2026-12-29) : chaque mot tapé doit se trouver dans le nom OU le prénom du client.
+    // « Moussa », « Ali », « Moussa Ali » ou « Ali Moussa » trouvent tous Ali Moussa ; le début d'un mot suffit.
     const clientInclude = { model: Client, attributes: ['id', 'nom', 'prenom'] };
-    if (q) {
+    const mots = q.split(/\s+/).filter(Boolean).slice(0, 5);
+    if (mots.length) {
+      const echapper = m => m.replace(/[\\%_]/g, c => `\\${c}`);
       clientInclude.where = {
-        [Op.or]: [
-          { nom: { [Op.like]: `%${q}%` } },
-          { prenom: { [Op.like]: `%${q}%` } },
-        ],
+        [Op.and]: mots.map(m => ({
+          [Op.or]: [
+            { nom: { [Op.like]: `%${echapper(m)}%` } },
+            { prenom: { [Op.like]: `%${echapper(m)}%` } },
+          ],
+        })),
       };
     }
 
@@ -224,7 +248,7 @@ exports.redevable = async (req, res) => {
 
     const clients = await Client.findAll({ attributes: ['id', 'nom', 'prenom'], order: [['nom', 'ASC']]});
 
-    res.render('ventes/redevable', { ventes: ventesData, clients, message: req.flash('message')[0] || null, pageTitle: 'Gestion des redevable' });
+    res.render('ventes/redevable', { ventes: ventesData, clients, dateDuJour: aujourdhui(), message: req.flash('message')[0] || null, pageTitle: 'Gestion des redevable' });
   } catch (err) {
     console.error(err);
     redirectWithMessage(req, res, 'Erreur serveur lors du chargement des ventes.', 'danger');
@@ -486,6 +510,10 @@ exports.annuler = async (req, res) => {
       await t.rollback();
       return redirectWithMessage(req, res, 'Ceci est un chargement de carte client : il ne s’annule pas depuis la page des ventes.', 'danger');
     }
+    if ((await ventesDeRevendeur([vente.id], t)).size) {
+      await t.rollback();
+      return redirectWithMessage(req, res, MESSAGE_VENTE_REVENDEUR, 'danger');
+    }
 
     // Stock réel : une vente dont des sachets sont déjà sortis ne s'annule pas (sinon sachets partis
     // sans vente ni argent) : il faut d'abord enregistrer le retour des sachets sur le bon.
@@ -604,53 +632,114 @@ exports.annulees = async (req, res) => {
 };
 
 // Ajouter un versement
+// Versement sur une vente non soldée — seulement depuis les redevables (décision du 2026-12-29) :
+// liste des redevables (retour 'redevable', par défaut) ou détail de la vente (retour 'detail').
+// Après l'enregistrement (ou un refus), on revient au même endroit : plusieurs versements à la suite.
 exports.ajouterVersement = async (req, res) => {
+  const { id_vente, date, observation } = req.body;
+  const montant = Number(String(req.body.montant ?? '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.'));
+  const retour = req.body.retour === 'detail' && id_vente
+    ? `/ventes/versements/vente/${encodeURIComponent(id_vente)}?retour=redevable`
+    : '/ventes/redevable';
   const t = await sequelize.transaction();
   try {
-    const { id_vente, montant, date, observation } = req.body; // <-- Ajout du champ observation
-    if (!id_vente || !montant || !date) {
+    if (!id_vente || !date || !(montant > 0)) {
       await t.rollback();
-      return redirectWithMessage(req, res, 'Tous les champs obligatoires sont requis.', 'danger', `/ventes/versements/${id_vente}`);
+      return redirectWithMessage(req, res, 'Tapez un montant et une date de versement.', 'danger', retour);
     }
 
-    const vente = await Vente.findByPk(id_vente, { include: Paiement });
+    const vente = await Vente.findByPk(id_vente, { transaction: t, lock: t.LOCK.UPDATE });
     if (!vente) {
       await t.rollback();
-      return redirectWithMessage(req, res, 'Vente introuvable.', 'danger', `/ventes/versements/${id_vente}`);
+      return redirectWithMessage(req, res, 'Vente introuvable.', 'danger', '/ventes/redevable');
     }
 
     const montantTotal = vente.quantite * vente.prix_unitaire;
-    const montantPayes = vente.Paiements?.reduce((s, p) => s + p.montant, 0) || 0;
+    const montantPayes = (await Paiement.sum('montant', { where: { id_vente: vente.id }, transaction: t })) || 0;
     const reste = montantTotal - montantPayes;
+    const fmt = n => Number(n).toLocaleString('fr-FR').replace(/[\u00a0\u202f]/g, ' ');
 
-    if (montantPayes >= montantTotal) {
+    if (vente.type_paiement === 'total' || reste <= 0.01) {
       await t.rollback();
-      return redirectWithMessage(req, res, 'Vente déjà payée.', 'warning', '/ventes/versements');
+      return redirectWithMessage(req, res, 'Vente déjà payée.', 'warning', retour);
     }
 
-    if (montant > reste) {
+    if (montant > reste + 0.01) {
       await t.rollback();
-      return redirectWithMessage(req, res, `Le montant dépasse le reste à payer (${reste})`, 'warning', '/ventes/index');
+      return redirectWithMessage(req, res, `Le montant dépasse le reste à payer (${fmt(reste)} F).`, 'warning', retour);
     }
 
     const refus = await verifierJourneeNonCloturee({ user: req.session.user, date, montant, transaction: t });
     if (refus) {
       await t.rollback();
-      return redirectWithMessage(req, res, refus, 'danger', '/ventes/index');
+      return redirectWithMessage(req, res, refus, 'danger', retour);
     }
 
-    //  Création du paiement avec champ observation
     await Paiement.create(
-      { id_vente, montant, date, observation, id_user: req.session.user.id }, // id_user : qui a encaissé ce versement
+      { id_vente, montant, date, observation: observation?.trim() || null, id_user: req.session.user.id }, // id_user : qui a encaissé
       { transaction: t }
     );
 
     await t.commit();
-    return redirectWithMessage(req, res, 'Versement ajouté avec succès.', 'success');
+    const client = await Client.findByPk(vente.id_client, { attributes: ['nom', 'prenom'] });
+    const nom = client ? `${client.nom} ${client.prenom || ''}`.trim() : 'le client';
+    const solde = montant >= reste - 0.01 ? ' La vente est soldée.' : ` Reste : ${fmt(reste - montant)} F.`;
+    return redirectWithMessage(req, res, `Versement de ${fmt(montant)} F enregistré pour ${nom}.${solde}`, 'success', retour);
   } catch (err) {
     console.error(err);
     await t.rollback();
-    return redirectWithMessage(req, res, 'Erreur lors de l’ajout du versement.', 'danger', '/ventes/index');
+    return redirectWithMessage(req, res, 'Erreur lors de l’ajout du versement.', 'danger', retour);
+  }
+};
+
+// Détail d'UNE vente et de ses versements (décision du 2026-12-29 : « Détails » ne montre que la ligne cliquée).
+// retour : 'redevable' (défaut), 'ventes' ou 'caissier' — page où ramène le bouton « Retour ».
+const RETOURS_DETAIL = {
+  redevable: { href: '/ventes/redevable', libelle: 'Retour aux redevables' },
+  ventes: { href: '/ventes/index', libelle: 'Retour aux ventes' },
+  caissier: { href: '/ventes/index/caissier', libelle: 'Retour aux ventes' },
+};
+exports.versementsVente = async (req, res) => {
+  try {
+    const vente = await Vente.findByPk(req.params.id, {
+      include: [
+        { model: Client, attributes: ['id', 'nom', 'prenom', 'telephone'] },
+        { model: Paiement, include: { model: User, as: 'encaisseur', attributes: ['nom'] } },
+      ],
+      order: [[Paiement, 'date', 'ASC'], [Paiement, 'id', 'ASC']],
+    });
+    if (!vente) return redirectWithMessage(req, res, 'Vente introuvable.', 'danger', '/ventes/redevable');
+
+    const montantTotal = vente.quantite * vente.prix_unitaire;
+    const montantPayes = (vente.Paiements || []).reduce((s, p) => s + Number(p.montant), 0);
+    const reste = vente.type_paiement === 'total' ? 0 : Math.max(montantTotal - montantPayes, 0);
+    const vendeur = vente.user ? await User.findByPk(vente.user, { attributes: ['nom', 'profil'] }) : null;
+
+    // Les autres dettes du client (rappel, sans les détailler) : ventes non « total » avec un reste
+    const autres = await Vente.findAll({
+      where: { id_client: vente.id_client, type_paiement: { [Op.ne]: 'total' } },
+      include: [{ model: Paiement, attributes: ['montant'] }],
+    });
+    let detteClient = 0, nbDettes = 0;
+    for (const v of autres) {
+      const r = v.quantite * v.prix_unitaire - (v.Paiements || []).reduce((s, p) => s + Number(p.montant), 0);
+      if (r > 0.01) { detteClient += r; nbDettes++; }
+    }
+
+    res.render('ventes/versements_vente', {
+      vente, montantTotal, montantPayes, reste, soldee: reste <= 0.01, vendeur,
+      detteClient, nbDettes,
+      retour: RETOURS_DETAIL[req.query.retour] || RETOURS_DETAIL.redevable,
+      // Versement seulement depuis les redevables (admin, gestionnaire : les profils qui ont ce menu)
+      peutVerser: reste > 0.01 && (!req.query.retour || req.query.retour === 'redevable')
+        && ['admin', 'gestionnaire'].includes(req.session.user?.profil),
+      dateDuJour: aujourdhui(),
+      message: req.flash('message')[0] || null,
+      pageTitle: `Vente n° ${vente.id}`,
+    });
+  } catch (err) {
+    console.error(err);
+    return redirectWithMessage(req, res, 'Erreur lors du chargement de la vente.', 'danger', '/ventes/redevable');
   }
 };
 

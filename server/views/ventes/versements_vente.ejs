@@ -1,0 +1,192 @@
+<%- include('../partials/header', { pageTitle: pageTitle }) %>
+
+<%
+  // Détail d'UNE vente et de ses versements (décision du 2026-12-29)
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(Math.round((parseFloat(n) || 0) * 100) / 100);
+  const fmtDate = d => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';
+  const client = vente.Client ? `${vente.Client.nom} ${vente.Client.prenom || ''}`.trim() : '—';
+  const pct = montantTotal > 0 ? Math.min(100, Math.round((montantPayes / montantTotal) * 100)) : 0;
+  const paiements = vente.Paiements || [];
+  const autresDettes = detteClient - reste;
+%>
+
+<div class="container-fluid">
+
+  <% if (message) { %>
+    <div class="alert alert-<%= message.type %> alert-dismissible fade show mt-2" role="alert">
+      <%= message.text %>
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+  <% } %>
+
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 mb-3">
+    <a href="<%= retour.href %>" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i><%= retour.libelle %>
+    </a>
+    <div class="d-flex gap-2">
+      <% if (peutVerser) { %>
+        <button class="btn btn-success btn-sm" id="btnVersement"
+          onclick="ouvrirVersement(<%= vente.id %>, <%= JSON.stringify(client) %>, <%= reste %>)">
+          <i class="bi bi-cash me-1"></i>Faire un versement
+        </button>
+      <% } %>
+      <button class="btn btn-secondary btn-sm" onclick="imprimerDetailVente()">
+        <i class="bi bi-printer me-1"></i>Imprimer
+      </button>
+    </div>
+  </div>
+
+  <div id="detailVente">
+    <!-- ── La vente ─────────────────────────────────────────────────────────── -->
+    <div class="card shadow-sm mb-3 <%= soldee ? 'border-success' : 'border-danger' %> border-opacity-50">
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2 <%= soldee ? 'bg-success' : 'bg-danger' %> bg-opacity-10">
+        <div>
+          <h5 class="mb-1 fw-bold"><i class="bi bi-person-circle me-2"></i><%= client %></h5>
+          <span class="small text-muted">
+            Vente n° <strong><%= vente.id %></strong> du <%= fmtDate(vente.date_vente) %>
+            <% if (vendeur) { %> · vendue par <%= vendeur.nom %><%= vendeur.profil === 'revendeur' ? ' (revendeur)' : '' %><% } %>
+            <% if (vente.Client && vente.Client.telephone) { %> · Tél. <%= vente.Client.telephone %><% } %>
+          </span>
+        </div>
+        <% if (soldee) { %>
+          <span class="badge bg-success fs-6"><i class="bi bi-check-circle me-1"></i>Soldée</span>
+        <% } else { %>
+          <span class="badge bg-danger fs-6"><i class="bi bi-clock me-1"></i>Non soldée</span>
+        <% } %>
+      </div>
+
+      <div class="card-body">
+        <div class="row g-2 text-center mb-3">
+          <div class="col-6 col-md-3">
+            <div class="border rounded p-2 h-100">
+              <div class="small text-muted">Quantité × prix</div>
+              <div class="fw-semibold"><%= fmt(vente.quantite) %> × <%= fmt(vente.prix_unitaire) %> F</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="border rounded p-2 h-100">
+              <div class="small text-muted">Total de la vente</div>
+              <div class="fw-bold fs-5"><%= fmt(montantTotal) %> F</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="border border-success rounded p-2 h-100">
+              <div class="small text-success">Déjà payé</div>
+              <div class="fw-bold fs-5 text-success"><%= fmt(montantPayes) %> F</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="border border-danger rounded p-2 h-100">
+              <div class="small text-danger">Reste à payer</div>
+              <div class="fw-bold fs-5 text-danger" id="resteVente"><%= fmt(reste) %> F</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="progress" style="height:10px">
+          <div class="progress-bar <%= soldee ? 'bg-success' : 'bg-warning' %>" style="width:<%= pct %>%"></div>
+        </div>
+        <div class="d-flex justify-content-between small text-muted mt-1">
+          <span>
+            <%= vente.type_vente === 'livrer' ? 'Livrée' : (vente.type_vente === 'usine' ? 'Retirée à l’usine' : vente.type_vente) %>
+            <% if (vente.observation && vente.observation !== 'reservation') { %> · <em><%= vente.observation %></em><% } %>
+          </span>
+          <span><%= pct %> % payé</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Ses versements ───────────────────────────────────────────────────── -->
+    <div class="card shadow-sm mb-3">
+      <div class="card-header bg-light fw-semibold">
+        <i class="bi bi-cash-stack me-2"></i>Versements de cette vente (<%= paiements.length %>)
+      </div>
+      <div class="card-body p-0">
+        <% if (!paiements.length) { %>
+          <div class="alert alert-warning m-3 mb-3"><i class="bi bi-exclamation-triangle me-1"></i>Aucun versement pour cette vente.</div>
+        <% } else { %>
+          <div class="table-responsive">
+            <table class="table table-sm table-hover table-bordered mb-0" id="tableVersements">
+              <thead class="table-light">
+                <tr><th>#</th><th>Date</th><th class="text-end">Montant (F)</th><th>Encaissé par</th><th>Observation</th></tr>
+              </thead>
+              <tbody>
+                <% paiements.forEach((p, j) => { %>
+                  <tr>
+                    <td class="text-muted"><%= j + 1 %></td>
+                    <td><%= fmtDate(p.date) %></td>
+                    <td class="text-end fw-semibold text-success"><%= fmt(p.montant) %></td>
+                    <td><%= p.encaisseur ? p.encaisseur.nom : '—' %></td>
+                    <td class="text-muted fst-italic"><%= p.observation || '—' %></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+              <tfoot class="table-light fw-semibold">
+                <tr>
+                  <td colspan="2" class="text-end">Total versé</td>
+                  <td class="text-end text-success"><%= fmt(montantPayes) %></td>
+                  <td colspan="2"></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        <% } %>
+      </div>
+    </div>
+
+    <% if (nbDettes > 0) { %>
+      <p class="small text-muted mb-4" id="detteClient">
+        <i class="bi bi-info-circle me-1"></i>
+        Ce client doit au total <strong><%= fmt(detteClient) %> F</strong> sur <%= nbDettes %> vente<%= nbDettes > 1 ? 's' : '' %> non soldée<%= nbDettes > 1 ? 's' : '' %>
+        <% if (!soldee && autresDettes > 0.01) { %>(dont <%= fmt(autresDettes) %> F sur ses autres ventes)<% } %>.
+      </p>
+    <% } %>
+  </div>
+</div>
+
+<% if (peutVerser) { %>
+  <%- include('../partials/modal_versement', { retour: 'detail', dateDuJour }) %>
+<% } %>
+
+<script>
+function imprimerDetailVente() {
+  const contenu = document.getElementById('detailVente').innerHTML;
+  const date = new Date().toLocaleDateString('fr-FR');
+  const w = window.open('', '_blank');
+  w.document.write(`
+    <html><head><title>Vente n° <%= vente.id %> - <%= client %></title>
+    <style>
+      body{font-family:'Segoe UI',Arial,sans-serif;margin:30px;color:#333}
+      .entete{text-align:center;border-bottom:2px solid #6c757d;padding-bottom:12px;margin-bottom:20px}
+      .entete h2{color:#6c757d;font-weight:700;margin:0}
+      table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+      th,td{border:1px solid #dee2e6;padding:7px;text-align:left}
+      th{background:#f8f9fa;font-weight:600}
+      .text-end{text-align:right}
+      .card{border:1px solid #dee2e6;border-radius:6px;margin-bottom:16px;page-break-inside:avoid}
+      .card-header{padding:10px 14px;font-weight:600;background:#f8f9fa}
+      .card-body{padding:12px 14px}
+      .row{display:flex;gap:8px}
+      .row>div{flex:1}
+      .border{border:1px solid #dee2e6;border-radius:4px;padding:6px;text-align:center}
+      .badge{padding:3px 8px;border-radius:4px;font-size:11px;color:#fff}
+      .bg-danger{background:#dc3545}
+      .bg-success{background:#28a745}
+      .progress,button,.alert{display:none}
+      footer{text-align:center;margin-top:30px;font-size:12px;color:#888;border-top:1px solid #ccc;padding-top:8px}
+    </style><%- include('../partials/credit_logiciel_pages') %></head><body>
+    <div class="entete">
+      <h2>Entreprise BAMTI</h2>
+      <p style="margin:4px 0;color:#555">NIF: 64750/P | SONUCI KOUBIA | Tél : 99582158 / 90231123</p>
+      <small>Édité le : ${date}</small>
+    </div>
+    <h4 style="text-align:center;margin-bottom:20px">Détail de la vente n° <%= vente.id %></h4>
+    ${contenu}
+    <footer>Merci pour votre confiance — © Entreprise BAMTI</footer>
+    </body></html>`);
+  w.document.close();
+  w.print();
+}
+</script>
+
+<%- include('../partials/footer') %>

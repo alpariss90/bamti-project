@@ -72,6 +72,7 @@ const PAGES = [
   ['/sorties-chauffeur/caisse', 'sorties.imprimer'],
   ['/sorties-chauffeur/repartition', 'sorties.repartir'],
   ['/sorties-chauffeur/historique', 'sorties.historique'],
+  ['/rapport-utilisateur/index', 'rapports.utilisateur'],
 ];
 
 const PROFILS = ['admin', 'gestionnaire', 'caissier', 'visualisation', 'magasinier', 'usine', 'revendeur'];

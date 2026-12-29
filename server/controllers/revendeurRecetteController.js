@@ -7,10 +7,14 @@ const db = require('../models');
 const { VenteTmp, PaiementTmp, ClientTmp, Revendeur, User } = db;
 const { Op } = require('sequelize');
 const { aujourdhui } = require('../services/rapport/periode'); // date du jour à Niamey ('AAAA-MM-JJ')
+const gainRevendeur = require('../services/gainRevendeur');
 
-function _buildStats(ventes, gainParSachet) {
+// Gain (2026-12-29) : sachets vendus × taux en vigueur à la date de chaque vente (historique du taux)
+async function _buildStats(ventes, rev) {
+  const lignes = await gainRevendeur.historique(rev?.id);
+  const { gains, total, detail } = gainRevendeur.calculer(ventes, lignes, rev?.gain_par_sachet);
   let totalVente = 0, totalEncaisse = 0, totalReste = 0, totalQte = 0;
-  const rows = ventes.map(v => {
+  const rows = ventes.map((v, i) => {
     const montantTotal = v.quantite * v.prix_unitaire;
     const montantPayes = v.Paiements?.reduce((s, p) => s + p.montant, 0) || 0;
     const reste = montantTotal - montantPayes;
@@ -18,10 +22,11 @@ function _buildStats(ventes, gainParSachet) {
     totalEncaisse += montantPayes;
     totalReste    += reste;
     totalQte      += v.quantite;
-    return { ...v.toJSON(), montantTotal, montantPayes, reste };
+    return { ...v.toJSON(), montantTotal, montantPayes, reste, gain: gains[i].gain, taux: gains[i].taux };
   });
-  const gainRevendeur = totalQte * Number(gainParSachet || 0);
-  return { ventes: rows, totaux: { totalVente, totalEncaisse, totalReste, totalQte, gainRevendeur } };
+  const texteGain = detail.length ? gainRevendeur.texteDetail(detail)
+    : `0 sachet × ${Number(rev?.gain_par_sachet || 0).toLocaleString('fr-FR')} F`;
+  return { ventes: rows, totaux: { totalVente, totalEncaisse, totalReste, totalQte, gainRevendeur: total, detailGain: detail, texteGain } };
 }
 
 // GET /revendeurs/recette/jour
@@ -55,7 +60,7 @@ exports.recetteJour = async (req, res) => {
         order: [['createdAt', 'DESC']]
       });
 
-      ({ ventes: ventesData, totaux } = _buildStats(ventes, rev?.gain_par_sachet));
+      ({ ventes: ventesData, totaux } = await _buildStats(ventes, rev));
     }
 
     res.render('revendeurs/recette_jour', {
@@ -99,7 +104,7 @@ exports.recettePeriode = async (req, res) => {
         order: [['date_vente', 'DESC']]
       });
 
-      ({ ventes: ventesData, totaux } = _buildStats(ventes, rev?.gain_par_sachet));
+      ({ ventes: ventesData, totaux } = await _buildStats(ventes, rev));
     }
 
     const today = aujourdhui();
